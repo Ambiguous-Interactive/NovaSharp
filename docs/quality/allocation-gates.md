@@ -99,10 +99,10 @@ The `Benchmarks` workflow runs `scripts/benchmarks/check-allocation-budget.py`
 on pull requests and pushes. It builds the saved scenario runner, compares the
 deterministic `allocatedBytes` for all twelve scenarios against the accepted
 budget using the same `max(64 B, 0.1%)` tolerance, and fails on a regression
-without paying the callgrind cost. The same job's canary run injects +1 KiB per
-iteration into `ExecIncr` and asserts the gate rejects it. The scheduled
-`Instruction Count` workflow repeats that canary as an end-to-end positive
-control.
+without paying the callgrind cost. The same job's canary run injects real
++1 KiB-per-iteration allocations through the same GC counter and budget
+evaluator and asserts the gate rejects it. The scheduled `Instruction Count`
+workflow repeats that canary as an end-to-end positive control.
 
 Cold compilation retains the separate `ScriptConstructionAllocatedBudgetBytes`
 and `ScriptConstructionRetainedBudgetBytes` gates above, along with the Phase

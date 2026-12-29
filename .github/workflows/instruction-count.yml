@@ -58,7 +58,7 @@ jobs:
           budget_rc=$?
           set -e
           if [[ $budget_rc -eq 0 && -n "$budget_line" ]]; then
-            budget_parent="$(printf '%s' "$budget_line" | cut -d' ' -f1)"
+            budget_parent="${budget_line%%[[:space:]]*}"
             git fetch origin "$budget_branch" --quiet
             if ! git cat-file -e "${budget_parent}:performance-budget.json" 2>/dev/null; then
               echo "::error::Budget branch ${budget_branch} does not contain performance-budget.json."
@@ -336,10 +336,33 @@ jobs:
         run: |
           set -euo pipefail
           arms="artifacts/instruction-count/arms"
+          dll_name="WallstopStudios.NovaSharp.PerfScenarios.dll"
           scenarios=(ExecIncr OneResultCall CoroutineResume TableGetSet TableIntFillIter EightQueens TowerOfHanoi NBody SpectralNorm FibonacciRecursive TableChurn ClrInterop)
           extra=()
           if [[ "${MODE}" == "null-arm" ]]; then
             extra+=(--null-arm)
+          else
+            baseline_list="artifacts/instruction-count/timing-baseline-scenarios.txt"
+            candidate_list="artifacts/instruction-count/timing-candidate-scenarios.txt"
+            dotnet "$arms/A/$dll_name" --list | LC_ALL=C sort -u > "$baseline_list"
+            dotnet "$arms/B/$dll_name" --list | LC_ALL=C sort -u > "$candidate_list"
+            mapfile -t scenarios < <(LC_ALL=C comm -12 "$baseline_list" "$candidate_list")
+            if [[ ${#scenarios[@]} -eq 0 ]]; then
+              echo "::warning::No shared scenarios exist between the saved timing arms; skipping the paired timing gate until the accepted baseline advances."
+              exit 0
+            fi
+            timing_probe="artifacts/instruction-count/timing-baseline-probe.json"
+            dotnet "$arms/A/$dll_name" --scenario "${scenarios[0]}" --out "$timing_probe"
+            baseline_schema="$(python3 - "$timing_probe" <<'PY'
+          import json
+          import sys
+          print(json.load(open(sys.argv[1], encoding="utf-8")).get("resultSchema", ""))
+          PY
+          )"
+            if [[ "$baseline_schema" != "2" ]]; then
+              echo "::warning::Accepted timing baseline predates provenance schema 2; skipping the paired timing gate until the baseline advances."
+              exit 0
+            fi
           fi
           timing_status=0
           python3 scripts/benchmarks/ab-arms.py series \
@@ -418,7 +441,8 @@ jobs:
         if: >-
           success() && github.ref == 'refs/heads/main' &&
           (github.event_name == 'schedule' ||
-          (github.event_name == 'workflow_dispatch' && inputs.accept_baseline))
+          (github.event_name == 'workflow_dispatch' && inputs.accept_baseline &&
+          steps.resolve_baseline.outputs.mode == 'baseline'))
         shell: bash
         env:
           BUDGET_PARENT_SHA: ${{ steps.resolve_baseline.outputs.budget_parent_sha }}

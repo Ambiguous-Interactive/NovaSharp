@@ -104,6 +104,28 @@ def measure_median(
     return results[0]
 
 
+def allocation_only_result(
+    budget: dict[str, Any],
+    scenario: str,
+    allocated: int | None,
+) -> tuple[str, str | None]:
+    entry = (budget.get("scenarios") or {}).get(scenario)
+    if entry is None:
+        return "NEW", "no accepted budget for this scenario yet"
+    if allocated is None:
+        return "REGRESSION", "candidate allocation is missing"
+    accepted = entry.get("allocatedBytes")
+    if accepted is None:
+        return "PASS", None
+    allowance = BUDGET.allocation_tolerance(accepted)
+    if allocated > accepted + allowance:
+        return (
+            "REGRESSION",
+            f"allocated {allocated:,} B exceed budget {accepted:,} B by more than {allowance:,} B",
+        )
+    return "PASS", None
+
+
 def evaluate(
     budget_path: pathlib.Path,
     results: dict[str, dict[str, Any]],
@@ -117,57 +139,63 @@ def evaluate(
     statuses: dict[str, tuple[str, str | None]] = {}
     failures: list[str] = []
     warnings = 0
-    provenance: dict[str, str] | None = None
     for scenario, payload in results.items():
         result_provenance = BUDGET.result_provenance(payload)
-        if result_provenance is not None:
-            if provenance is None:
-                provenance = result_provenance
-            elif provenance != result_provenance:
-                statuses[scenario] = (
-                    "PROVENANCE-MISMATCH",
-                    "scenario runtimes differ inside one candidate build",
-                )
-                warnings += 1
-                continue
         workload_hash = BUDGET.result_workload_hash(payload)
-        allocated = payload.get("allocatedBytes")
-        if isinstance(allocated, bool) or not isinstance(allocated, (int, float)):
-            allocated = None
+        allocated_value = payload.get("allocatedBytes")
+        allocated = (
+            int(allocated_value)
+            if isinstance(allocated_value, (int, float))
+            and not isinstance(allocated_value, bool)
+            else None
+        )
         observation = {
             "workloadHash": workload_hash,
-            "allocatedBytes": int(allocated) if allocated is not None else None,
+            "allocatedBytes": allocated,
         }
         if not budget_exists:
             statuses[scenario] = ("BOOTSTRAP", "accepted budget branch is not available")
             continue
-        if provenance is None:
-            statuses[scenario] = (
-                "PROVENANCE-MISMATCH",
-                "result has no runtime provenance",
-            )
-            warnings += 1
+        accepted_entry = (budget.get("scenarios") or {}).get(scenario)
+        if accepted_entry is not None and allocated is None:
+            statuses[scenario] = ("REGRESSION", "candidate allocation is missing")
+            failures.append(f"{scenario}: candidate allocation is missing")
             continue
-        if workload_hash is None:
-            statuses[scenario] = (
-                "PROVENANCE-MISMATCH",
-                "result has no workload hash",
-            )
+        if result_provenance is None or workload_hash is None:
             warnings += 1
+            fallback_status, fallback_reason = allocation_only_result(
+                budget, scenario, allocated
+            )
+            if fallback_status == "REGRESSION":
+                message = (
+                    f"{fallback_reason}; result also lacks runtime provenance or workload hash"
+                )
+                failures.append(f"{scenario}: {message}")
+                statuses[scenario] = ("REGRESSION", message)
+            else:
+                statuses[scenario] = (
+                    "PROVENANCE-MISMATCH",
+                    "result lacks runtime provenance or workload hash"
+                    + (f"; {fallback_reason}" if fallback_reason else ""),
+                )
             continue
         status, reason = BUDGET.evaluate_budget(
-            budget, scenario, observation, provenance
+            budget, scenario, observation, result_provenance
         )
         if status == "NEW":
             statuses[scenario] = ("NEW", "no accepted budget for this scenario yet")
             continue
         if status == "PROVENANCE-MISMATCH":
-            statuses[scenario] = (status, reason)
             warnings += 1
-            continue
-        if allocated is None:
-            statuses[scenario] = ("REGRESSION", "candidate allocation is missing")
-            failures.append(f"{scenario}: candidate allocation is missing")
+            fallback_status, fallback_reason = allocation_only_result(
+                budget, scenario, allocated
+            )
+            if fallback_status == "REGRESSION":
+                message = f"{fallback_reason} ({reason})"
+                failures.append(f"{scenario}: {message}")
+                statuses[scenario] = ("REGRESSION", message)
+            else:
+                statuses[scenario] = (status, reason)
             continue
         if status == "REGRESSION":
             failures.append(f"{scenario}: {reason}")
@@ -220,22 +248,58 @@ def write_report(
 
 
 def run_canary(dll: pathlib.Path, out_dir: pathlib.Path) -> int:
-    normal = measure(dll, "ExecIncr", out_dir)
-    canary = measure(dll, "ExecIncr", out_dir, canary="allocations")
-    normal_bytes = normal.get("allocatedBytes")
-    canary_bytes = canary.get("allocatedBytes")
-    if not isinstance(normal_bytes, (int, float)) or not isinstance(
-        canary_bytes, (int, float)
-    ):
-        print("canary check FAILED: missing allocatedBytes in result", file=sys.stderr)
-        return 1
-    tolerance = BUDGET.allocation_tolerance(int(normal_bytes))
-    detected = canary_bytes > normal_bytes + tolerance
-    print(
-        f"allocation canary: normal {normal_bytes} B, canary {canary_bytes} B, "
-        f"tolerance {tolerance} B -> {'DETECTED' if detected else 'MISSED'}"
-    )
-    return 0 if detected else 1
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as directory:
+        budget_path = pathlib.Path(directory) / "canary-budget.json"
+        normal = measure(dll, "ExecIncr", out_dir)
+        normal_bytes = normal.get("allocatedBytes")
+        normal_provenance = BUDGET.result_provenance(normal)
+        normal_workload = BUDGET.result_workload_hash(normal)
+        if (
+            not isinstance(normal_bytes, (int, float))
+            or normal_provenance is None
+            or normal_workload is None
+        ):
+            print(
+                "canary check FAILED: normal run lacks allocations or provenance",
+                file=sys.stderr,
+            )
+            return 1
+        budget, _ = BUDGET.advance_budget(
+            BUDGET.empty_budget(),
+            {
+                "ExecIncr": {
+                    "workloadHash": normal_workload,
+                    "quietInstructions": 1,
+                    "totalInstructions": 1,
+                    "nativeInstructions": 1,
+                    "allocatedBytes": int(normal_bytes),
+                }
+            },
+            normal_provenance,
+        )
+        BUDGET.write_budget(budget_path, budget)
+        normal_failures, normal_statuses, _ = evaluate(
+            budget_path, {"ExecIncr": normal}
+        )
+        if normal_failures or normal_statuses["ExecIncr"][0] not in ("PASS", "IMPROVEMENT"):
+            print(
+                f"canary check FAILED: normal run does not pass its own budget ({normal_statuses['ExecIncr']})",
+                file=sys.stderr,
+            )
+            return 1
+        canary = measure(dll, "ExecIncr", out_dir, canary="allocations")
+        canary_bytes = canary.get("allocatedBytes")
+        failures, statuses, _ = evaluate(budget_path, {"ExecIncr": canary})
+        detected = statuses["ExecIncr"][0] == "REGRESSION" and bool(failures)
+        tolerance = BUDGET.allocation_tolerance(int(normal_bytes))
+        print(
+            f"allocation canary: normal {normal_bytes} B, canary {canary_bytes} B, "
+            f"tolerance {tolerance} B, budget status {statuses['ExecIncr'][0]} -> "
+            f"{'DETECTED' if detected else 'MISSED'}"
+        )
+        return 0 if detected else 1
 
 
 def main(argv: Sequence[str]) -> int:
@@ -332,11 +396,36 @@ def self_test() -> int:
         changed_workload = dict(payload, workloadHash="different")
         failures_list, statuses, warnings = evaluate(path, {"ExecIncr": changed_workload})
         if failures_list or statuses["ExecIncr"][0] != "PROVENANCE-MISMATCH" or not warnings:
-            failures.append("changed workload must warn without hard failing the PR lane")
+            failures.append("changed workload within budget must warn without hard failing")
+        changed_workload_regression = dict(
+            payload, workloadHash="different", allocatedBytes=256
+        )
+        failures_list, statuses, _ = evaluate(
+            path, {"ExecIncr": changed_workload_regression}
+        )
+        if not failures_list or statuses["ExecIncr"][0] != "REGRESSION":
+            failures.append("changed workload must still fail a real allocation regression")
+        missing_provenance = {
+            key: value
+            for key, value in payload.items()
+            if key
+            not in (
+                "runtimeVersion",
+                "frameworkDescription",
+                "processArchitecture",
+                "runtimeIdentifier",
+                "resultSchema",
+            )
+        }
+        failures_list, statuses, warnings = evaluate(
+            path, {"ExecIncr": missing_provenance}
+        )
+        if failures_list or statuses["ExecIncr"][0] != "PROVENANCE-MISMATCH" or not warnings:
+            failures.append("missing provenance within budget must warn")
         changed_runtime = dict(payload, runtimeVersion="10.0.2")
         failures_list, statuses, warnings = evaluate(path, {"ExecIncr": changed_runtime})
         if failures_list or statuses["ExecIncr"][0] != "PROVENANCE-MISMATCH" or not warnings:
-            failures.append("changed runtime must warn without hard failing the PR lane")
+            failures.append("changed runtime within budget must warn")
         missing = pathlib.Path(directory) / "missing.json"
         failures_list, statuses, _ = evaluate(missing, {"ExecIncr": payload})
         if failures_list or statuses["ExecIncr"][0] != "BOOTSTRAP":

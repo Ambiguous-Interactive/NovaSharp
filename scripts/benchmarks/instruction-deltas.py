@@ -790,12 +790,14 @@ def main(argv: Sequence[str]) -> int:
 
     budget_exists = args.budget_file is not None and args.budget_file.exists()
     budget: dict[str, Any] | None = None
+    budget_load_failed = False
     if args.budget_file is not None:
         if budget_exists:
             try:
                 budget = BUDGET.load_budget(args.budget_file)
             except Exception as error:  # noqa: BLE001 - fail closed with a useful message
                 failures.append(f"budget: unable to load {args.budget_file}: {error}")
+                budget_load_failed = True
         else:
             budget = BUDGET.empty_budget(candidate_provenance)
 
@@ -816,6 +818,9 @@ def main(argv: Sequence[str]) -> int:
             }
             observations[outcome.scenario] = observation
             if args.budget_file is None:
+                continue
+            if budget_load_failed or budget is None:
+                budget_statuses[outcome.scenario] = "INVALID"
                 continue
             if not budget_exists:
                 budget_statuses[outcome.scenario] = "BOOTSTRAP"
@@ -847,6 +852,9 @@ def main(argv: Sequence[str]) -> int:
             if args.accept_regression:
                 budget_statuses[outcome.scenario] = "ACCEPTED (reviewed refresh)"
                 continue
+            if status == "PROVENANCE-MISMATCH" and args.allow_provenance_change:
+                budget_statuses[outcome.scenario] = "REFRESHED"
+                continue
             if status in ("REGRESSION", "PROVENANCE-MISMATCH"):
                 failures.append(f"{outcome.scenario}: budget: {reason}")
 
@@ -854,6 +862,8 @@ def main(argv: Sequence[str]) -> int:
     if args.write_budget_proposal is not None:
         proposal_path = args.write_budget_proposal
         try:
+            if budget_load_failed:
+                raise ValueError("proposal skipped because the accepted budget failed to load")
             if proposal_path.exists():
                 proposal_base = BUDGET.load_budget(proposal_path)
             elif budget is not None:
@@ -925,6 +935,24 @@ def self_test() -> int:
         failures.append(f"unexpected delta {outcome.delta}")
     if not outcome.outputs_equal:
         failures.append("equal digests should pass")
+    old_payload = {
+        "scenario": "ExecIncr",
+        "iterations": 64,
+        "result": 7,
+        "elapsedMilliseconds": 1.2,
+    }
+    new_payload = {
+        **old_payload,
+        "allocatedBytes": 216,
+        "resultSchema": 2,
+        "workloadHash": "work",
+        "runtimeVersion": "10.0",
+        "frameworkDescription": ".NET 10.0",
+        "processArchitecture": "X64",
+        "runtimeIdentifier": "linux-x64",
+    }
+    if AB.digest(AB.strip_timing(old_payload)) != AB.digest(AB.strip_timing(new_payload)):
+        failures.append("old and new result schemas must share a functional output digest")
     allocation_regression = evaluate_scenario(
         "ExecIncr",
         baseline,

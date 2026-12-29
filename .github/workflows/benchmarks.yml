@@ -276,7 +276,7 @@ jobs:
           budget_rc=$?
           set -e
           if [[ $budget_rc -eq 0 && -n "$budget_line" ]]; then
-            budget_sha="$(printf '%s' "$budget_line" | cut -d' ' -f1)"
+            budget_sha="${budget_line%%[[:space:]]*}"
             git fetch origin "$budget_branch" --depth=1 --quiet
             git show "${budget_sha}:performance-budget.json" > artifacts/instruction-count/performance-budget.json
             echo "Loaded accepted performance budget from ${budget_sha}."

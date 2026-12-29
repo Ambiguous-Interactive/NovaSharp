@@ -164,7 +164,7 @@ With a worst observed quiet spread of 0.0014%, the deterministic lane gates at:
   by up to 37% across identical-code captures from different runners, so
   cross-run Phase A0 timing ratios are informational. The scheduled lane instead
   measures saved base/candidate binaries on the same VM with balanced randomized
-  AB/BA pairs, scores scenario time, and gates only when the 95% one-sided
+  AB/BA pairs, scores scenario time, and gates only when the 99% one-sided
   bootstrap lower bound proves a slowdown above the 10% margin. It reports the
   interval and prints an inconclusive warning when the host cannot resolve the
   margin; it also runs a null arm in the same job to calibrate the host's
@@ -191,10 +191,11 @@ authoritative gate for small changes.
 A null arm (the candidate build copied into both A and B) runs in the same job
 for four representative scenarios and records the host's resolvable minimum
 detectable effect alongside the same confidence interval. If the null arm
-cannot resolve the 10% margin, the report says so and the paired lane does not
-claim non-inferiority. `--fail-inconclusive` is available for hosts that have
-demonstrated the required resolution, but ordinary hosted VM runs keep proven
-regressions blocking and inconclusive intervals advisory.
+cannot resolve the 10% margin, the workflow emits a resolution warning so
+reviewers know the timing result is advisory; deterministic instruction and
+allocation budgets remain authoritative. `--fail-inconclusive` is available for
+hosts that have demonstrated the required resolution, but ordinary hosted VM
+runs keep proven regressions blocking and inconclusive intervals advisory.
 
 ## Positive control: deliberate regression
 
@@ -216,10 +217,11 @@ The harness now carries three automated positive controls:
 - `performance-budget.py --self-test` proves instruction and allocation budget
   increases fail, better runs tighten, worse within-tolerance runs leave the
   budget unchanged, and changed provenance requires explicit refresh.
-- `check-allocation-budget.py --canary-test` runs `ExecIncr` with a deliberate
-  `--canary allocations` injection (+1 KiB per iteration) and fails if the
-  `max(64 B, 0.1%)` allocation rule misses it. The `Instruction Count` workflow
-  runs this live canary on every scheduled run.
+- `check-allocation-budget.py --canary-test` runs `ExecIncr` normal and with a
+  real `--canary allocations` injection (+1 KiB per iteration via the same
+  `GC.GetAllocatedBytesForCurrentThread` path and budget evaluator) and fails if
+  the `max(64 B, 0.1%)` allocation rule misses it. The `Instruction Count`
+  workflow runs this live canary on every scheduled run.
 - `ab-arms.py --self-test` covers the statistical rule with synthetic null-arm,
   proven-regression, noisy-inconclusive, workload/runtime mismatch, and balanced
   randomization cases. `PerfScenarios --canary instructions|time` provides the

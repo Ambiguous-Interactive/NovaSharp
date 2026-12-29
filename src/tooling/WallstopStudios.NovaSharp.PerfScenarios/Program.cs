@@ -48,10 +48,14 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
         private const uint ScenarioStringHashSeed = 0x6D2B79F5u;
         private const int ResultSchemaVersion = 2;
 
+        // Bump when scenario driver logic changes; it is part of workloadHash.
+        private const int WorkloadRevision = 2;
+
         private static bool WarmupScenarios;
         private static string CanaryMode;
 
         private static long CanarySink;
+        private static byte[] CanaryBuffer;
 
         private static readonly string[] ScenarioNames =
         {
@@ -271,6 +275,26 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
             };
         }
 
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void MaybeAddAllocationCanary(int iterations)
+        {
+            if (
+                string.IsNullOrEmpty(CanaryMode)
+                || !CanaryMode.Contains("allocations", StringComparison.Ordinal)
+            )
+            {
+                return;
+            }
+
+            for (int i = 0; i < iterations; i++)
+            {
+                CanaryBuffer = new byte[1024];
+                CanarySink += CanaryBuffer[0] + 1;
+            }
+
+            GC.KeepAlive(CanaryBuffer);
+        }
+
         private static void ApplyCanary(ScenarioResult result)
         {
             if (string.IsNullOrEmpty(CanaryMode))
@@ -281,11 +305,6 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
             if (CanaryMode.Contains("instructions", StringComparison.Ordinal))
             {
                 CanarySink += CanaryInstructions(200_000);
-            }
-
-            if (CanaryMode.Contains("allocations", StringComparison.Ordinal))
-            {
-                result.AllocatedBytes += 1024L * result.Iterations;
             }
 
             if (CanaryMode.Contains("time", StringComparison.Ordinal))
@@ -352,6 +371,12 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                         + "\n"
                         + iterations.ToString(CultureInfo.InvariantCulture)
                         + "\n"
+                        + WorkloadRevision.ToString(CultureInfo.InvariantCulture)
+                        + "\n"
+                        + ScenarioStringHashSeed.ToString(CultureInfo.InvariantCulture)
+                        + "\n"
+                        + "lua54-cacheoff"
+                        + "\n"
                         + definition
                 )
             );
@@ -395,6 +420,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 total += value;
             }
 
+            MaybeAddAllocationCanary(iterations);
             long allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
 
             stopwatch.Stop();
@@ -436,6 +462,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 total += value;
             }
 
+            MaybeAddAllocationCanary(iterations);
             long allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
 
             stopwatch.Stop();
@@ -475,6 +502,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 total += value;
             }
 
+            MaybeAddAllocationCanary(iterations);
             long allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
 
             stopwatch.Stop();
@@ -508,6 +536,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 total += value;
             }
 
+            MaybeAddAllocationCanary(iterations);
             long allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
 
             stopwatch.Stop();
@@ -545,6 +574,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 total += 1;
             }
 
+            MaybeAddAllocationCanary(iterations);
             long allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
             stopwatch.Stop();
             return CreateResult("EightQueens", iterations, total, stopwatch, allocatedBytes);
@@ -576,6 +606,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 total += result;
             }
 
+            MaybeAddAllocationCanary(iterations);
             long allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
 
             stopwatch.Stop();
@@ -607,6 +638,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 total += (long)result;
             }
 
+            MaybeAddAllocationCanary(iterations);
             long allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
 
             stopwatch.Stop();
@@ -640,6 +672,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 total += (long)result;
             }
 
+            MaybeAddAllocationCanary(iterations);
             long allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
 
             stopwatch.Stop();
@@ -672,6 +705,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 total += result;
             }
 
+            MaybeAddAllocationCanary(iterations);
             long allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
 
             stopwatch.Stop();
@@ -704,6 +738,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 total += result;
             }
 
+            MaybeAddAllocationCanary(iterations);
             long allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
 
             stopwatch.Stop();
@@ -734,6 +769,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 total += result;
             }
 
+            MaybeAddAllocationCanary(iterations);
             long allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
 
             stopwatch.Stop();
@@ -795,6 +831,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 total += addResult + callbackTotal;
             }
 
+            MaybeAddAllocationCanary(iterations);
             long allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
 
             stopwatch.Stop();

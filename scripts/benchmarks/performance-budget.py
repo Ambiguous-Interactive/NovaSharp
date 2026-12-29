@@ -233,6 +233,9 @@ def advance_budget(
         reset = True
         changes.append("reset changed provenance: " + "; ".join(mismatches))
         updated = empty_budget(provenance)
+        # Preserve caps for scenarios absent from a partial refresh until their
+        # own observation replaces them, rather than silently dropping coverage.
+        updated["scenarios"] = copy.deepcopy(budget.get("scenarios") or {})
     else:
         updated = copy.deepcopy(dict(budget))
         updated["provenance"] = dict(provenance)
@@ -390,14 +393,21 @@ def self_test() -> int:
         failures.append("a runtime change must require explicit refresh")
     except ValueError:
         pass
-    reset, _ = advance_budget(
+    partial_budget, _ = advance_budget(
         budget,
+        {"Other": dict(observation, workloadHash="other")},
+        provenance,
+    )
+    reset, _ = advance_budget(
+        partial_budget,
         {"ExecIncr": observation},
         runtime_changed,
         allow_provenance_change=True,
     )
     if reset["provenance"]["runtimeVersion"] != "10.0.2":
         failures.append("explicit refresh must record new provenance")
+    if "Other" not in reset["scenarios"]:
+        failures.append("partial provenance refresh must preserve unobserved scenario caps")
     new_status, _ = evaluate_budget(budget, "NewScenario", observation, provenance)
     if new_status != "NEW":
         failures.append("a new scenario must be reported as unbudgeted")

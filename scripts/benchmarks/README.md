@@ -264,12 +264,16 @@ advisory lock in the system temp directory (`/tmp/novasharp-heavy.lock` on
 Linux), samples host busy share over each child run net of the child's own CPU,
 guards per-arm CPU outliers, disables tiering and PGO, passes `--warmup`,
 verifies each run's JIT summary has `FullOpts` rows and no bare `MinOpts`
-fallback, and scores the runner's scenario `elapsedMilliseconds`.
+fallback, and scores the runner's scenario `elapsedMilliseconds` while stripping
+functional-output metadata (`workloadHash`, runtime/framework fields, and result
+schema) from the digest comparison; workload and runtime identity are checked
+separately.
 
 It refuses comparisons when output digests, workload hashes, or runtime versions
 differ (unless `--changing` is declared for output changes). It computes paired
 B/A ratios, takes a deterministic percentile bootstrap interval (95% one-sided
-by default; CI uses 99% for the scenario family), and reports `regression` only when the lower bound proves a slowdown
+by default; CI uses 99% for the scenario family), and reports `regression` only
+when the lower bound proves a slowdown
 above `--max-regression` (default 10%), `pass` when the upper bound proves
 non-inferiority inside that margin, `improvement` when the upper bound is below
 parity, and `inconclusive` when the host cannot resolve the margin. A null arm
@@ -343,12 +347,14 @@ the `performance-budget-baseline` branch, enforces its monotonic budgets
 (provenance and workload hashes included), and publishes the tightened budget
 only from a passing main run.
 
-The same job runs the paired timing ratchet over the saved arms with randomized
-AB/BA pairs, a 10% non-inferiority margin, and a 99% one-sided bootstrap bound;
-only a proven regression fails, while an inconclusive interval maps to a warning.
-It also runs a null arm in the same environment to measure the host's resolvable
-MDE. When the baseline requires a different SDK, the timing comparison is skipped
-rather than comparing different runtimes.
+The same job runs the paired timing ratchet over the scenarios shared by the
+saved arms with randomized AB/BA pairs, a 10% non-inferiority margin, and a 99%
+one-sided bootstrap bound; only a proven regression fails, while an inconclusive
+interval maps to a warning. It also runs a null arm in the same environment to
+measure the host's resolvable MDE. When the baseline requires a different SDK or
+predates result schema 2 (the one-time transition from the old result format),
+the timing comparison is skipped with a warning rather than comparing
+incompatible runtimes/results.
 
 A manual dispatch on `main` may advance the accepted baseline and budget with an
 explicit `baseline_ref` and `accept_baseline=true` after reviewing the uploaded

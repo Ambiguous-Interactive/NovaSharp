@@ -50,7 +50,15 @@ DEFAULT_RESAMPLES = 10000
 BUSY_LIMIT = 0.5
 CPU_LIMIT = 1.5
 TIMING_KEYS = ("millis", "seconds", "elapsed", "timing", "nanos", "ticks")
-EXACT_RESULT_KEYS = ("allocatedBytes",)
+EXACT_RESULT_KEYS = (
+    "allocatedBytes",
+    "resultSchema",
+    "workloadHash",
+    "runtimeVersion",
+    "frameworkDescription",
+    "processArchitecture",
+    "runtimeIdentifier",
+)
 CONTROLS = "adopt only once every correctness control is green"
 # Iteration counts that put each scenario near 25-55 ms under full optimization
 # while keeping a process run under a second; long enough for paired timing
@@ -234,7 +242,7 @@ def read_round(
     workloads_present = all(bool(value) for value in workloads)
     runtimes_present = all(bool(value) for value in runtimes)
     return Reading(
-        pairs=len(pair_list),
+        pairs=len(ratios),
         ratio=ratio,
         median_ratio=median_ratio,
         lower=lower,
@@ -270,27 +278,18 @@ def _verdict(
     if margin <= 0.0:
         raise ValueError("margin must be positive")
     runs = [run for round_ in rounds for run in round_.runs]
-    all_pairs = [pair for round_ in rounds for pair in pairs(round_.runs)]
-    if len(all_pairs) < min_pairs:
-        # Still compute a reading for reporting when possible.
-        reading = read_round(
-            Round("".join(round_.order for round_ in rounds), tuple(runs)),
-            confidence=confidence,
-            resamples=resamples,
-            seed=seed,
-        )
-        return (
-            f"inconclusive: {len(all_pairs)} pair(s) is below the {min_pairs}-pair minimum",
-            reading,
-        )
     combined = Round("".join(round_.order for round_ in rounds), tuple(runs))
     reading = read_round(
         combined, confidence=confidence, resamples=resamples, seed=seed
     )
+    if reading.pairs < min_pairs:
+        return (
+            f"inconclusive: {reading.pairs} valid pair(s) is below the {min_pairs}-pair minimum",
+            reading,
+        )
     if changing:
         if any(
-            len({run.digest for run in round_item.runs if run.arm == arm}) != 1
-            for round_item in rounds
+            len({run.digest for run in runs if run.arm == arm}) != 1
             for arm in "AB"
         ):
             return "refused: an arm's output differs between its own runs", reading
@@ -318,23 +317,19 @@ def _verdict(
     if math.isnan(reading.ratio) or math.isnan(reading.lower) or math.isnan(reading.upper):
         return "inconclusive: timings were zero or invalid", reading
     if null_arm:
-        if reading.lower > 1.0 + margin:
+        reading_resolution = resolution(reading)
+        if reading_resolution > margin:
             return (
-                f"inconclusive: null arm shifted by {reading.ratio - 1.0:+.2%}; "
-                f"the host is too noisy for a {margin:.0%} gate",
-                reading,
-            )
-        if reading.upper > 1.0 + margin:
-            return (
-                f"inconclusive: null arm upper bound {reading.upper - 1.0:+.2%} "
-                f"(MDE {resolution(reading):.2%}) exceeds the {margin:.0%} margin; "
+                f"inconclusive: null arm {confidence:.0%} interval "
+                f"[{reading.lower:.3f}, {reading.upper:.3f}] has MDE "
+                f"{reading_resolution:.2%}, above the {margin:.0%} margin; "
                 "host cannot resolve that effect",
                 reading,
             )
         return (
-            f"pass: null arm {confidence:.0%} one-sided upper bound "
-            f"{reading.upper - 1.0:+.2%} (MDE {resolution(reading):.2%}) "
-            f"resolves the {margin:.0%} margin",
+            f"pass: null arm {confidence:.0%} interval "
+            f"[{reading.lower:.3f}, {reading.upper:.3f}] (MDE "
+            f"{reading_resolution:.2%}) resolves the {margin:.0%} margin",
             reading,
         )
     if reading.lower > 1.0 + margin:
@@ -579,16 +574,18 @@ def fixture(
 
 
 def ratio_fixture(ratio: float, pairs: int = 8, spread: float = 0.0, busy: float = 0.1) -> Round:
-    """Build a valid alternating fixture with B/A ratio and optional relative spread."""
+    """Build a valid alternating fixture with varying per-pair ratios and stable CPUs."""
     walls: list[float] = []
+    cpus: list[float] = []
     order = ""
     for index in range(pairs):
-        perturbation = 1.0 + spread * (1 if index % 2 == 0 else -1)
+        pair_ratio = ratio * (1.0 + spread * (1 if index % 2 == 0 else -1))
         order += "AB" if index % 2 == 0 else "BA"
-        a_time = 10.0 * perturbation
-        b_time = 10.0 * ratio * perturbation
+        a_time = 10.0
+        b_time = 10.0 * pair_ratio
         walls.extend([a_time, b_time] if order[-2:] == "AB" else [b_time, a_time])
-    return fixture(order, walls, busy=busy)
+        cpus.extend([10.0, 10.0])
+    return fixture(order, walls, busy=busy, cpus=cpus)
 
 
 def self_test() -> int:
@@ -629,6 +626,22 @@ def self_test() -> int:
         (
             "deterministic allocation counters are stripped from output digests",
             lambda: strip_timing({"scenario": "ExecIncr", "result": 7, "allocatedBytes": 96}),
+            {"scenario": "ExecIncr", "result": 7},
+        ),
+        (
+            "schema and provenance metadata are stripped from output digests",
+            lambda: strip_timing(
+                {
+                    "scenario": "ExecIncr",
+                    "result": 7,
+                    "resultSchema": 2,
+                    "workloadHash": "abc",
+                    "runtimeVersion": "10.0",
+                    "frameworkDescription": ".NET 10.0",
+                    "processArchitecture": "X64",
+                    "runtimeIdentifier": "linux-x64",
+                }
+            ),
             {"scenario": "ExecIncr", "result": 7},
         ),
         (
@@ -706,6 +719,25 @@ def self_test() -> int:
             "inconclusive",
         ),
         (
+            "biased-fast null arm is still unresolved",
+            lambda: verdict([ratio_fixture(0.8)], null_arm=True).split(":")[0],
+            "inconclusive",
+        ),
+        (
+            "invalid timing pairs do not satisfy the minimum",
+            lambda: verdict(
+                [
+                    fixture(
+                        "ABABBABA",
+                        [0, 10, 10, 10, 10, 10, 10, 10],
+                        cpus=[10] * 8,
+                    )
+                ],
+                min_pairs=6,
+            ).split(":")[0],
+            "inconclusive",
+        ),
+        (
             "busy run is inconclusive",
             lambda: verdict([ratio_fixture(1.02, busy=0.9)]).split(":")[0],
             "inconclusive",
@@ -721,6 +753,17 @@ def self_test() -> int:
         (
             "a changed output refuses",
             lambda: verdict([fixture("ABABABABABAB", [10] * 12, digests=["x", "y"] * 6)]).split(":")[0],
+            "refused",
+        ),
+        (
+            "a declared change that varies across rounds refuses",
+            lambda: verdict(
+                [
+                    fixture("ABABABABABAB", [10, 9.5] * 6, digests=["x", "y"] * 6),
+                    fixture("ABABABABABAB", [10, 9.5] * 6, digests=["z", "y"] * 6),
+                ],
+                changing=True,
+            ).split(":")[0],
             "refused",
         ),
         (
@@ -819,7 +862,7 @@ def run_series(
         if timing_iterations:
             if scenario not in TIMING_ITERATIONS:
                 lines.append(
-                    f"| `{scenario}` | 0 | n/a | n/a | **ERROR**: no timing iteration profile |"
+                    f"| `{scenario}` | 0 | n/a | n/a | n/a | **ERROR**: no timing iteration profile |"
                 )
                 rows.append(
                     {
@@ -834,7 +877,7 @@ def run_series(
         try:
             round_ = run_round(arms, order, tag, out_dir, verb, lock, keys)
         except Exception as error:  # noqa: BLE001 - surface the failed scenario clearly
-            lines.append(f"| `{scenario}` | 0 | n/a | n/a | **ERROR**: {error} |")
+            lines.append(f"| `{scenario}` | 0 | n/a | n/a | n/a | **ERROR**: {error} |")
             rows.append({"scenario": scenario, "error": str(error), "verdict": "error"})
             worst_exit = max(worst_exit, 1)
             continue
