@@ -139,3 +139,22 @@ chunks (`NBody Compile` 475,676 → 184,746 B/op, `SpectralNorm Execute`
   [#515](https://github.com/Ambiguous-Interactive/NovaSharp/issues/515).
   `new Script()` is guarded by
   `AllocationBaselineTUnitTests.ScriptConstructionRetainsLessThanTheA5Budget`.
+
+## Post-merge native-gate follow-up
+
+The first bootstrap instruction-count dispatch on merged `main` (run
+`52439380242`) passed the new-scenario null-arm checks for `NBody`,
+`SpectralNorm`, and `ClrInterop`, but failed the shared-scenario native gate:
+native deltas were +1.28% to +1.77% against the 1.00% limit. `AggressiveInlining`
+on the literal and regular arithmetic handlers expanded `RunPlainDispatchLoop`
+by 2,304 machine-code bytes (+0.58% total JIT code), raising `libclrjit`
+compilation instructions by 16–22M per process on the hosted .NET 10 runtime.
+
+The follow-up restores `NoInlining` on `ExecBinaryLiteralAdd/Sub/Mul/Div`,
+removes the forced inlining on `ExecSub/ExecMul/ExecDiv`, and keeps
+`ExecLoadUpvalue` inline plus all in-place numeric, table-cache, and CLR
+fast paths. Total JIT code size becomes 0.57% smaller than the pre-change
+baseline. Local single-run callgrind checks against `b214399b` remain
+improvements: `ExecIncr` −1.65%, `OneResultCall` −0.63%,
+`CoroutineResume` −0.77%, `TableGetSet` −1.47%, `NBody` −8.76%,
+`SpectralNorm` −3.53%, `ClrInterop` −3.61%.

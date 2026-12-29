@@ -5948,7 +5948,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             return instructionPtr;
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private int ExecBinaryLiteralAdd(in Instruction i, int instructionPtr)
         {
             ref LuaValue left = ref _valueStack.PeekReference();
@@ -5977,7 +5977,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             return ExecAddSlow(instructionPtr);
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private int ExecBinaryLiteralSub(in Instruction i, int instructionPtr)
         {
             ref LuaValue left = ref _valueStack.PeekReference();
@@ -6006,7 +6006,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             return ExecSubSlow(instructionPtr);
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private int ExecBinaryLiteralMul(in Instruction i, int instructionPtr)
         {
             ref LuaValue left = ref _valueStack.PeekReference();
@@ -6035,7 +6035,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             return ExecMulSlow(instructionPtr);
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private int ExecBinaryLiteralDiv(in Instruction i, int instructionPtr)
         {
             ref LuaValue left = ref _valueStack.PeekReference();
@@ -6430,7 +6430,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             throw ScriptRuntimeException.ArithmeticOnNonNumber(l, r);
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private int ExecSub(in Instruction i, int instructionPtr)
         {
             ref LuaValue right = ref _valueStack.PeekReference(0);
@@ -6477,7 +6476,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             throw ScriptRuntimeException.ArithmeticOnNonNumber(l, r);
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private int ExecMul(in Instruction i, int instructionPtr)
         {
             ref LuaValue right = ref _valueStack.PeekReference(0);
@@ -6589,7 +6587,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             throw ScriptRuntimeException.ArithmeticOnNonNumber(l, r);
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private int ExecDiv(in Instruction i, int instructionPtr)
         {
             ref LuaValue right = ref _valueStack.PeekReference(0);
