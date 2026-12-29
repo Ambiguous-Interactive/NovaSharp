@@ -38,6 +38,7 @@ SCENARIOS = (
     "CoroutineResume",
     "TableGetSet",
     "TableIntFillIter",
+    "EightQueens",
     "TowerOfHanoi",
     "NBody",
     "SpectralNorm",

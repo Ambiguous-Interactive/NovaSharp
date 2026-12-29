@@ -22,6 +22,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
         private const int DefaultCoroutineResumeIterations = 4096;
         private const int DefaultTableGetSetIterations = 256;
         private const int DefaultTableIntFillIterations = 4;
+        private const int DefaultEightQueensIterations = 1;
         private const int DefaultTowerOfHanoiIterations = 1;
         private const int DefaultNBodyIterations = 1;
         private const int DefaultSpectralNormIterations = 1;
@@ -51,6 +52,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
             "CoroutineResume",
             "TableGetSet",
             "TableIntFillIter",
+            "EightQueens",
             "TowerOfHanoi",
             "NBody",
             "SpectralNorm",
@@ -152,7 +154,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
             if (string.IsNullOrWhiteSpace(scenario))
             {
                 throw new ArgumentException(
-                    "Usage: WallstopStudios.NovaSharp.PerfScenarios --scenario <ExecIncr|OneResultCall|CoroutineResume|TableGetSet|TableIntFillIter|TowerOfHanoi|NBody|SpectralNorm|FibonacciRecursive|TableChurn|ClrInterop> [--iterations N] [--out PATH] [--warmup]"
+                    "Usage: WallstopStudios.NovaSharp.PerfScenarios --scenario <ExecIncr|OneResultCall|CoroutineResume|TableGetSet|TableIntFillIter|EightQueens|TowerOfHanoi|NBody|SpectralNorm|FibonacciRecursive|TableChurn|ClrInterop> [--iterations N] [--out PATH] [--warmup]"
                 );
             }
 
@@ -220,6 +222,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 "CoroutineResume" => DefaultCoroutineResumeIterations,
                 "TableGetSet" => DefaultTableGetSetIterations,
                 "TableIntFillIter" => DefaultTableIntFillIterations,
+                "EightQueens" => DefaultEightQueensIterations,
                 "TowerOfHanoi" => DefaultTowerOfHanoiIterations,
                 "NBody" => DefaultNBodyIterations,
                 "SpectralNorm" => DefaultSpectralNormIterations,
@@ -239,6 +242,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 "CoroutineResume" => RunCoroutineResume(iterations),
                 "TableGetSet" => RunTableGetSet(iterations),
                 "TableIntFillIter" => RunTableIntFillIter(iterations),
+                "EightQueens" => RunEightQueens(iterations),
                 "TowerOfHanoi" => RunTowerOfHanoi(iterations),
                 "NBody" => RunNBody(iterations),
                 "SpectralNorm" => RunSpectralNorm(iterations),
@@ -432,6 +436,31 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
             }
 
             return CreateResult("TableGetSet", iterations, total, stopwatch);
+        }
+
+        private static ScenarioResult RunEightQueens(int iterations)
+        {
+            using LuaEngine engine = CreateEngine();
+            LuaChunk chunk = engine.Compile(EightQueensScript, "perf_eight_queens");
+            if (WarmupScenarios)
+            {
+                _ = chunk.Run();
+            }
+
+            long total = 0;
+            Stopwatch stopwatch = Stopwatch.StartNew();
+            for (int i = 0; i < iterations; i++)
+            {
+                if (!chunk.Run().AsBoolean())
+                {
+                    throw new InvalidOperationException("EightQueens did not find a solution.");
+                }
+
+                total += 1;
+            }
+
+            stopwatch.Stop();
+            return CreateResult("EightQueens", iterations, total, stopwatch);
         }
 
         private static ScenarioResult RunTowerOfHanoi(int iterations)
@@ -693,6 +722,41 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
             end
 
             return sum
+            """;
+
+        private const string EightQueensScript = """
+            local N = 8
+            local board = {}
+            for i = 1, N do
+                board[i] = {}
+                for j = 1, N do
+                    board[i][j] = false
+                end
+            end
+
+            local function allowed(x, y)
+                for i = 1, x - 1 do
+                    if board[i][y] or (i <= y and board[x - i][y - i]) or (y + i <= N and board[x - i][y + i]) then
+                        return false
+                    end
+                end
+                return true
+            end
+
+            local function solve(x)
+                for y = 1, N do
+                    if allowed(x, y) then
+                        board[x][y] = true
+                        if x == N or solve(x + 1) then
+                            return true
+                        end
+                        board[x][y] = false
+                    end
+                end
+                return false
+            end
+
+            return solve(1)
             """;
 
         private static string TableChurnScript => $$"""

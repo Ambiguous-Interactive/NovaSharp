@@ -195,7 +195,7 @@ minimum detectable effect are recorded in
 ### `WallstopStudios.NovaSharp.PerfScenarios`
 
 The small `src/tooling/WallstopStudios.NovaSharp.PerfScenarios` console project
-is the deterministic scenario runner. It exercises eleven hot paths fixed on Lua
+is the deterministic scenario runner. It exercises twelve hot paths fixed on Lua
 5.4 with the public `LuaEngine` facade:
 
 - `ExecIncr`: compiled numeric `for` loop, 256 increments per outer call.
@@ -203,6 +203,7 @@ is the deterministic scenario runner. It exercises eleven hot paths fixed on Lua
 - `CoroutineResume`: resume a coroutine paused at `coroutine.yield`.
 - `TableGetSet`: 64 integer-key reads and writes per outer call.
 - `TableIntFillIter`: 512 integer-key table writes followed by twelve full read passes.
+- `EightQueens`: the comparison suite's N=8 backtracking solver with nested table lookups and numeric `for` loops.
 - `TowerOfHanoi`: 1,000 recursive four-argument disk-move traversals.
 - `NBody`: the comparison suite's 100-step five-body simulation with named fields and `math.sqrt`.
 - `SpectralNorm`: the comparison suite's n=30 multiplier pass with ten outer alternating sweeps.

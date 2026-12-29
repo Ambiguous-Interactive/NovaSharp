@@ -3110,6 +3110,65 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// body must not run.</returns>
         private int ExecForPrep(in Instruction i, int instructionPtr)
         {
+            int head = _valueStack.HeadIndex;
+            LuaValue[] stack = _valueStack.RawStorage;
+            if (head >= 3 && head <= stack.Length)
+            {
+                ref LuaValue limitSlot = ref stack[head - 3];
+                ref LuaValue stepSlot = ref stack[head - 2];
+                ref LuaValue indexSlot = ref stack[head - 1];
+                if (
+                    limitSlot.IsInteger
+                    && stepSlot.IsInteger
+                    && indexSlot.IsInteger
+                    && LuaVersionDefaults.Resolve(_script.Options.CompatibilityVersion)
+                        >= LuaCompatibilityVersion.Lua53
+                )
+                {
+                    long stepVal = stepSlot.IntegerPayload;
+                    if (stepVal != 0)
+                    {
+                        long init = indexSlot.IntegerPayload;
+                        long limit = limitSlot.IntegerPayload;
+                        if (stepVal > 0 ? init > limit : init < limit)
+                        {
+                            limitSlot.OverwriteInteger(0L);
+                            return i.NumVal;
+                        }
+
+                        ulong remaining;
+                        if (stepVal > 0)
+                        {
+                            remaining = (ulong)limit - (ulong)init;
+                            if (stepVal != 1)
+                            {
+                                remaining /= (ulong)stepVal;
+                            }
+                        }
+                        else
+                        {
+                            remaining = (ulong)init - (ulong)limit;
+                            remaining /= (ulong)(-(stepVal + 1)) + 1;
+                        }
+
+                        ulong total = remaining + 1;
+                        if (total == 0)
+                        {
+                            total = ulong.MaxValue;
+                        }
+
+                        limitSlot.OverwriteInteger(unchecked((long)total));
+                        return instructionPtr;
+                    }
+                }
+            }
+
+            return ExecForPrepSlow(in i, instructionPtr);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ExecForPrepSlow(in Instruction i, int instructionPtr)
+        {
             // The validation order and integer-loop gates branch on concrete version
             // bands, so resolve the Latest alias to its concrete profile first.
             LuaCompatibilityVersion version = LuaVersionDefaults.Resolve(
