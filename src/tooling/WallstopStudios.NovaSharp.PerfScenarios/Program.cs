@@ -411,7 +411,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
         {
             using LuaEngine engine = CreateEngine();
             LuaChunk chunk = engine.Compile(NBodyScript, "perf_nbody");
-            const long ExpectedResult = -226357L;
+            const double ExpectedResult = -226357d;
             if (WarmupScenarios)
             {
                 _ = chunk.Run();
@@ -421,13 +421,13 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
             Stopwatch stopwatch = Stopwatch.StartNew();
             for (int i = 0; i < iterations; i++)
             {
-                long value = (long)chunk.Run().AsNumber();
-                if (value != ExpectedResult)
+                double result = chunk.Run().AsNumber();
+                if (result != ExpectedResult)
                 {
                     throw new InvalidOperationException("NBody returned an unexpected value.");
                 }
 
-                total += value;
+                total += (long)result;
             }
 
             stopwatch.Stop();
@@ -438,7 +438,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
         {
             using LuaEngine engine = CreateEngine();
             LuaChunk chunk = engine.Compile(SpectralNormScript, "perf_spectral_norm");
-            const long ExpectedResult = 1274097380L;
+            const double ExpectedResult = 1274097380d;
             if (WarmupScenarios)
             {
                 _ = chunk.Run();
@@ -448,15 +448,15 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
             Stopwatch stopwatch = Stopwatch.StartNew();
             for (int i = 0; i < iterations; i++)
             {
-                long value = (long)chunk.Run().AsNumber();
-                if (value != ExpectedResult)
+                double result = chunk.Run().AsNumber();
+                if (result != ExpectedResult)
                 {
                     throw new InvalidOperationException(
                         "SpectralNorm returned an unexpected value."
                     );
                 }
 
-                total += value;
+                total += (long)result;
             }
 
             stopwatch.Stop();
