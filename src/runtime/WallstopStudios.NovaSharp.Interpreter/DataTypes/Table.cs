@@ -1154,28 +1154,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         }
 
         /// <summary>
-        /// Tries to get a non-nil value stored under the positive integer key, skipping the
-        /// occupancy-bitmap check on the dense array fast path. The destination is written only
-        /// on a non-nil hit.
+        /// Tries to copy a non-nil value stored under a positive integer key directly into the
+        /// destination, skipping the occupancy-bitmap check on the dense array fast path. The
+        /// destination is written only on a non-nil hit.
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal bool TryRawGetNonNilInt(int key, ref LuaValue value)
+        internal bool TryRawCopyNonNilPositiveIntTo(int key, ref LuaValue destination)
         {
-            if (key > 0)
-            {
-                return _storage.TryGetNonNilInt(key, ref value);
-            }
-
-            if (
-                _storage.TryGetValue(LuaValue.FromNumber(key), out LuaValue candidate)
-                && !candidate.IsNil
-            )
-            {
-                value = candidate;
-                return true;
-            }
-
-            return false;
+            return _storage.TryCopyNonNilIntTo(key, ref destination);
         }
 
         /// <summary>

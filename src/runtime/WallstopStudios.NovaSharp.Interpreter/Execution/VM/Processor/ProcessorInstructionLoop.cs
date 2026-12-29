@@ -3359,6 +3359,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// then stores the new index into the control variable and resumes at the body.
         /// </remarks>
         /// <returns>The instruction to execute next: the loop body, or the loop exit.</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private int ExecForLoop(in Instruction i, int instructionPtr, CallStackItem stackframe)
         {
             int head = _valueStack.HeadIndex;
@@ -9039,6 +9040,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             throw ScriptRuntimeException.LoopInNewIndex();
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private int ExecIndexLocal(in Instruction i, int instructionPtr, CallStackItem frame)
         {
             ValueSlot[] scope = frame.LocalScope;
@@ -9053,12 +9055,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 long integerKey = indexValue.IntegerPayload;
                 if (integerKey >= 1 && integerKey <= int.MaxValue)
                 {
-                    LuaValue value = default;
-                    if (baseValue.TableUnchecked.TryRawGetNonNilInt((int)integerKey, ref value))
+                    ref LuaValue destination = ref _valueStack.AppendReference();
+                    if (
+                        baseValue.TableUnchecked.TryRawCopyNonNilPositiveIntTo(
+                            (int)integerKey,
+                            ref destination
+                        )
+                    )
                     {
-                        value.CopyTo(ref _valueStack.AppendReference());
                         return instructionPtr;
                     }
+
+                    _valueStack.RemoveLastDeferred(1);
                 }
             }
 
@@ -9088,7 +9096,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 long integerKey = stackIdx.IntegerPayload;
                 if (integerKey >= 1 && integerKey <= int.MaxValue)
                 {
-                    if (baseSlot.TableUnchecked.TryRawGetNonNilInt((int)integerKey, ref baseSlot))
+                    if (
+                        baseSlot.TableUnchecked.TryRawCopyNonNilPositiveIntTo(
+                            (int)integerKey,
+                            ref baseSlot
+                        )
+                    )
                     {
                         _valueStack.RemoveLastDeferred(1);
                         return instructionPtr;
@@ -9302,7 +9315,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     long integerIndex = idx.IntegerPayload;
                     if (integerIndex >= 1 && integerIndex <= int.MaxValue)
                     {
-                        obj.TableUnchecked.TryRawGetNonNilInt((int)integerIndex, ref v);
+                        obj.TableUnchecked.TryRawCopyNonNilPositiveIntTo((int)integerIndex, ref v);
                     }
                     else
                     {
