@@ -55,8 +55,8 @@ regression gate.
   `churn:16:120:4:986|tailnil:4:true:a,b,c,d|tailrefill:5:a,b,c,d,z|middle:6:a,b,m,c,d,z|removed:b:5:a,m,c,d,z|trim:4:1,2,3,4|refill:8:1,2,3,4,50,60,70,80|border:true:true:6|holerefill:6:1,2,33,4,5,6|spaced:true:true:8|spacedtail:6:true:true|map:first=1,second=22,third=3`.
 - `TableModuleTUnitTests/CachedLengthMaintainsBorderAcrossTailAndInteriorWrites.lua`
   matched `lua5.1`–`lua5.5` and NovaSharp CLI `-v 5.1`–`5.5` byte-for-byte
-  (`true\ttrue\t8`), covering the sparse constructor tail deletion review
-  finding.
+  (prints `true\ttrue\t8` before and `6\ttrue\ttrue` after deleting `t[8]`),
+  covering the sparse constructor tail deletion review finding.
 - `./scripts/test/quick.sh --full` — 16,526 passed, 0 failed, 0 skipped.
 - `./scripts/build/quick.sh --all` — full solution Release build passed
   (0 warnings, 0 errors).
