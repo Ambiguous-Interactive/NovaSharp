@@ -497,6 +497,51 @@ return b"
 
         [Test]
         [AllLuaVersions]
+        public async Task FourArgumentCallAndVoidReturnDispatchMatchesAcrossModes(
+            LuaCompatibilityVersion version
+        )
+        {
+            LuaFixtureHelper fixtures =
+                LuaFixtureHelper.ForCallingTest<CompilerDispatchFoldingTUnitTests>();
+            const string Expected =
+                "1:2:3:4|1:2:3:nil|100|10|12342|true|false|true|false|true|false|7|true|lt|le|other";
+
+            Script plain = new(version, CoreModulePresets.Complete);
+            List<string> plainOutput = new();
+            plain.Options.DebugPrint = plainOutput.Add;
+            LuaValue plainResult = fixtures.RunFixture(plain);
+
+            Script instrumented = new(version, CoreModulePresets.Complete);
+            List<string> instrumentedOutput = new();
+            instrumented.Options.DebugPrint = instrumentedOutput.Add;
+            instrumented.Options.Sandbox = new SandboxOptions { MaxInstructions = 1_000_000 };
+            LuaValue instrumentedResult = fixtures.RunFixture(instrumented);
+
+            Script debuggerInstrumented = new(version, CoreModulePresets.Complete);
+            List<string> debuggerOutput = new();
+            debuggerInstrumented.Options.DebugPrint = debuggerOutput.Add;
+            debuggerInstrumented.AttachDebugger(new SteppingDebugger());
+            LuaValue debuggerResult = fixtures.RunFixture(debuggerInstrumented);
+
+            await Assert.That(plainResult.String).IsEqualTo(Expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", plainOutput))
+                .IsEqualTo(Expected)
+                .ConfigureAwait(false);
+            await Assert.That(instrumentedResult.String).IsEqualTo(Expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", instrumentedOutput))
+                .IsEqualTo(Expected)
+                .ConfigureAwait(false);
+            await Assert.That(debuggerResult.String).IsEqualTo(Expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", debuggerOutput))
+                .IsEqualTo(Expected)
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
         public async Task RecursiveCallAndComparisonDispatchMatchesAcrossModes(
             LuaCompatibilityVersion version
         )

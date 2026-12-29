@@ -38,6 +38,7 @@ SCENARIOS = (
     "CoroutineResume",
     "TableGetSet",
     "TableIntFillIter",
+    "TowerOfHanoi",
     "NBody",
     "SpectralNorm",
     "FibonacciRecursive",

@@ -3966,7 +3966,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     }
                 }
             }
-
             ExecArgsDispatchSlow(in instruction, frame);
         }
 
@@ -3985,6 +3984,23 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         {
             int numargs = frame.ArgumentCount;
             SymbolRef[] symbols = instruction.SymbolList;
+            if (numargs == 4 && symbols.Length == 4)
+            {
+                ExecArgsFixedFour(frame, in instruction, symbols);
+                return;
+            }
+
+            ExecArgsDispatchSlowCore(frame, in instruction, numargs, symbols);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void ExecArgsDispatchSlowCore(
+            CallStackItem frame,
+            in Instruction instruction,
+            int numargs,
+            SymbolRef[] symbols
+        )
+        {
             if (symbols.Length == 0)
             {
                 if (numargs != 0)
@@ -4093,6 +4109,58 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
 
             ExecArgsGeneral(frame, in instruction, numargs);
+        }
+
+        /// <summary>
+        /// Binds an exact four-parameter scalar call in a compact out-of-line helper so the hot
+        /// fused dispatch frame stays small while avoiding the general binder.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void ExecArgsFixedFour(
+            CallStackItem frame,
+            in Instruction instruction,
+            SymbolRef[] symbols
+        )
+        {
+            if (!symbols[3].IsVarArgs)
+            {
+                ref readonly LuaValue firstArgument = ref _valueStack.PeekReference(3);
+                ref readonly LuaValue secondArgument = ref _valueStack.PeekReference(2);
+                ref readonly LuaValue thirdArgument = ref _valueStack.PeekReference(1);
+                ref readonly LuaValue fourthArgument = ref _valueStack.PeekReference();
+                if (
+                    firstArgument.Type != DataType.Tuple
+                    && firstArgument.Type != DataType.Void
+                    && secondArgument.Type != DataType.Tuple
+                    && secondArgument.Type != DataType.Void
+                    && thirdArgument.Type != DataType.Tuple
+                    && thirdArgument.Type != DataType.Void
+                    && fourthArgument.Type != DataType.Tuple
+                    && fourthArgument.Type != DataType.Void
+                )
+                {
+#if DEBUG
+                    for (int assertIndex = 0; assertIndex < 4; assertIndex++)
+                    {
+                        System.Diagnostics.Debug.Assert(!symbols[assertIndex].IsToBeClosed);
+                        System.Diagnostics.Debug.Assert(
+                            frame.ToBeClosedIndices == null
+                                || !frame.ToBeClosedIndices.Contains(
+                                    symbols[assertIndex].IndexValue
+                                )
+                        );
+                    }
+#endif
+                    ValueSlot[] scope = frame.LocalScope;
+                    scope[symbols[0].IndexValue].Assign(in firstArgument);
+                    scope[symbols[1].IndexValue].Assign(in secondArgument);
+                    scope[symbols[2].IndexValue].Assign(in thirdArgument);
+                    scope[symbols[3].IndexValue].Assign(in fourthArgument);
+                    return;
+                }
+            }
+
+            ExecArgsGeneral(frame, in instruction, 4);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -5571,7 +5639,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 _valueStack.CropAtCount(csi.BasePointer);
             }
 
-            _valueStack.Push(LuaValue.Void);
+            ref LuaValue returnSlot = ref _valueStack.AppendReference();
+            LuaValue.CopyVoidTo(ref returnSlot);
             ReturnCallFrame(csi);
             returnPoint = retpoint;
             return true;
@@ -6546,7 +6615,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                             }
                         }
 
-                        _valueStack.PeekReference() = LuaValue.NewBoolean(result);
+                        LuaValue.CopyBooleanTo(ref _valueStack.PeekReference(), result);
                         return afterCoercion;
                     }
                 }
@@ -6565,12 +6634,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
             if (coercion == OpCode.CNot)
             {
-                _valueStack.PeekReference() = LuaValue.False;
-                _valueStack.Push(LuaValue.NewBoolean(result));
+                LuaValue.CopyBooleanTo(ref _valueStack.PeekReference(), false);
+                {
+                    ref LuaValue pushedBoolean = ref _valueStack.AppendReference();
+                    LuaValue.CopyBooleanTo(ref pushedBoolean, result);
+                }
                 return instructionPtr;
             }
 
-            _valueStack.PeekReference() = LuaValue.NewBoolean(result);
+            LuaValue.CopyBooleanTo(ref _valueStack.PeekReference(), result);
             return instructionPtr;
         }
 
@@ -6691,7 +6763,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                             }
                         }
 
-                        _valueStack.PeekReference() = LuaValue.NewBoolean(result);
+                        LuaValue.CopyBooleanTo(ref _valueStack.PeekReference(), result);
                         return afterCoercion;
                     }
                 }
@@ -6710,12 +6782,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
             if (coercion == OpCode.CNot)
             {
-                _valueStack.PeekReference() = LuaValue.False;
-                _valueStack.Push(LuaValue.NewBoolean(result));
+                LuaValue.CopyBooleanTo(ref _valueStack.PeekReference(), false);
+                {
+                    ref LuaValue pushedBoolean = ref _valueStack.AppendReference();
+                    LuaValue.CopyBooleanTo(ref pushedBoolean, result);
+                }
                 return instructionPtr;
             }
 
-            _valueStack.PeekReference() = LuaValue.NewBoolean(result);
+            LuaValue.CopyBooleanTo(ref _valueStack.PeekReference(), result);
             return instructionPtr;
         }
 
@@ -6746,7 +6821,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     }
                 }
 
-                _valueStack.PeekReference() = LuaValue.NewBoolean(result);
+                LuaValue.CopyBooleanTo(ref _valueStack.PeekReference(), result);
                 nextInstructionPtr = afterCoercion;
                 return true;
             }
@@ -7957,7 +8032,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 && HasComparisonCoercion(instructionPtr, coercion)
             )
             {
-                _valueStack.PeekReference(1) = LuaValue.NewBoolean(result);
+                LuaValue.CopyBooleanTo(ref _valueStack.PeekReference(1), result);
                 _valueStack.RemoveLastDeferred(1);
                 return instructionPtr + 1;
             }
@@ -7965,12 +8040,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             if (coercion == OpCode.CNot)
             {
                 // CNot pops the false marker and leaves the built-in result unnegated.
-                _valueStack.PeekReference(1) = LuaValue.False;
-                _valueStack.PeekReference(0) = LuaValue.NewBoolean(result);
+                LuaValue.CopyBooleanTo(ref _valueStack.PeekReference(1), false);
+                LuaValue.CopyBooleanTo(ref _valueStack.PeekReference(0), result);
                 return instructionPtr;
             }
 
-            _valueStack.PeekReference(1) = LuaValue.NewBoolean(result);
+            LuaValue.CopyBooleanTo(ref _valueStack.PeekReference(1), result);
             _valueStack.RemoveLastDeferred(1);
             return instructionPtr;
         }
@@ -7980,7 +8055,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         {
             if (HasComparisonCoercion(instructionPtr, coercion))
             {
-                _valueStack.PeekReference(1) = LuaValue.NewBoolean(result);
+                LuaValue.CopyBooleanTo(ref _valueStack.PeekReference(1), result);
                 _valueStack.RemoveLastDeferred(1);
                 return instructionPtr + 1;
             }
@@ -7988,12 +8063,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             if (coercion == OpCode.CNot)
             {
                 // CNot pops the false marker and leaves the built-in result unnegated.
-                _valueStack.PeekReference(1) = LuaValue.False;
-                _valueStack.PeekReference(0) = LuaValue.NewBoolean(result);
+                LuaValue.CopyBooleanTo(ref _valueStack.PeekReference(1), false);
+                LuaValue.CopyBooleanTo(ref _valueStack.PeekReference(0), result);
                 return instructionPtr;
             }
 
-            _valueStack.PeekReference(1) = LuaValue.NewBoolean(result);
+            LuaValue.CopyBooleanTo(ref _valueStack.PeekReference(1), result);
             _valueStack.RemoveLastDeferred(1);
             return instructionPtr;
         }
@@ -8023,17 +8098,26 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 && HasComparisonCoercion(instructionPtr, coercion)
             )
             {
-                _valueStack.Push(LuaValue.NewBoolean(result));
+                {
+                    ref LuaValue pushedBoolean = ref _valueStack.AppendReference();
+                    LuaValue.CopyBooleanTo(ref pushedBoolean, result);
+                }
                 return instructionPtr + 1;
             }
 
             if (coercion == OpCode.CNot)
             {
                 // CNot pops this marker and leaves the built-in result unnegated.
-                _valueStack.Push(LuaValue.False);
+                {
+                    ref LuaValue pushedFalse = ref _valueStack.AppendReference();
+                    LuaValue.CopyBooleanTo(ref pushedFalse, false);
+                }
             }
 
-            _valueStack.Push(LuaValue.NewBoolean(result));
+            {
+                ref LuaValue pushedBoolean = ref _valueStack.AppendReference();
+                LuaValue.CopyBooleanTo(ref pushedBoolean, result);
+            }
             return instructionPtr;
         }
 
@@ -8075,7 +8159,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             {
                 if (inclusive)
                 {
-                    _valueStack.Push(LuaValue.False);
+                    {
+                        ref LuaValue pushedFalse = ref _valueStack.AppendReference();
+                        LuaValue.CopyBooleanTo(ref pushedFalse, false);
+                    }
                 }
             }
             else if (

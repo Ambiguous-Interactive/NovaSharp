@@ -107,6 +107,34 @@ namespace NovaSharp
         }
 
         /// <summary>
+        /// Writes a boolean value into a destination slot without a temporary wrapper or write
+        /// barrier helper.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static void CopyBooleanTo(ref LuaValue destination, bool value)
+        {
+            ref MutableLayout target = ref Unsafe.As<LuaValue, MutableLayout>(ref destination);
+            target.numberBits = value ? 1L : 0L;
+            target.objectValue = null;
+            target.type = DataType.Boolean;
+            target.isInteger = true;
+        }
+
+        /// <summary>
+        /// Writes the void marker into a destination slot without a temporary wrapper or write
+        /// barrier helper.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static void CopyVoidTo(ref LuaValue destination)
+        {
+            ref MutableLayout target = ref Unsafe.As<LuaValue, MutableLayout>(ref destination);
+            target.numberBits = 0L;
+            target.objectValue = null;
+            target.type = DataType.Void;
+            target.isInteger = false;
+        }
+
+        /// <summary>
         /// Overwrites a known numeric slot with a float subtype payload.
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
