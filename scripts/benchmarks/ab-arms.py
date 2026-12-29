@@ -699,9 +699,25 @@ def self_test() -> int:
             "improvement",
         ),
         (
-            "wide noisy spread is inconclusive rather than a false pass",
-            lambda: verdict([ratio_fixture(1.02, spread=0.35)]).split(":")[0],
-            "inconclusive",
+            "wide noisy spread crosses the margin without a run flag",
+            lambda: (
+                lambda round_: (
+                    verdict([round_]).split(":")[0],
+                    read_round(round_).cpu_flagged,
+                    read_round(round_).busy_flagged,
+                    read_round(round_).lower < 1.10 < read_round(round_).upper,
+                )
+            )(ratio_fixture(1.02, spread=0.35)),
+            ("inconclusive", 0, 0, True),
+        ),
+        (
+            "explicit acceptance excuses only proven regressions",
+            lambda: (
+                series_exit_status("regression: slower", True, False),
+                series_exit_status("regression: slower", False, False),
+                series_exit_status("refused: outputs differ", True, False),
+            ),
+            (0, 1, 1),
         ),
         (
             "too few pairs are inconclusive",
@@ -834,6 +850,17 @@ def _verdict_exit(text: str, strict: bool) -> int:
     return 0
 
 
+def series_exit_status(text: str, accept_regression: bool, strict: bool) -> int:
+    """Exit status for one series verdict; acceptance never excuses refusals."""
+    if text.startswith("refused"):
+        return 1
+    if text.startswith("regression"):
+        return 0 if accept_regression else 1
+    if strict and text.startswith("inconclusive"):
+        return 1
+    return 0
+
+
 def run_series(
     arms: pathlib.Path,
     scenarios: Sequence[str],
@@ -927,13 +954,9 @@ def run_series(
             f"{resolution(reading):.2%} | **{text}** |"
         )
         print(f"{scenario}: {text}")
-        if text.startswith("refused"):
-            worst_exit = 1
-        elif text.startswith("regression"):
-            if not accept_regression:
-                worst_exit = 1
-        elif strict and text.startswith("inconclusive"):
-            worst_exit = 1
+        worst_exit = max(
+            worst_exit, series_exit_status(text, accept_regression, strict)
+        )
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text("\n".join(lines) + "\n", encoding="utf-8")
     output.with_suffix(".json").write_text(
