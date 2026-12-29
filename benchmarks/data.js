@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798565160171,
+  "lastUpdate": 1798569649276,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -19198,6 +19198,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 145.123,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "b1b1579c150860f9b28cc0919f1c229581a62a94",
+          "message": "perf: fast-path integer for loops and add EightQueens scenario (#527)\n\n## Summary\n\nContinues the table/math/call NLua gap work in #108. Hosted\n`EightQueens` remained about 2.08x NLua; callgrind showed `ExecForPrep`\ntaking about 276 instructions per loop entry (including a large\nstack-frame setup) even for ordinary Lua 5.3+ integer loops.\n\n- Split `ExecForPrep` into a compact Lua 5.3+ integer-loop fast path and\na `NoInlining` `ExecForPrepSlow` fallback. When all three raw controls\nare already integer numbers and the step is nonzero, the fast path\nvalidates and writes the remaining-iteration counter directly from the\nraw stack slots, preserving skip checks, negative-step unsigned\nmagnitude division, and full-range counter capping. Float loops,\nzero-step version behavior, string coercion, non-number errors, and all\nother version profiles remain on the existing fallback path.\n- Add the deterministic `EightQueens` scenario (the comparison suite's\nN=8 backtracking solver) to the perf runner and instruction-count\nharness; the harness now covers twelve scenarios. Update harness docs.\n- Add `IntegerFastPathNavigationMatchesReference.lua` and an all-version\nC# test covering ascending/descending loops, nonzero steps,\nempty/skipped ranges, negative ranges, float controls, and large exact\ninteger bounds.\n\n## Deterministic instruction-count A/B\n\nAgainst `9ed1f03c`, same saved scenario runner, equal outputs, A=4 runs,\nB=1 run:\n\n| Scenario | Baseline median | Candidate median | Quiet delta | Total\ndelta | Native delta | Gate |\n| --- | ---: | ---: | ---: | ---: | ---: | --- |\n| `ExecIncr` | 6,167,037 | 6,149,373 | −0.286% | −0.302% | −1.337% |\n**PASS** |\n| `OneResultCall` | 8,739,760 | 8,739,760 | +0.000% | +0.030% | +0.485%\n| **PASS** |\n| `CoroutineResume` | 7,965,809 | 7,965,809 | +0.000% | −0.006% |\n−0.001% | **PASS** |\n| `TableGetSet` | 17,184,948 | 17,114,292 | −0.411% | −0.406% | −0.870%\n| **PASS** |\n| `TableIntFillIter` | 12,137,102 | 12,121,646 | −0.127% | −0.101% |\n−0.680% | **PASS** |\n| `EightQueens` | 7,374,612 | 7,099,205 | **−3.735%** | −3.724% |\n−0.840% | **IMPROVEMENT** |\n| `TowerOfHanoi` | 50,935,780 | 50,935,499 | −0.001% | −0.004% | −1.091%\n| **PASS** |\n| `NBody` | 12,279,468 | 12,088,585 | **−1.554%** | −1.509% | −0.591% |\n**IMPROVEMENT** |\n| `SpectralNorm` | 97,165,013 | 96,821,945 | −0.353% | −0.353% | −1.263%\n| **PASS** |\n| `FibonacciRecursive` | 53,471,507 | 53,471,507 | +0.000% | −0.005% |\n−0.002% | **PASS** |\n| `TableChurn` | 26,065,202 | 26,062,994 | −0.008% | −0.006% | −1.070% |\n**PASS** |\n| `ClrInterop` | 13,055,888 | 12,773,172 | **−2.165%** | −2.195% |\n−1.524% | **IMPROVEMENT** |\n\nAll 12 scenarios passed quiet/total/native gates with equal output\ndigests; max native delta was +0.485%. `EightQueens` changes were\n`ExecForPrep` −205,547, `CastToLuaNumber` −55,888, and\n`TryResolveIntegerForLimit` −13,972.\n\n## Validation\n\n- New fixture matched reference `lua5.1`–`lua5.5` and NovaSharp CLI `-v\n5.1`–`5.5` byte-for-byte.\n- `./scripts/test/quick.sh --full -c NumericForLoopTUnitTests` — 237\npassed, 0 failed, 0 skipped.\n- `./scripts/test/quick.sh` — 16,552 passed, 0 failed, 0 skipped.\n- `./scripts/build/quick.sh --all` — full solution Release build passed\n(0 warnings, 0 errors).\n- `python3 tools/test_lua_fixture_metadata.py` — 3 passed.\n- Deterministic harness self-tests (`instruction-deltas.py`,\n`count-instructions.py`, `ab-arms.py`) — passed.\n- `bash ./scripts/dev/pre-commit.sh` — passed.\n\n## Residual\n\nHosted table/math/call-heavy rows still trail NLua; Unity\nMono/IL2CPP/WebGL evidence remains blocked on #294.",
+          "timestamp": "2026-12-29T10:35:06-08:00",
+          "tree_id": "656e24be8c0a2d3ae9706368fc0c1ece673ad932",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/b1b1579c150860f9b28cc0919f1c229581a62a94"
+        },
+        "date": 1798569648668,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 115.479,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 139.735,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 119.426,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 149.745,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 139.061,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 134.093,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 142.323,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 147.123,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 181.397,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 160.972,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 167.529,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 165.795,
             "unit": "ns",
             "extra": ""
           }
