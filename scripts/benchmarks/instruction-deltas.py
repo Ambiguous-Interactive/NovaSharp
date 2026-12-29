@@ -103,6 +103,7 @@ class ScenarioOutcome:
     noisy_methods: int
     total_methods: int
     outputs_equal: bool
+    arms_outputs_consistent: bool
     baseline_digest: str
     candidate_digest: str
     top_changes: tuple[tuple[int, str], ...]
@@ -231,11 +232,10 @@ def evaluate_scenario(
 
     all_baseline_digests = set(baseline_digests)
     all_candidate_digests = set(candidate_digests)
-    outputs_equal = (
-        len(all_baseline_digests) == 1
-        and len(all_candidate_digests) == 1
-        and all_baseline_digests == all_candidate_digests
+    arms_outputs_consistent = (
+        len(all_baseline_digests) == 1 and len(all_candidate_digests) == 1
     )
+    outputs_equal = arms_outputs_consistent and all_baseline_digests == all_candidate_digests
     baseline_digest = baseline_digests[0] if baseline_digests else ""
     candidate_digest = candidate_digests[0] if candidate_digests else ""
     allocation_checked = baseline_allocated is not None or candidate_allocated is not None
@@ -284,6 +284,7 @@ def evaluate_scenario(
         noisy_methods=len(noisy),
         total_methods=len(set().union(*baseline_counters)),
         outputs_equal=outputs_equal,
+        arms_outputs_consistent=arms_outputs_consistent,
         baseline_digest=baseline_digest,
         candidate_digest=candidate_digest,
         top_changes=tuple(changes[:TOP_METHOD_CHANGES]),
@@ -300,9 +301,13 @@ def gate_status(
     native_noise: float = DEFAULT_NATIVE_NOISE,
     check_regression: bool = True,
     accept_regression: bool = False,
+    allow_output_change: bool = False,
 ) -> tuple[str, str | None]:
     if not outcome.outputs_equal:
-        return "DIGEST-MISMATCH", "output digests differ between runs or arms"
+        if not allow_output_change:
+            return "DIGEST-MISMATCH", "output digests differ between runs or arms"
+        if not outcome.arms_outputs_consistent:
+            return "DIGEST-MISMATCH", "output digests vary within an arm"
     if outcome.excluded_noise > max_excluded_noise:
         return (
             "NOISY",
@@ -778,6 +783,7 @@ def main(argv: Sequence[str]) -> int:
             args.max_regression,
             check_regression=not args.null_arm,
             accept_regression=args.accept_regression,
+            allow_output_change=args.accept_regression,
         )
         if reason is not None:
             failures.append(f"{scenario}: {reason}")
@@ -1125,6 +1131,51 @@ def self_test() -> int:
         failures.append("a 19% candidate increase must be a regression")
     if gate_status(regression, 0.001, 0.005, accept_regression=True)[0] != "PASS":
         failures.append("an explicit reviewed regression acceptance must bypass the gate")
+    reviewed_change = evaluate_scenario(
+        "ExecIncr",
+        [{"Hot": 100_000, "Steady": 10_000}] * 4,
+        [{"Hot": 100_000, "Steady": 10_000}],
+        ["old"] * 4,
+        ["new"],
+    )
+    if gate_status(reviewed_change, 0.001, 0.005)[0] != "DIGEST-MISMATCH":
+        failures.append("ordinary comparisons must refuse changed outputs")
+    if (
+        gate_status(
+            reviewed_change,
+            0.001,
+            0.005,
+            accept_regression=True,
+            allow_output_change=True,
+        )[0]
+        != "PASS"
+    ):
+        failures.append("reviewed refresh must accept a consistent changed output")
+    inconsistent_change = evaluate_scenario(
+        "ExecIncr",
+        [{"Hot": 100_000, "Steady": 10_000}] * 4,
+        [{"Hot": 100_000, "Steady": 10_000}],
+        ["old", "old", "old", "old"],
+        ["new"],
+    )
+    inconsistent_candidate = evaluate_scenario(
+        "ExecIncr",
+        [{"Hot": 100_000, "Steady": 10_000}] * 4,
+        [{"Hot": 100_000, "Steady": 10_000}] * 2,
+        ["old"] * 4,
+        ["new", "other"],
+    )
+    if (
+        gate_status(
+            inconsistent_candidate,
+            0.001,
+            0.005,
+            accept_regression=True,
+            allow_output_change=True,
+        )[0]
+        != "DIGEST-MISMATCH"
+    ):
+        failures.append("reviewed refresh must still refuse non-repeating arm outputs")
     budget_report = format_report(
         [regression],
         pathlib.Path("arms"),

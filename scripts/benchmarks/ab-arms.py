@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Paired, randomized A/B timing with bootstrap confidence bounds for saved NovaSharp scenario binaries.
+"""Paired, randomized A/B timing with exact distribution-free median bounds for saved NovaSharp scenario binaries.
 
 Wall clock on shared GitHub runner VMs cannot resolve small changes. This harness
-therefore reports a paired bootstrap confidence interval for the candidate/baseline
-ratio and gates only slowdowns that the interval proves exceed the configured
-margin. A null arm (the same saved binary in both arms) estimates what the current
+therefore reports exact distribution-free order-statistic bounds for the median
+paired candidate/baseline ratio and gates only slowdowns that the interval proves
+exceed the configured margin. A null arm (the same saved binary in both arms) estimates what the current
 host can resolve. Arms are never rebuilt while measuring; each run gets its own
 output file and identical output digests and workload hashes are verified first.
 
@@ -46,7 +46,6 @@ DEFAULT_MIN_PAIRS = 6
 DEFAULT_PAIRS = 8
 DEFAULT_SEED = 0xB001
 DEFAULT_CONFIDENCE = 0.95
-DEFAULT_RESAMPLES = 10000
 BUSY_LIMIT = 0.5
 CPU_LIMIT = 1.5
 TIMING_KEYS = ("millis", "seconds", "elapsed", "timing", "nanos", "ticks")
@@ -186,40 +185,44 @@ def resolution(reading: Reading) -> float:
     return max(reading.upper - 1.0, 1.0 - reading.lower)
 
 
-def bootstrap_bounds(
+def median_bounds(
     ratios: Sequence[float],
     confidence: float = DEFAULT_CONFIDENCE,
-    resamples: int = DEFAULT_RESAMPLES,
-    seed: int = DEFAULT_SEED,
 ) -> tuple[float, float] | None:
-    """One-sided ``confidence`` bootstrap bounds for the geometric mean paired ratio."""
+    """Exact one-sided distribution-free sign-order bounds for the median ratio.
+
+    For n sorted observations and rank k, the lower bound ``x_(k)`` has coverage
+    ``P(Bin(n, 0.5) >= k)``; the upper bound is the symmetric order statistic.
+    The tightest rank meeting ``confidence`` is chosen. No distributional shape
+    or bootstrap resampling assumption is required.
+    """
     if not ratios or any(ratio <= 0.0 for ratio in ratios):
         return None
-    logs = [math.log(ratio) for ratio in ratios]
-    rng = random.Random(seed)
-    sample_count = len(logs)
-    bootstrapped: list[float] = []
-    for _ in range(resamples):
-        total = 0.0
-        for _ in range(sample_count):
-            total += logs[rng.randrange(sample_count)]
-        bootstrapped.append(math.exp(total / sample_count))
-    bootstrapped.sort()
-    alpha = 1.0 - confidence
-    lower_index = min(len(bootstrapped) - 1, max(0, int(alpha * (len(bootstrapped) - 1))))
-    upper_index = min(
-        len(bootstrapped) - 1,
-        max(0, int((1.0 - alpha) * (len(bootstrapped) - 1))),
-    )
-    return bootstrapped[lower_index], bootstrapped[upper_index]
+    ordered = sorted(ratios)
+    n = len(ordered)
+    if n < 1:
+        return None
+    total = 2**n
+    rank = 0
+    for candidate_rank in range(1, n + 1):
+        lower_tail = sum(math.comb(n, index) for index in range(candidate_rank))
+        coverage = 1.0 - lower_tail / total
+        if coverage >= confidence:
+            rank = candidate_rank
+        else:
+            break
+    # For n=1, rank 1 gives coverage 0.5; only accept when confidence <= 0.5.
+    if rank == 0:
+        return None
+    if rank == 1 and 1.0 - 1.0 / total < confidence:
+        return None
+    return ordered[rank - 1], ordered[n - rank]
 
 
 def read_round(
     round_: Round,
     busy_limit: float = BUSY_LIMIT,
     confidence: float = DEFAULT_CONFIDENCE,
-    resamples: int = DEFAULT_RESAMPLES,
-    seed: int = DEFAULT_SEED,
 ) -> Reading:
     pair_list = pairs(round_.runs)
     ratios = [
@@ -227,16 +230,20 @@ def read_round(
         for baseline, candidate in pair_list
         if scoring_time(baseline) > 0.0 and scoring_time(candidate) > 0.0
     ]
-    bounds = bootstrap_bounds(ratios, confidence, resamples, seed)
-    if bounds is None:
+    bounds = median_bounds(ratios, confidence)
+    if not ratios:
         ratio = math.nan
         median_ratio = math.nan
         lower = math.nan
         upper = math.nan
     else:
-        ratio = math.exp(statistics.fmean(math.log(value) for value in ratios))
-        median_ratio = float(statistics.median(ratios))
-        lower, upper = bounds
+        ratio = float(statistics.median(ratios))
+        median_ratio = ratio
+        if bounds is None:
+            lower = math.nan
+            upper = math.nan
+        else:
+            lower, upper = bounds
     workloads = [run.workload_hash for run in round_.runs]
     runtimes = [run.runtime for run in round_.runs]
     workloads_present = all(bool(value) for value in workloads)
@@ -270,8 +277,6 @@ def _verdict(
     changing: bool,
     null_arm: bool,
     confidence: float,
-    resamples: int,
-    seed: int,
 ) -> tuple[str, Reading]:
     if not rounds:
         raise ValueError("no rounds")
@@ -279,9 +284,7 @@ def _verdict(
         raise ValueError("margin must be positive")
     runs = [run for round_ in rounds for run in round_.runs]
     combined = Round("".join(round_.order for round_ in rounds), tuple(runs))
-    reading = read_round(
-        combined, confidence=confidence, resamples=resamples, seed=seed
-    )
+    reading = read_round(combined, confidence=confidence)
     if changing:
         if any(
             len({run.digest for run in runs if run.arm == arm}) != 1
@@ -301,12 +304,7 @@ def _verdict(
         )
     flagged = []
     for index, round_ in enumerate(rounds):
-        round_reading = read_round(
-            round_,
-            confidence=confidence,
-            resamples=resamples,
-            seed=seed,
-        )
+        round_reading = read_round(round_, confidence=confidence)
         if round_reading.busy_flagged or round_reading.cpu_flagged:
             flagged.append(str(index + 1))
     if flagged:
@@ -315,7 +313,10 @@ def _verdict(
             reading,
         )
     if math.isnan(reading.ratio) or math.isnan(reading.lower) or math.isnan(reading.upper):
-        return "inconclusive: timings were zero or invalid", reading
+        return (
+            f"inconclusive: {reading.pairs} pair(s) cannot establish {confidence:.0%} median bounds",
+            reading,
+        )
     if null_arm:
         reading_resolution = resolution(reading)
         if reading_resolution > margin:
@@ -364,11 +365,9 @@ def verdict(
     changing: bool = False,
     null_arm: bool = False,
     confidence: float = DEFAULT_CONFIDENCE,
-    resamples: int = DEFAULT_RESAMPLES,
-    seed: int = DEFAULT_SEED,
 ) -> str:
     result, _ = _verdict(
-        rounds, margin, min_pairs, changing, null_arm, confidence, resamples, seed
+        rounds, margin, min_pairs, changing, null_arm, confidence
     )
     return result
 
@@ -586,6 +585,20 @@ def ratio_fixture(ratio: float, pairs: int = 8, spread: float = 0.0, busy: float
         walls.extend([a_time, b_time] if order[-2:] == "AB" else [b_time, a_time])
         cpus.extend([10.0, 10.0])
     return fixture(order, walls, busy=busy, cpus=cpus)
+
+
+def _coverage_check() -> bool:
+    rng = random.Random(20261229)
+    samples = 3000
+    covered = 0
+    for _ in range(samples):
+        ratios = [
+            math.exp(rng.gauss(0.0, 0.35)) for _ in range(12)
+        ]
+        bounds = median_bounds(ratios, 0.99)
+        if bounds is not None and bounds[0] <= 1.0 <= bounds[1]:
+            covered += 1
+    return covered / samples >= 0.985
 
 
 def self_test() -> int:
@@ -819,9 +832,19 @@ def self_test() -> int:
             "refused",
         ),
         (
-            "bootstrap bounds are deterministic",
-            lambda: bootstrap_bounds([1.0, 1.1, 0.9, 1.05] * 2, resamples=500, seed=12),
-            bootstrap_bounds([1.0, 1.1, 0.9, 1.05] * 2, resamples=500, seed=12),
+            "median bounds are exact and deterministic",
+            lambda: median_bounds([1.0, 1.1, 0.9, 1.05] * 2, 0.9),
+            (0.9, 1.1),
+        ),
+        (
+            "median bounds refuse impossible confidence for tiny samples",
+            lambda: median_bounds([1.0, 1.1], 0.99),
+            None,
+        ),
+        (
+            "median bounds achieve nominal coverage on variable timing distributions",
+            lambda: _coverage_check(),
+            True,
         ),
     ]
     failures = 0
@@ -871,7 +894,6 @@ def run_series(
     margin: float,
     min_pairs: int,
     confidence: float,
-    resamples: int,
     lock: bool,
     changing: bool,
     null_arm: bool,
@@ -888,7 +910,7 @@ def run_series(
         "# Paired timing ratchet",
         "",
         f"Arms: `{arms}`; pairs per scenario: {pairs_count}; margin: {margin:.2%}; "
-        f"confidence: {confidence:.0%} one-sided bootstrap ({resamples} resamples).",
+        f"confidence: {confidence:.0%} one-sided distribution-free median bounds.",
         "A passing deterministic instruction/allocation gate is authoritative; "
         "this lane gates only proven slowdowns beyond its measured resolution.",
         "",
@@ -922,8 +944,6 @@ def run_series(
             changing,
             null_arm,
             confidence,
-            resamples,
-            scenario_seed,
         )
         rows.append(
             {
@@ -988,7 +1008,6 @@ def main(argv: Sequence[str]) -> int:
     series.add_argument("--max-regression", type=float, default=DEFAULT_MAX_REGRESSION)
     series.add_argument("--min-pairs", type=int, default=DEFAULT_MIN_PAIRS)
     series.add_argument("--confidence", type=float, default=DEFAULT_CONFIDENCE)
-    series.add_argument("--resamples", type=int, default=DEFAULT_RESAMPLES)
     series.add_argument("--no-lock", action="store_true")
     series.add_argument("--changing", action="store_true")
     series.add_argument("--null-arm", action="store_true")
@@ -1011,7 +1030,6 @@ def main(argv: Sequence[str]) -> int:
     judge.add_argument("--max-regression", type=float, default=DEFAULT_MAX_REGRESSION)
     judge.add_argument("--min-pairs", type=int, default=DEFAULT_MIN_PAIRS)
     judge.add_argument("--confidence", type=float, default=DEFAULT_CONFIDENCE)
-    judge.add_argument("--resamples", type=int, default=DEFAULT_RESAMPLES)
     judge.add_argument("--fail-inconclusive", action="store_true")
     judge.add_argument("--enforce", action="store_true")
     arguments = parser.parse_args(argv)
@@ -1039,8 +1057,6 @@ def main(argv: Sequence[str]) -> int:
             arguments.changing,
             False,
             DEFAULT_CONFIDENCE,
-            DEFAULT_RESAMPLES,
-            arguments.seed,
         )
         print("\n".join(describe(round_, reading, text)))
         print(f"saved {summary}")
@@ -1056,7 +1072,6 @@ def main(argv: Sequence[str]) -> int:
             arguments.max_regression,
             arguments.min_pairs,
             arguments.confidence,
-            arguments.resamples,
             not arguments.no_lock,
             arguments.changing,
             arguments.null_arm,
@@ -1074,8 +1089,6 @@ def main(argv: Sequence[str]) -> int:
         arguments.changing,
         arguments.null_arm,
         arguments.confidence,
-        arguments.resamples,
-        DEFAULT_SEED,
     )
     print("\n".join(describe(Round("".join(r.order for r in rounds), tuple(run for r in rounds for run in r.runs)), reading, text)))
     print(f"verdict: {text}")

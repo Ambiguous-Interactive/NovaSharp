@@ -748,6 +748,27 @@ class RenderBenchmarkDeltasTests(unittest.TestCase):
             self.output.read_text(encoding="utf-8"),
         )
 
+    def test_phase_gate_fails_when_both_rows_omit_nlua(self) -> None:
+        phase_baseline = self.work_dir / "phase-a0-baseline.json"
+        self.write_report(
+            self.comparison_root,
+            "LuaPerformanceBenchmarks",
+            [
+                self.comparison_benchmark("NovaSharp Execute", 100, 120, 80),
+                self.comparison_benchmark("MoonSharp Execute", 90, 110, 40),
+            ],
+        )
+        self.assertEqual(0, self.run_script(write_phase_baseline=phase_baseline).returncode)
+
+        result = self.run_script(phase_baseline=phase_baseline, enforce_phase_gates=True)
+
+        self.assertEqual(1, result.returncode)
+        self.assertIn("phase_gate_failures=1", result.stdout)
+        self.assertIn(
+            "Both the current comparison row and phase baseline row are missing NLua",
+            self.output.read_text(encoding="utf-8"),
+        )
+
     def test_phase_timing_flag_alone_enforces_timing(self) -> None:
         phase_baseline = self.work_dir / "phase-a0-baseline.json"
         self.write_report(

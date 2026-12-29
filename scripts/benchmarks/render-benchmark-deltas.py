@@ -798,7 +798,15 @@ def build_phase_gate_failures(
 
         current_nlua = current_runtimes.get("NLua")
         baseline_nlua = baseline_runtimes.get("NLua")
-        if current_nlua is None and baseline_nlua is not None:
+        if current_nlua is None and baseline_nlua is None:
+            failures.append(
+                PhaseGateFailure(
+                    key,
+                    "shape",
+                    "Both the current comparison row and phase baseline row are missing NLua, so the checked-in scoreboard row is incomplete.",
+                )
+            )
+        elif current_nlua is None:
             failures.append(
                 PhaseGateFailure(
                     key,
@@ -806,7 +814,7 @@ def build_phase_gate_failures(
                     "Current comparison row is missing NLua, so the checked-in scoreboard row is incomplete.",
                 )
             )
-        elif baseline_nlua is None and current_nlua is not None:
+        elif baseline_nlua is None:
             failures.append(
                 PhaseGateFailure(
                     key,

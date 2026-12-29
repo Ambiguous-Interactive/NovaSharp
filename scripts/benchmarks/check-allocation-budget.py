@@ -23,21 +23,6 @@ from typing import Any, Sequence
 
 HERE = pathlib.Path(__file__).resolve().parent
 BUDGET_PATH = HERE / "performance-budget.py"
-SCENARIOS = (
-    "ExecIncr",
-    "OneResultCall",
-    "CoroutineResume",
-    "TableGetSet",
-    "TableIntFillIter",
-    "EightQueens",
-    "TowerOfHanoi",
-    "NBody",
-    "SpectralNorm",
-    "FibonacciRecursive",
-    "TableChurn",
-    "ClrInterop",
-)
-
 
 def load_module(name: str, path: pathlib.Path) -> Any:
     spec = importlib.util.spec_from_file_location(name, path)
@@ -50,6 +35,25 @@ def load_module(name: str, path: pathlib.Path) -> Any:
 
 
 BUDGET = load_module("novasharp_performance_budget_for_allocations", BUDGET_PATH)
+
+
+def discover_scenarios(dll: pathlib.Path) -> list[str]:
+    completed = subprocess.run(
+        ["dotnet", str(dll.resolve()), "--list"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if completed.returncode != 0:
+        raise RuntimeError(
+            f"scenario discovery exited {completed.returncode}: {completed.stderr}"
+        )
+    scenarios = [
+        line.strip() for line in completed.stdout.splitlines() if line.strip()
+    ]
+    if not scenarios:
+        raise RuntimeError("scenario discovery returned no scenarios")
+    return scenarios
 
 
 def measure(
@@ -315,7 +319,12 @@ def main(argv: Sequence[str]) -> int:
     )
     parser.add_argument("--out-dir", type=pathlib.Path, default=pathlib.Path("artifacts/allocation-ratchet/runs"))
     parser.add_argument("--output", type=pathlib.Path, default=pathlib.Path("artifacts/allocation-ratchet.md"))
-    parser.add_argument("--scenarios", nargs="+", default=list(SCENARIOS))
+    parser.add_argument(
+        "--scenarios",
+        nargs="+",
+        default=None,
+        help="override the scenarios discovered from the runner (default: all)",
+    )
     parser.add_argument(
         "--canary-test",
         action="store_true",
@@ -325,9 +334,10 @@ def main(argv: Sequence[str]) -> int:
     if args.canary_test:
         return run_canary(args.dll, args.out_dir)
     try:
+        scenarios = args.scenarios or discover_scenarios(args.dll)
         results = {
             scenario: measure(args.dll, scenario, args.out_dir)
-            for scenario in args.scenarios
+            for scenario in scenarios
         }
         failures, statuses, warnings = evaluate(args.budget_file, results)
         retry_scenarios = {

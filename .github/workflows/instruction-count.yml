@@ -341,7 +341,7 @@ jobs:
           scenarios=(ExecIncr OneResultCall CoroutineResume TableGetSet TableIntFillIter EightQueens TowerOfHanoi NBody SpectralNorm FibonacciRecursive TableChurn ClrInterop)
           extra=()
           if [[ "${ACCEPT_REGRESSION_FLAG}" == "true" ]]; then
-            extra+=(--accept-regression)
+            extra+=(--accept-regression --changing)
           fi
           if [[ "${MODE}" == "null-arm" ]]; then
             extra+=(--null-arm)
@@ -372,7 +372,7 @@ jobs:
           python3 scripts/benchmarks/ab-arms.py series \
             --arms "$arms" \
             --scenarios "${scenarios[@]}" \
-            --pairs 8 \
+            --pairs 12 \
             --seed "${GITHUB_RUN_ID:-1}" \
             --out-dir artifacts/timing-ratchet \
             --output artifacts/timing-ratchet.md \
@@ -381,7 +381,7 @@ jobs:
             --timing-iterations \
             "${extra[@]}" || timing_status=$?
           if [[ $timing_status -ne 0 && "${ACCEPT_REGRESSION_FLAG}" == "true" ]]; then
-            timing_errors="$(python3 - <<'PY'
+            disallowed_timing="$(python3 - <<'PY'
           import json
           import pathlib
           report = pathlib.Path("artifacts/timing-ratchet.json")
@@ -389,10 +389,21 @@ jobs:
               print(1)
           else:
               data = json.loads(report.read_text(encoding="utf-8"))
-              print(sum(1 for row in data.get("scenarios", []) if row.get("verdict") == "error"))
+              disallowed = 0
+              for row in data.get("scenarios", []):
+                  verdict = row.get("verdict", "")
+                  detail = row.get("detail", "")
+                  if verdict == "error":
+                      disallowed += 1
+                  elif verdict == "refused" and not (
+                      "workload hashes differ" in detail
+                      or "runtime versions differ" in detail
+                  ):
+                      disallowed += 1
+              print(disallowed)
           PY
           )"
-            if [[ "$timing_errors" == "0" ]]; then
+            if [[ "$disallowed_timing" == "0" ]]; then
               echo "::warning::Reviewed regression refresh accepted incompatible timing comparisons; the next scheduled run gates against the refreshed baseline."
               timing_status=0
             fi
@@ -424,7 +435,7 @@ jobs:
           python3 scripts/benchmarks/ab-arms.py series \
             --arms "$null_arms" \
             --scenarios ExecIncr OneResultCall NBody TableIntFillIter \
-            --pairs 8 \
+            --pairs 12 \
             --seed "${GITHUB_RUN_ID:-1}" \
             --out-dir artifacts/timing-null-arm \
             --output artifacts/timing-null-arm.md \

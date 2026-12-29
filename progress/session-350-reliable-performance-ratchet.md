@@ -28,8 +28,8 @@ actually resolve are gated statistically.
   the median to reject one-off runtime noise. `benchmarks.yml` runs it on PRs
   and pushes, and runs a deliberate `--canary allocations` positive control.
 - **Statistical paired timing gate.** Reworked `ab-arms.py` into a balanced
-  randomized pair runner with deterministic percentile bootstrap confidence
-  bounds, output/workload/runtime refusal checks, null-arm MDE reporting, and
+  randomized pair runner with exact distribution-free sign-order median bounds,
+  output/workload/runtime refusal checks, null-arm MDE reporting, and
   `series` reports. CI runs saved base/candidate arms on the same runner with a
   10% non-inferiority margin; only a proven regression fails, while an
   inconclusive interval produces a warning instead of a false pass. A same-job
@@ -47,7 +47,7 @@ actually resolve are gated statistically.
 
 - `python3 scripts/benchmarks/performance-budget.py --self-test` — 0 failures.
 - `python3 scripts/benchmarks/check-allocation-budget.py --self-test` — 0 failures.
-- `python3 scripts/benchmarks/ab-arms.py --self-test` — 37 of 37 rule cases pass.
+- `python3 scripts/benchmarks/ab-arms.py --self-test` — 39 of 39 rule cases pass, including exact median-bound coverage on a variable timing distribution.
 - `python3 scripts/benchmarks/instruction-deltas.py --self-test` — passed.
 - `python3 scripts/benchmarks/count-instructions.py --self-test` — passed.
 - Live allocation canary against the built runner: normal 216 B, injected
@@ -55,10 +55,11 @@ actually resolve are gated statistically.
 - Full PR-style allocation check against a measured 12-scenario budget: all
   scenarios PASS at 0 B delta; TableChurn reproduced 75,808 B after a transient
   runtime sample triggered the median retry.
-- Saved-binary callgrind bootstrap for `ExecIncr`: quiet sum 6,154,846,
-  allocation 216 B, wrote the initial occupied budget JSON; a second run against
-  that budget passed and tightened only the noisy total/native values.
-- `python3 tools/test_render_benchmark_deltas.py` — 19 passed (includes
+- Saved-binary callgrind initial budget capture for `ExecIncr`: quiet sum
+  6,154,846, allocation 216 B, wrote the initial per-scenario budget JSON; a
+  second run against that budget passed and tightened only the noisy
+  total/native values.
+- `python3 tools/test_render_benchmark_deltas.py` — 20 passed (includes
   informational phase timing signals, missing-NLua shape failure, explicit
   opt-in timing gating, and timing-only enforcement).
 - `bash ./scripts/build/quick.sh --all` — Release solution build passed, 0

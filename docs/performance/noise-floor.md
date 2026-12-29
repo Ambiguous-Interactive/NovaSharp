@@ -166,29 +166,31 @@ With a worst observed quiet spread of 0.0014%, the deterministic lane gates at:
   by up to 37% across identical-code captures from different runners, so
   cross-run Phase A0 timing ratios are informational. The scheduled lane instead
   measures saved base/candidate binaries on the same VM with balanced randomized
-  AB/BA pairs, scores scenario time, and gates only when the 99% one-sided
-  bootstrap lower bound proves a slowdown above the 10% margin. It reports the
-  interval and prints an inconclusive warning when the host cannot resolve the
-  margin; it also runs a null arm in the same job to calibrate the host's
-  resolvable minimum detectable effect. Small changes remain owned by the
-  deterministic instruction and allocation ratchet.
+  AB/BA pairs, scores scenario time, and gates only when the 99% one-sided exact
+  distribution-free median lower bound proves a slowdown above the 10% margin.
+  It reports the interval and prints an inconclusive warning when the host
+  cannot resolve the margin; it also runs a null arm in the same job to
+  calibrate the host's resolvable minimum detectable effect. Small changes
+  remain owned by the deterministic instruction and allocation ratchet.
 
 ## Paired timing lane
 
 The scheduled instruction workflow reuses the same saved arm builds for a
-paired wall-clock comparison on one runner. Each scenario runs eight adjacent
+paired wall-clock comparison on one runner. Each scenario runs twelve adjacent
 AB/BA pairs with shuffled balanced orientation; the harness holds an advisory
 heavy lock, disables tiering/PGO, warms the runner, checks `FullOpts` JIT
 summaries, verifies matching output digests, workload hashes, and runtime
 versions, and records scenario time separately from process startup. It reports
-the B/A geometric-mean ratio and a deterministic one-sided bootstrap
-interval (99% in CI to account for the scenario family, with 95% available for
-local use). A result is `regression` only when the lower bound exceeds a 10%
-slowdown, `pass` when the upper bound is inside that margin, `improvement` when
-the upper bound is below parity, and `inconclusive` when the interval crosses
-the margin. The workflow turns inconclusive results into warnings instead of
-false passes; deterministic instruction and allocation budgets remain the
-authoritative gate for small changes.
+the median B/A pair ratio and exact distribution-free sign-order confidence
+bounds (99% one-sided in CI, with 95% available for local use); the bounds are
+derived from the binomial sign distribution rather than a bootstrap assumption.
+A result is `regression` only when the lower bound exceeds a 10% slowdown,
+`pass` when the upper bound is inside that margin, `improvement` when the upper
+bound is below parity, and `inconclusive` when the interval crosses the margin
+or the sample cannot support the requested confidence. The workflow turns
+inconclusive results into warnings instead of false passes; deterministic
+instruction and allocation budgets remain the authoritative gate for small
+changes.
 
 A null arm (the candidate build copied into both A and B) runs in the same job
 for four representative scenarios and records the host's resolvable minimum
