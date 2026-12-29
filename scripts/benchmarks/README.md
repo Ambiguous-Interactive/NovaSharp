@@ -212,7 +212,10 @@ is the deterministic scenario runner. It exercises twelve hot paths fixed on Lua
 - `ClrInterop`: CLR-to-Lua two-argument calls plus Lua-to-CLR callback calls through the public facade.
 
 The runner writes a stable result JSON used for output-digest checks; its
-`elapsedMilliseconds` field is stripped before comparing arms.
+`elapsedMilliseconds` and `allocatedBytes` fields are stripped before comparing
+result digests. `allocatedBytes` is the deterministic
+`GC.GetAllocatedBytesForCurrentThread()` delta over the timed loop, so the
+harness can ratchet allocations across hosts without depending on wall clock.
 
 ```bash
 dotnet build src/tooling/WallstopStudios.NovaSharp.PerfScenarios/WallstopStudios.NovaSharp.PerfScenarios.csproj -c Release
@@ -288,10 +291,14 @@ all-method allowance; the all-method gate compares the candidate total with
 the baseline total maximum plus the regression threshold, and fails NOISY
 when the median delta crosses the threshold but baseline variation prevents a
 confident regression decision. A separate native-instruction gate covers
-coreclr/JIT/libc code while refusing native baselines with more than 1% spread. Null-arm runs keep
-stability gates and reject unstable candidates. Scenario names are validated
-before any profile path is touched. Raw callgrind files are pruned after
-extracting method caches unless `--keep-profiles` is passed.
+coreclr/JIT/libc code while refusing native baselines with more than 1% spread. A
+deterministic allocation gate fails when candidate `allocatedBytes` exceeds the
+baseline by more than `max(64 B, 0.1%)`; when the accepted baseline runner predates
+the allocation field, the report shows `n/a` and the gate activates after the
+baseline advances. Null-arm runs keep stability gates and reject unstable
+candidates. Scenario names are validated before any profile path is touched. Raw
+callgrind files are pruned after extracting method caches unless
+`--keep-profiles` is passed.
 
 ```bash
 python3 scripts/benchmarks/instruction-deltas.py \
@@ -318,8 +325,9 @@ SDK when its `global.json` differs from the candidate, restores each arm with
 `--locked-mode`, pins each copied arm's runtimeconfig to the exact runtime
 version shipped with its own SDK with roll-forward disabled so the baseline and
 candidate execute on their intended runtimes, and advances the baseline branch
-to the current `main` commit only after a passing scheduled run so a regression
-cannot be skipped by later commits or an SDK/runtime-induced change can hide.
+to the current `main` commit only after a passing scheduled run so an instruction
+or deterministic-allocation regression cannot be skipped by later commits or an
+SDK/runtime-induced change can hide.
 A manual dispatch on `main` may advance the accepted baseline with an explicit
 `baseline_ref` and `accept_baseline=true` after reviewing the uploaded delta
 report; this is the audited recovery path when the accepted branch has gone

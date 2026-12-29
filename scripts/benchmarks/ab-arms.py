@@ -48,6 +48,7 @@ REREAD_PAIRS = 5
 BUSY_LIMIT = 0.5
 CPU_LIMIT = 1.5
 TIMING_KEYS = ("millis", "seconds", "elapsed", "timing", "nanos", "ticks")
+EXACT_RESULT_KEYS = ("allocatedBytes",)
 CONTROLS = "adopt only once every correctness control is green"
 
 
@@ -81,12 +82,21 @@ def reversed_order(order: str) -> str:
     return order.translate(str.maketrans("AB", "BA"))
 
 
-def strip_timing(node: Any, keys: Sequence[str] = TIMING_KEYS) -> Any:
-    """The output with every key naming a timing removed, at any depth."""
+def strip_timing(
+    node: Any, keys: Sequence[str] = TIMING_KEYS, top_level: bool = True
+) -> Any:
+    """The output with timing keys removed at any depth and top-level allocation metadata removed."""
     if isinstance(node, dict):
-        return {key: strip_timing(value, keys) for key, value in node.items() if not any(part in key.lower() for part in keys)}
+        stripped = {}
+        for key, value in node.items():
+            if any(part in key.lower() for part in keys):
+                continue
+            if top_level and key in EXACT_RESULT_KEYS:
+                continue
+            stripped[key] = strip_timing(value, keys, False)
+        return stripped
     if isinstance(node, list):
-        return [strip_timing(value, keys) for value in node]
+        return [strip_timing(value, keys, False) for value in node]
     return node
 
 
@@ -365,6 +375,8 @@ def self_test() -> int:
         ("timing keys go at any depth", lambda: strip_timing({"a": 1, "serveMilliseconds": 2, "x": [{"elapsedSeconds": 3, "b": 4}]}), {"a": 1, "x": [{"b": 4}]}),
         ("a timing key matches in any case", lambda: strip_timing({"WallTicks": 1, "b": 2}), {"b": 2}),
         ("a scenario timing key is stripped", lambda: strip_timing({"scenario": "ExecIncr", "result": 7, "elapsedMilliseconds": 1.2}), {"scenario": "ExecIncr", "result": 7}),
+        ("deterministic allocation counters are stripped from output digests", lambda: strip_timing({"scenario": "ExecIncr", "result": 7, "allocatedBytes": 96}), {"scenario": "ExecIncr", "result": 7}),
+        ("only top-level allocation metadata is stripped", lambda: strip_timing({"result": {"allocatedCount": 1, "allocatedBytes": 7}, "allocatedBytes": 96}), {"result": {"allocatedCount": 1, "allocatedBytes": 7}}),
         ("child CPU is removed from host busy share", lambda: round(external_busy_share((1000, 600, 4), (1100, 650, 4), 1.0, 10.0), 4), 0.475),
         ("external load clamps at zero", lambda: external_busy_share((1000, 900, 4), (1100, 1000, 4), 2.0, 10.0), 0.0),
         ("missing proc stat is neutral", lambda: external_busy_share(None, (1100, 650, 4), 1.0, 10.0), 0.0),

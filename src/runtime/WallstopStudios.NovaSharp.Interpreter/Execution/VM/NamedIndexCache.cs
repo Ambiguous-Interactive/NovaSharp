@@ -6,11 +6,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
 
     /// <summary>
-    /// Per-processor direct-mapped cache for repeated non-nil named table-field reads and writes.
-    /// Entries retain only the monotonic table identity, instruction literal tag, structure
+    /// Per-processor two-way set-associative cache for repeated non-nil named table-field reads
+    /// and writes. Entries retain only the monotonic table identity, instruction index, structure
     /// version, and live node index, so they never reference Lua tables or values and cannot
-    /// extend object lifetimes. Values are read from the table node on every hit, keeping value
-    /// updates visible without invalidating the entry.
+    /// extend object lifetimes. Values are read from the live table node on every hit, keeping
+    /// value updates visible without invalidating the entry. Instruction indices are unique
+    /// within a script's append-only instruction store, so the literal tag mixes the cache set
+    /// hash without being stored or compared on each hit.
     /// </summary>
     internal sealed class NamedIndexCache
     {
@@ -24,7 +26,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             public long tableId;
             public long structureVersion;
             public int instructionIndex;
-            public int valueIndex;
             public int nodeIndex;
         }
 
@@ -47,7 +48,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 ref Entry firstEntry = ref entries[first];
                 if (
                     firstEntry.instructionIndex == instructionIndex
-                    && firstEntry.valueIndex == valueIndex
                     && firstEntry.tableId == tableId
                     && firstEntry.structureVersion == structureVersion
                     && table.TryGetCachedNodeNonNilValue(firstEntry.nodeIndex, out value)
@@ -59,7 +59,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 ref Entry secondEntry = ref entries[first + 1];
                 if (
                     secondEntry.instructionIndex == instructionIndex
-                    && secondEntry.valueIndex == valueIndex
                     && secondEntry.tableId == tableId
                     && secondEntry.structureVersion == structureVersion
                     && table.TryGetCachedNodeNonNilValue(secondEntry.nodeIndex, out value)
@@ -94,7 +93,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 ref Entry firstEntry = ref entries[first];
                 if (
                     firstEntry.instructionIndex == instructionIndex
-                    && firstEntry.valueIndex == valueIndex
                     && firstEntry.tableId == tableId
                     && firstEntry.structureVersion == structureVersion
                 )
@@ -106,7 +104,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 ref Entry secondEntry = ref entries[first + 1];
                 if (
                     secondEntry.instructionIndex == instructionIndex
-                    && secondEntry.valueIndex == valueIndex
                     && secondEntry.tableId == tableId
                     && secondEntry.structureVersion == structureVersion
                 )
@@ -138,11 +135,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             long structureVersion = table.StructureVersion;
             int first = FirstEntryIndex(instructionIndex, valueIndex, tableId);
             ref Entry firstEntry = ref entries[first];
-            if (
-                firstEntry.tableId == tableId
-                && firstEntry.instructionIndex == instructionIndex
-                && firstEntry.valueIndex == valueIndex
-            )
+            if (firstEntry.tableId == tableId && firstEntry.instructionIndex == instructionIndex)
             {
                 firstEntry.structureVersion = structureVersion;
                 firstEntry.nodeIndex = nodeIndex;
@@ -150,11 +143,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
 
             ref Entry secondEntry = ref entries[first + 1];
-            if (
-                secondEntry.tableId == tableId
-                && secondEntry.instructionIndex == instructionIndex
-                && secondEntry.valueIndex == valueIndex
-            )
+            if (secondEntry.tableId == tableId && secondEntry.instructionIndex == instructionIndex)
             {
                 secondEntry.structureVersion = structureVersion;
                 secondEntry.nodeIndex = nodeIndex;
@@ -180,7 +169,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             entry.tableId = tableId;
             entry.structureVersion = structureVersion;
             entry.instructionIndex = instructionIndex;
-            entry.valueIndex = valueIndex;
             entry.nodeIndex = nodeIndex;
         }
 
@@ -209,7 +197,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     return 0L;
                 }
 
-                int entryBytes = (2 * sizeof(long)) + (3 * sizeof(int));
+                int entryBytes = (2 * sizeof(long)) + (2 * sizeof(int));
                 int entryAlignment = IntPtr.Size;
                 int alignedEntryBytes = (entryBytes + entryAlignment - 1) & ~(entryAlignment - 1);
                 return (long)entries.Length * alignedEntryBytes;

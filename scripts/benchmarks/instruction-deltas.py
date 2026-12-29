@@ -71,6 +71,7 @@ DEFAULT_MAX_EXCLUDED_NOISE = 0.01
 DEFAULT_MAX_TOTAL_SPREAD = 0.005
 DEFAULT_MAX_NATIVE_SPREAD = 0.01
 DEFAULT_NATIVE_NOISE = 0.005
+DEFAULT_ALLOCATION_TOLERANCE_BYTES = 64
 
 
 @dataclass(frozen=True)
@@ -88,6 +89,9 @@ class ScenarioOutcome:
     baseline_spread: float
     baseline_total_spread: float
     native_baseline_spread: float
+    allocation_checked: bool
+    baseline_allocated: int | None
+    candidate_allocated: int | None
     null_spread: float
     excluded_noise: float
     noisy_methods: int
@@ -104,6 +108,16 @@ def strip_timing_and_digest(path: pathlib.Path) -> tuple[Any, str]:
     return stripped, AB.digest(stripped)
 
 
+def read_allocated_bytes(path: pathlib.Path) -> int | None:
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    value = payload.get("allocatedBytes")
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    if value < 0:
+        return None
+    return int(value)
+
+
 def evaluate_scenario(
     scenario: str,
     baseline_counters: Sequence[Any],
@@ -112,6 +126,8 @@ def evaluate_scenario(
     candidate_digests: Sequence[str],
     baseline_native: Sequence[Any] | None = None,
     candidate_native: Sequence[Any] | None = None,
+    baseline_allocated: Sequence[int | None] | None = None,
+    candidate_allocated: Sequence[int | None] | None = None,
 ) -> ScenarioOutcome:
     if not baseline_counters or not candidate_counters:
         raise ValueError("both arms need at least one profile run")
@@ -208,6 +224,25 @@ def evaluate_scenario(
     )
     baseline_digest = baseline_digests[0] if baseline_digests else ""
     candidate_digest = candidate_digests[0] if candidate_digests else ""
+    allocation_checked = baseline_allocated is not None or candidate_allocated is not None
+    baseline_alloc_values = [value for value in (baseline_allocated or []) if value is not None]
+    candidate_alloc_values = [
+        value for value in (candidate_allocated or []) if value is not None
+    ]
+    baseline_alloc = (
+        int(statistics.median(baseline_alloc_values)) if baseline_alloc_values else None
+    )
+    candidate_allocation_complete = (
+        allocation_checked
+        and candidate_allocated is not None
+        and len(candidate_allocated) > 0
+        and len(candidate_alloc_values) == len(candidate_allocated)
+    )
+    candidate_alloc = (
+        int(statistics.median(candidate_alloc_values))
+        if candidate_allocation_complete
+        else None
+    )
 
     return ScenarioOutcome(
         scenario=scenario,
@@ -223,6 +258,9 @@ def evaluate_scenario(
         baseline_spread=baseline_spread,
         baseline_total_spread=baseline_total_spread,
         native_baseline_spread=native_baseline_spread,
+        allocation_checked=allocation_checked,
+        baseline_allocated=baseline_alloc,
+        candidate_allocated=candidate_alloc,
         null_spread=null_spread,
         excluded_noise=excluded_noise,
         noisy_methods=len(noisy),
@@ -268,10 +306,24 @@ def gate_status(
         )
     native_allowance = max(outcome.native_baseline_spread, native_noise)
     if not check_regression:
+        if not outcome.allocation_checked:
+            allocation_stable = True
+        elif outcome.baseline_allocated is None and outcome.candidate_allocated is None:
+            allocation_stable = True
+        elif outcome.candidate_allocated is None:
+            allocation_stable = False
+        elif outcome.baseline_allocated is None:
+            allocation_stable = True
+        else:
+            allocation_stable = (
+                abs(outcome.candidate_allocated - outcome.baseline_allocated)
+                <= DEFAULT_ALLOCATION_TOLERANCE_BYTES
+            )
         if (
             abs(outcome.delta) > max_noise
             or abs(outcome.total_delta) > max_noise + outcome.baseline_total_spread
             or abs(outcome.native_delta) > max_noise + native_allowance
+            or not allocation_stable
         ):
             return (
                 "NOISY",
@@ -292,6 +344,24 @@ def gate_status(
         return (
             "NOISY",
             f"total candidate delta {outcome.total_delta:.4%} exceeds {max_regression:.4%} against the baseline median, but baseline variation prevents a confident regression decision",
+        )
+    allocation_tolerance = max(
+        DEFAULT_ALLOCATION_TOLERANCE_BYTES,
+        int((outcome.baseline_allocated or 0) * 0.001),
+    )
+    if outcome.allocation_checked and outcome.candidate_allocated is None:
+        return (
+            "REGRESSION",
+            "candidate allocation measurement is missing or invalid",
+        )
+    if (
+        outcome.baseline_allocated is not None
+        and outcome.candidate_allocated is not None
+        and outcome.candidate_allocated > outcome.baseline_allocated + allocation_tolerance
+    ):
+        return (
+            "REGRESSION",
+            f"candidate allocated {outcome.candidate_allocated:,} B versus {outcome.baseline_allocated:,} B baseline (allowed +{allocation_tolerance:,} B)",
         )
     native_gate = max_regression + native_allowance
     if outcome.native_delta > native_gate:
@@ -336,8 +406,8 @@ def format_report(
     lines.extend(
         [
             "",
-            "| Scenario | Baseline median | Candidate median | Delta | Total delta | Native delta | Baseline spread | Null-arm spread | Excluded noise | Outputs | Gate |",
-            "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |",
+            "| Scenario | Baseline median | Candidate median | Delta | Total delta | Native delta | Allocation delta | Baseline spread | Null-arm spread | Excluded noise | Outputs | Gate |",
+            "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |",
         ]
     )
     statuses: list[tuple[ScenarioOutcome, str]] = []
@@ -347,10 +417,19 @@ def format_report(
         )
         statuses.append((outcome, status))
         outputs = "equal" if outcome.outputs_equal else "DIFFER"
+        if (
+            outcome.baseline_allocated is None
+            or outcome.candidate_allocated is None
+        ):
+            allocation_display = "n/a"
+        else:
+            allocation_delta = outcome.candidate_allocated - outcome.baseline_allocated
+            allocation_display = f"{allocation_delta:+,} B"
         lines.append(
             f"| `{outcome.scenario}` | {outcome.baseline_median:,.0f} | "
             f"{outcome.candidate_median:,.0f} | {outcome.delta:+.3%} | "
             f"{outcome.total_delta:+.3%} | {outcome.native_delta:+.3%} | "
+            f"{allocation_display} | "
             f"{outcome.baseline_spread:.4%} | {outcome.null_spread:.4%} | "
             f"{outcome.excluded_noise:.3%} | {outputs} | **{status}** |"
         )
@@ -581,13 +660,17 @@ def main(argv: Sequence[str]) -> int:
         candidate_native: list[Any] = []
         baseline_digests: list[str] = []
         candidate_digests: list[str] = []
+        baseline_allocated: list[int | None] = []
+        candidate_allocated: list[int | None] = []
         for arm, index in order:
             dll = baseline_dll if arm == "A" else candidate_dll
             profile_dir = scenario_dir / f"{arm}-{index}"
             try:
                 run_profile(profile_dir, dll, scenario, args.iterations)
                 counts, native_counts = INSTRUCTIONS.profile_counts(profile_dir)
-                _, result_digest = strip_timing_and_digest(profile_dir / "result.json")
+                result_path = profile_dir / "result.json"
+                _, result_digest = strip_timing_and_digest(result_path)
+                allocated_bytes = read_allocated_bytes(result_path)
             except Exception as error:  # noqa: BLE001 - surface the failed scenario clearly
                 print(f"{scenario} {arm}-{index}: {error}", file=sys.stderr)
                 return 1
@@ -595,10 +678,12 @@ def main(argv: Sequence[str]) -> int:
                 baseline_counters.append(counts)
                 baseline_native.append(native_counts)
                 baseline_digests.append(result_digest)
+                baseline_allocated.append(allocated_bytes)
             else:
                 candidate_counters.append(counts)
                 candidate_native.append(native_counts)
                 candidate_digests.append(result_digest)
+                candidate_allocated.append(allocated_bytes)
             print(
                 f"{scenario} {arm}-{index} quiet-count ready ({result_digest[:12]})",
                 flush=True,
@@ -614,6 +699,8 @@ def main(argv: Sequence[str]) -> int:
             candidate_digests,
             baseline_native,
             candidate_native,
+            baseline_allocated,
+            candidate_allocated,
         )
         outcomes.append(outcome)
         _, reason = gate_status(
@@ -661,6 +748,142 @@ def self_test() -> int:
         failures.append(f"unexpected delta {outcome.delta}")
     if not outcome.outputs_equal:
         failures.append("equal digests should pass")
+    allocation_regression = evaluate_scenario(
+        "ExecIncr",
+        baseline,
+        candidate,
+        ["abc"],
+        ["abc"],
+        baseline_allocated=[1000, 1000, 1000, 1000],
+        candidate_allocated=[1200],
+    )
+    if gate_status(allocation_regression, 0.001, 0.005)[0] != "REGRESSION":
+        failures.append("a deterministic allocation increase must be a regression")
+    allocation_bootstrap = evaluate_scenario(
+        "ExecIncr",
+        baseline,
+        candidate,
+        ["abc"],
+        ["abc"],
+        baseline_allocated=[None, None, None, None],
+        candidate_allocated=[1200],
+    )
+    if gate_status(allocation_bootstrap, 0.001, 0.005)[0] not in ("PASS", "IMPROVEMENT"):
+        failures.append("a missing baseline allocation must skip the allocation gate")
+    allocation_within_tolerance = evaluate_scenario(
+        "ExecIncr",
+        baseline,
+        candidate,
+        ["abc"],
+        ["abc"],
+        baseline_allocated=[1000, 1000, 1000, 1000],
+        candidate_allocated=[1040],
+    )
+    if gate_status(allocation_within_tolerance, 0.001, 0.005)[0] not in (
+        "PASS",
+        "IMPROVEMENT",
+    ):
+        failures.append("an allocation delta within the absolute tolerance must pass")
+    unchanged = [{"Hot": 100_000, "Steady": 10_000} for _ in range(4)]
+    relative_allowed = evaluate_scenario(
+        "ExecIncr",
+        unchanged,
+        [{"Hot": 100_000, "Steady": 10_000}],
+        ["abc"],
+        ["abc"],
+        baseline_allocated=[1_000_000, 1_000_000, 1_000_000, 1_000_000],
+        candidate_allocated=[1_001_000],
+    )
+    if gate_status(relative_allowed, 0.001, 0.005)[0] != "PASS":
+        failures.append("the 0.1% allocation allowance must permit +1,000 B at 1 MB")
+    relative_rejected = evaluate_scenario(
+        "ExecIncr",
+        unchanged,
+        [{"Hot": 100_000, "Steady": 10_000}],
+        ["abc"],
+        ["abc"],
+        baseline_allocated=[1_000_000, 1_000_000, 1_000_000, 1_000_000],
+        candidate_allocated=[1_001_008],
+    )
+    if gate_status(relative_rejected, 0.001, 0.005)[0] != "REGRESSION":
+        failures.append("an allocation above the 0.1% allowance must regress")
+    candidate_missing = evaluate_scenario(
+        "ExecIncr",
+        unchanged,
+        [{"Hot": 100_000, "Steady": 10_000}],
+        ["abc"],
+        ["abc"],
+        baseline_allocated=[1_000_000, 1_000_000, 1_000_000, 1_000_000],
+        candidate_allocated=[None],
+    )
+    if gate_status(candidate_missing, 0.001, 0.005)[0] != "REGRESSION":
+        failures.append("a missing candidate allocation must fail when the baseline reports one")
+    candidate_missing_bootstrap = evaluate_scenario(
+        "ExecIncr",
+        unchanged,
+        [{"Hot": 100_000, "Steady": 10_000}],
+        ["abc"],
+        ["abc"],
+        baseline_allocated=[None, None, None, None],
+        candidate_allocated=[None],
+    )
+    if gate_status(candidate_missing_bootstrap, 0.001, 0.005)[0] != "REGRESSION":
+        failures.append("a missing candidate allocation must fail during baseline bootstrap")
+    multiline_missing = evaluate_scenario(
+        "ExecIncr",
+        unchanged,
+        [{"Hot": 100_000, "Steady": 10_000}],
+        ["abc"],
+        ["abc"],
+        baseline_allocated=[1000, 1000, 1000, 1000],
+        candidate_allocated=[1000, None],
+    )
+    if gate_status(multiline_missing, 0.001, 0.005)[0] != "REGRESSION":
+        failures.append("a missing allocation in any candidate run must fail")
+    null_allowed = evaluate_scenario(
+        "ExecIncr",
+        unchanged,
+        [{"Hot": 100_000, "Steady": 10_000}],
+        ["abc"],
+        ["abc"],
+        baseline_allocated=[1_000_000, 1_000_000, 1_000_000, 1_000_000],
+        candidate_allocated=[1_000_064],
+    )
+    if gate_status(null_allowed, 0.001, 0.005, check_regression=False)[0] != "PASS":
+        failures.append("a null arm within the absolute allocation tolerance must pass")
+    null_noisy = evaluate_scenario(
+        "ExecIncr",
+        unchanged,
+        [{"Hot": 100_000, "Steady": 10_000}],
+        ["abc"],
+        ["abc"],
+        baseline_allocated=[1_000_000, 1_000_000, 1_000_000, 1_000_000],
+        candidate_allocated=[1_000_072],
+    )
+    if gate_status(null_noisy, 0.001, 0.005, check_regression=False)[0] != "NOISY":
+        failures.append("a null arm outside the absolute allocation tolerance must be noisy")
+    legacy_null = evaluate_scenario(
+        "ExecIncr",
+        unchanged,
+        [{"Hot": 100_000, "Steady": 10_000}],
+        ["abc"],
+        ["abc"],
+        baseline_allocated=[None, None, None, None],
+        candidate_allocated=[None],
+    )
+    if gate_status(legacy_null, 0.001, 0.005, check_regression=False)[0] != "PASS":
+        failures.append("a legacy null arm with no allocation data must pass")
+    legacy_mixed_null = evaluate_scenario(
+        "ExecIncr",
+        unchanged,
+        [{"Hot": 100_000, "Steady": 10_000}],
+        ["abc"],
+        ["abc"],
+        baseline_allocated=[None, None, None, None],
+        candidate_allocated=[1200],
+    )
+    if gate_status(legacy_mixed_null, 0.001, 0.005, check_regression=False)[0] != "PASS":
+        failures.append("a null arm with only the candidate allocation counter must pass")
     digest_outcome = evaluate_scenario(
         "ExecIncr", baseline, candidate, ["abc"], ["def"]
     )
@@ -810,8 +1033,15 @@ def self_test() -> int:
         0.005,
         ["ExecIncr: noisy regression"],
     )
-    if "Excluded noise" not in report or "Total delta" not in report or "Native delta" not in report:
-        failures.append("report must show the excluded noise, total delta, and native delta")
+    if (
+        "Excluded noise" not in report
+        or "Total delta" not in report
+        or "Native delta" not in report
+        or "Allocation delta" not in report
+    ):
+        failures.append(
+            "report must show the excluded noise, total delta, native delta, and allocation delta"
+        )
     if gate_status(noisy_outcome, 0.001, 0.005, check_regression=False)[0] != "PASS":
         failures.append("a stable marked null arm must pass")
     if gate_status(noisy_regression, 0.001, 0.005, check_regression=False)[0] != "NOISY":

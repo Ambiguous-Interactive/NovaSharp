@@ -29,7 +29,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
                 .IsTrue()
                 .ConfigureAwait(false);
             await Assert.That(hit.String).IsEqualTo("one").ConfigureAwait(false);
-            await Assert.That(cache.TryGet(5, 1, first, out _)).IsFalse().ConfigureAwait(false);
+            await Assert.That(cache.TryGet(6, 0, first, out _)).IsFalse().ConfigureAwait(false);
 
             // Choose a second table whose cache set differs from first so the assertion does
             // not depend on process-wide ReferenceId spacing.
@@ -219,6 +219,30 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
                 .IsTrue()
                 .ConfigureAwait(false);
             await Assert.That(secondHit.Number).IsEqualTo(2d).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        public async Task CacheMissesAfterTableClearInvalidatesStructureVersion()
+        {
+            Script script = new(LuaCompatibilityVersion.Lua54, CoreModulePresets.Complete);
+            NamedIndexCache cache = new();
+            Table table = new(script);
+            table.Set("field", LuaValue.NewInteger(1));
+            int node = NodeOf(table, "field");
+            cache.Store(11, 0, table, node);
+
+            await Assert
+                .That(cache.TryGet(11, 0, table, out LuaValue beforeClear))
+                .IsTrue()
+                .ConfigureAwait(false);
+            await Assert.That(beforeClear.Number).IsEqualTo(1d).ConfigureAwait(false);
+
+            table.Clear();
+            await Assert
+                .That(cache.TryGetNode(11, 0, table, out _))
+                .IsFalse()
+                .ConfigureAwait(false);
+            await Assert.That(cache.TryGet(11, 0, table, out _)).IsFalse().ConfigureAwait(false);
         }
 
         private static int CacheSet(int instructionIndex, int valueIndex, Table table)

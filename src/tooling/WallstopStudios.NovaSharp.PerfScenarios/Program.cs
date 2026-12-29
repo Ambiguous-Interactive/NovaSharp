@@ -288,6 +288,8 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
 
             long total = 0;
             Stopwatch stopwatch = Stopwatch.StartNew();
+
+            long allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
             for (int i = 0; i < iterations; i++)
             {
                 long value = function.Call(argument).AsInteger();
@@ -299,8 +301,10 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 total += value;
             }
 
+            long allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+
             stopwatch.Stop();
-            return CreateResult("ExecIncr", iterations, total, stopwatch);
+            return CreateResult("ExecIncr", iterations, total, stopwatch, allocatedBytes);
         }
 
         private static ScenarioResult RunOneResultCall(int iterations)
@@ -326,6 +330,8 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
 
             long total = 0;
             Stopwatch stopwatch = Stopwatch.StartNew();
+
+            long allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
             for (int i = 0; i < iterations; i++)
             {
                 long value = function.Call(argument).AsInteger();
@@ -339,8 +345,10 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 total += value;
             }
 
+            long allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+
             stopwatch.Stop();
-            return CreateResult("OneResultCall", iterations, total, stopwatch);
+            return CreateResult("OneResultCall", iterations, total, stopwatch, allocatedBytes);
         }
 
         private static ScenarioResult RunCoroutineResume(int iterations)
@@ -370,6 +378,8 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
 
             long total = 0;
             Stopwatch stopwatch = Stopwatch.StartNew();
+
+            long allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
             for (int i = 0; i < iterations; i++)
             {
                 long value = coroutine.Resume().AsInteger();
@@ -383,8 +393,10 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 total += value;
             }
 
+            long allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+
             stopwatch.Stop();
-            return CreateResult("CoroutineResume", iterations, total, stopwatch);
+            return CreateResult("CoroutineResume", iterations, total, stopwatch, allocatedBytes);
         }
 
         private static ScenarioResult RunTableGetSet(int iterations)
@@ -419,11 +431,15 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
 
             long total = 0;
             Stopwatch stopwatch = Stopwatch.StartNew();
+
+            long allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
             for (int i = 0; i < iterations; i++)
             {
                 long value = function.Call(tableValue, countValue).AsInteger();
                 total += value;
             }
+
+            long allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
 
             stopwatch.Stop();
 
@@ -435,7 +451,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 throw new InvalidOperationException("TableGetSet returned an unexpected total.");
             }
 
-            return CreateResult("TableGetSet", iterations, total, stopwatch);
+            return CreateResult("TableGetSet", iterations, total, stopwatch, allocatedBytes);
         }
 
         private static ScenarioResult RunEightQueens(int iterations)
@@ -449,6 +465,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
 
             long total = 0;
             Stopwatch stopwatch = Stopwatch.StartNew();
+            long allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
             for (int i = 0; i < iterations; i++)
             {
                 if (!chunk.Run().AsBoolean())
@@ -459,8 +476,9 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 total += 1;
             }
 
+            long allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
             stopwatch.Stop();
-            return CreateResult("EightQueens", iterations, total, stopwatch);
+            return CreateResult("EightQueens", iterations, total, stopwatch, allocatedBytes);
         }
 
         private static ScenarioResult RunTowerOfHanoi(int iterations)
@@ -474,6 +492,8 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
 
             long total = 0;
             Stopwatch stopwatch = Stopwatch.StartNew();
+
+            long allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
             for (int i = 0; i < iterations; i++)
             {
                 long result = chunk.Run().AsInteger();
@@ -487,8 +507,10 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 total += result;
             }
 
+            long allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+
             stopwatch.Stop();
-            return CreateResult("TowerOfHanoi", iterations, total, stopwatch);
+            return CreateResult("TowerOfHanoi", iterations, total, stopwatch, allocatedBytes);
         }
 
         private static ScenarioResult RunNBody(int iterations)
@@ -503,6 +525,8 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
 
             long total = 0;
             Stopwatch stopwatch = Stopwatch.StartNew();
+
+            long allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
             for (int i = 0; i < iterations; i++)
             {
                 double result = chunk.Run().AsNumber();
@@ -514,8 +538,10 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 total += (long)result;
             }
 
+            long allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+
             stopwatch.Stop();
-            return CreateResult("NBody", iterations, total, stopwatch);
+            return CreateResult("NBody", iterations, total, stopwatch, allocatedBytes);
         }
 
         private static ScenarioResult RunSpectralNorm(int iterations)
@@ -530,6 +556,8 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
 
             long total = 0;
             Stopwatch stopwatch = Stopwatch.StartNew();
+
+            long allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
             for (int i = 0; i < iterations; i++)
             {
                 double result = chunk.Run().AsNumber();
@@ -543,8 +571,10 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 total += (long)result;
             }
 
+            long allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+
             stopwatch.Stop();
-            return CreateResult("SpectralNorm", iterations, total, stopwatch);
+            return CreateResult("SpectralNorm", iterations, total, stopwatch, allocatedBytes);
         }
 
         private static ScenarioResult RunFibonacciRecursive(int iterations)
@@ -558,6 +588,8 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
 
             long total = 0;
             Stopwatch stopwatch = Stopwatch.StartNew();
+
+            long allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
             for (int i = 0; i < iterations; i++)
             {
                 long result = chunk.Run().AsInteger();
@@ -571,8 +603,10 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 total += result;
             }
 
+            long allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+
             stopwatch.Stop();
-            return CreateResult("FibonacciRecursive", iterations, total, stopwatch);
+            return CreateResult("FibonacciRecursive", iterations, total, stopwatch, allocatedBytes);
         }
 
         private static ScenarioResult RunTableIntFillIter(int iterations)
@@ -586,6 +620,8 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
 
             long total = 0;
             Stopwatch stopwatch = Stopwatch.StartNew();
+
+            long allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
             for (int i = 0; i < iterations; i++)
             {
                 long result = chunk.Run().AsInteger();
@@ -599,8 +635,10 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 total += result;
             }
 
+            long allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+
             stopwatch.Stop();
-            return CreateResult("TableIntFillIter", iterations, total, stopwatch);
+            return CreateResult("TableIntFillIter", iterations, total, stopwatch, allocatedBytes);
         }
 
         private static ScenarioResult RunTableChurn(int iterations)
@@ -614,6 +652,8 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
 
             long total = 0;
             Stopwatch stopwatch = Stopwatch.StartNew();
+
+            long allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
             for (int i = 0; i < iterations; i++)
             {
                 long result = chunk.Run().AsInteger();
@@ -625,8 +665,10 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 total += result;
             }
 
+            long allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+
             stopwatch.Stop();
-            return CreateResult("TableChurn", iterations, total, stopwatch);
+            return CreateResult("TableChurn", iterations, total, stopwatch, allocatedBytes);
         }
 
         private static ScenarioResult RunClrInterop(int iterations)
@@ -672,6 +714,8 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
 
             long total = 0;
             Stopwatch stopwatch = Stopwatch.StartNew();
+
+            long allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
             for (int i = 0; i < iterations; i++)
             {
                 long addResult = add.Call(one, two).AsInteger();
@@ -693,8 +737,10 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 total += addResult + callbackTotal;
             }
 
+            long allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+
             stopwatch.Stop();
-            return CreateResult("ClrInterop", iterations, total, stopwatch);
+            return CreateResult("ClrInterop", iterations, total, stopwatch, allocatedBytes);
         }
 
         private static string FibonacciScript => $$"""
@@ -926,7 +972,8 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
             string scenario,
             int iterations,
             long total,
-            Stopwatch stopwatch
+            Stopwatch stopwatch,
+            long allocatedBytes
         )
         {
             return new ScenarioResult
@@ -934,6 +981,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 Scenario = scenario,
                 Iterations = iterations,
                 Result = total,
+                AllocatedBytes = allocatedBytes,
                 ElapsedMilliseconds = Math.Round(stopwatch.Elapsed.TotalMilliseconds, 3),
             };
         }
@@ -957,6 +1005,12 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
             /// Gets or sets the accumulated deterministic result value.
             /// </summary>
             public long Result { get; set; }
+
+            /// <summary>
+            /// Gets or sets the managed bytes allocated on the scenario thread during the
+            /// measured loop; deterministic across hosts, unlike elapsed time.
+            /// </summary>
+            public long AllocatedBytes { get; set; }
 
             /// <summary>
             /// Gets or sets the elapsed wall time; stripped before A/B output comparison.
