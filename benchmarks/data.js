@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798518133685,
+  "lastUpdate": 1798526365045,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -18430,6 +18430,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 123.709,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "03a9c497be49935a34cd3309eec11cfebea3d06f",
+          "message": "perf: fuse local-base table reads and named writes (#518)\n\n## Summary\n\n- Fuse direct local table expressions into the existing `Index`, `IndexN`, and `IndexSetN` opcodes instead of emitting intermediate `Local` loads:\n  - `IndexN` / `Index` read local-base named fields and local-local integer-indexed values without pushing the base and index through the stack.\n  - `IndexSetN` writes named fields from a local base directly, keeping the assigned value and all existing fallbacks intact.\n  - Non-local operands, side-effecting expressions, and conflict snapshots keep the existing stack bytecode; cold metatable, non-integer, and ownership paths stay out of line so JIT code-size growth remains bounded.\n- Advance the binary chunk format to `0x156` with validation for fused local operands and record the lower sandbox instruction cost in `SandboxOptions.MaxInstructions`.\n- Add `LocalBaseIndexFusionMatchesAcrossDispatchModes.lua` covering integer/string/boolean/float indexes, captured bases, metamethod fallbacks, deferred assignment order, and conflict snapshots across Lua 5.1–5.5 in plain, sandboxed, and debugger modes; add a dump/load round-trip test for fused operations.\n- Accept the local evaluation-order semantics in both the C# tests and reference Lua 5.1–5.5.\n\nLocal deterministic callgrind gates against `7c820171` (saved arms, 4 baseline runs + 1 candidate, equal result digests):\n\n| Scenario | Quiet delta | Native delta | Gate |\n| --- | ---: | ---: | --- |\n| `TableGetSet` | **−3.632%** | +0.152% | **IMPROVEMENT** |\n| `NBody` | **−3.384%** | +0.595% | **IMPROVEMENT** |\n| `SpectralNorm` | **−1.491%** | +0.550% | **IMPROVEMENT** |\n| `TableIntFillIter` script | **−9.65%** | +0.31% | single interleaved profile |\n\n## Testing\n\n- `./scripts/test/quick.sh -n` — 16,511 passed, 0 failed, 0 skipped.\n- Focused: `CompilerDispatchFolding` (258), `ProcessorBinaryDump` (66), `ByteCodeTUnitTests` (135), `InstructionFieldUsage` (20), `PrecompiledChunk` (18), `ProcessorIndexing` (2) — passed.\n- New fixture verified against reference `lua5.1`–`lua5.5` and NovaSharp CLI `-v 5.1`–`5.5`, all yielding `1|10|1|2:11|1|3|5|7|8|9|21|21|22|true|31|41|6|0:7|10:2`.\n- `python3 tools/test_lua_fixture_metadata.py` — 3 passed; corpus extractor reports 2,079 snippets (manifest unchanged for the standalone fixture).\n- `python3 scripts/benchmarks/instruction-deltas.py` 4-run gates for `NBody`, `TableGetSet`, and `SpectralNorm` — all `IMPROVEMENT`, native deltas ≤ +0.595%.\n- `bash ./scripts/dev/pre-commit.sh` — passed (CSharpier, Markdown links, audits, PLAN hygiene, VM hot-path allocation lint, suppression check, YAML/actionlint, skill metadata, Liquid syntax). Post-pre-commit documentation note wording was rechecked with Markdown links.\n\n## Analyzer Coverage\n\n- [x] Ran `dotnet build src/NovaSharp.sln -c Release -nologo` (via `./scripts/test/quick.sh --full`)\n- Additional:\n  - `./scripts/test/quick.sh -n`\n  - `bash ./scripts/dev/pre-commit.sh`\n\n## Checklist\n\n- [x] Updated relevant docs (`SandboxOptions.MaxInstructions`, `progress/session-341-local-base-index-fusion.md`).\n- [x] Listed exact local verification commands and results.\n- [ ] PR CI is green.\n- [ ] Benchmark/Lua comparison PR comments reviewed when those workflows ran.",
+          "timestamp": "2026-12-28T22:32:27-08:00",
+          "tree_id": "7405514ced7dee76716dcbed851e9fe2a21086dd",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/03a9c497be49935a34cd3309eec11cfebea3d06f"
+        },
+        "date": 1798526364576,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 66.62,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 72.674,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 75.01,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 74.663,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 82.662,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 82.895,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 81.244,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 91.877,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 88.478,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 95.375,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 101.276,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 100.636,
             "unit": "ns",
             "extra": ""
           }
