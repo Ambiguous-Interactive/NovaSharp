@@ -205,10 +205,18 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         action="store_true",
         help=(
             "Fail when the phase baseline is missing, when comparison rows do not "
-            "match the baseline shape, when NovaSharp/NLua ratios regress beyond the "
-            "configured threshold while the NovaSharp timing metric also regresses "
-            "beyond that threshold, or when NovaSharp allocated B/op regresses beyond "
-            "the phase allocation tolerance."
+            "match the baseline shape, or when NovaSharp allocated B/op regresses "
+            "beyond the phase allocation tolerance. Cross-run NovaSharp/NLua timing "
+            "ratios are informational unless --enforce-phase-timing-gates is also set."
+        ),
+    )
+    parser.add_argument(
+        "--enforce-phase-timing-gates",
+        action="store_true",
+        help=(
+            "Also fail on cross-run NovaSharp/NLua timing ratio regressions. Hosted "
+            "runner VM jitter makes this unsuitable for ordinary CI; the paired "
+            "same-runner timing ratchet owns timing regression gates."
         ),
     )
     parser.add_argument(
@@ -249,8 +257,8 @@ def main(argv: list[str]) -> int:
         write_phase_baseline(write_phase_baseline_path, comparison, comparison_root)
 
     phase_baseline = load_phase_baseline(phase_baseline_path)
-    phase_gate_failures = (
-        build_phase_gate_failures(
+    phase_timing_signals = (
+        build_phase_timing_signals(
             comparison,
             phase_baseline,
             args.nlua_ratio_threshold,
@@ -258,6 +266,13 @@ def main(argv: list[str]) -> int:
         if phase_baseline_path.exists()
         else []
     )
+    phase_gate_failures = (
+        build_phase_gate_failures(comparison, phase_baseline)
+        if phase_baseline_path.exists()
+        else []
+    )
+    if args.enforce_phase_timing_gates:
+        phase_gate_failures.extend(phase_timing_signals)
     missing_expected_runtime_cells = build_missing_expected_runtime_cells(
         comparison,
         expect_lua_cli=args.expect_lua_cli,
@@ -292,6 +307,7 @@ def main(argv: list[str]) -> int:
             phase_baseline,
             phase_baseline_path,
             phase_gate_failures,
+            phase_timing_signals,
             current_without_baseline,
             baseline_without_current,
         ),
@@ -306,6 +322,7 @@ def main(argv: list[str]) -> int:
     print(f"self_rows={len(self_rows)}")
     print(f"phase_baseline_rows={len(phase_baseline)}")
     print(f"phase_gate_failures={len(phase_gate_failures)}")
+    print(f"phase_timing_signals={len(phase_timing_signals)}")
     if write_phase_baseline_path is not None:
         print(f"phase_baseline_output={repo_relative(write_phase_baseline_path)}")
     print(f"output={repo_relative(output)}")
@@ -728,7 +745,6 @@ def build_self_delta_rows(
 def build_phase_gate_failures(
     current: dict[ComparisonKey, dict[str, MetricRecord]],
     baseline: dict[ComparisonKey, dict[str, MetricRecord]],
-    nlua_ratio_threshold: float,
 ) -> list[PhaseGateFailure]:
     failures: list[PhaseGateFailure] = []
     current_keys = {key for key, runtimes in current.items() if NOVA_RUNTIME in runtimes}
@@ -756,8 +772,6 @@ def build_phase_gate_failures(
         baseline_runtimes = baseline[key]
         current_nova = current_runtimes.get(NOVA_RUNTIME)
         baseline_nova = baseline_runtimes.get(NOVA_RUNTIME)
-        current_nlua = current_runtimes.get("NLua")
-        baseline_nlua = baseline_runtimes.get("NLua")
 
         if current_nova is None or baseline_nova is None:
             continue
@@ -770,8 +784,29 @@ def build_phase_gate_failures(
         if allocation_failure:
             failures.append(PhaseGateFailure(key, "NovaSharp B/op", allocation_failure))
 
+    return failures
+
+
+def build_phase_timing_signals(
+    current: dict[ComparisonKey, dict[str, MetricRecord]],
+    baseline: dict[ComparisonKey, dict[str, MetricRecord]],
+    nlua_ratio_threshold: float,
+) -> list[PhaseGateFailure]:
+    signals: list[PhaseGateFailure] = []
+    current_keys = {key for key, runtimes in current.items() if NOVA_RUNTIME in runtimes}
+    baseline_keys = {key for key, runtimes in baseline.items() if NOVA_RUNTIME in runtimes}
+
+    for key in sorted(current_keys & baseline_keys, key=comparison_matrix_sort_key):
+        current_runtimes = current[key]
+        baseline_runtimes = baseline[key]
+        current_nova = current_runtimes.get(NOVA_RUNTIME)
+        baseline_nova = baseline_runtimes.get(NOVA_RUNTIME)
+        current_nlua = current_runtimes.get("NLua")
+        baseline_nlua = baseline_runtimes.get("NLua")
+        if current_nova is None or baseline_nova is None:
+            continue
         if current_nlua is None:
-            failures.append(
+            signals.append(
                 PhaseGateFailure(
                     key,
                     "NLua ratio",
@@ -780,7 +815,7 @@ def build_phase_gate_failures(
             )
             continue
         if baseline_nlua is None:
-            failures.append(
+            signals.append(
                 PhaseGateFailure(
                     key,
                     "NLua ratio",
@@ -790,7 +825,7 @@ def build_phase_gate_failures(
             continue
 
         append_ratio_gate_failure(
-            failures,
+            signals,
             key,
             "mean",
             current_nova.metrics.mean_ns,
@@ -801,12 +836,9 @@ def build_phase_gate_failures(
         )
         if key.operation not in NOISE_EXEMPT_P95_OPERATIONS:
             # Compile/Cached Compile are sub-millisecond cold paths whose P95 is
-            # dominated by scheduler jitter on hosted runners: measured NovaSharp
-            # compile P95 varied 2.0-3.7x across CI runs of identical code while
-            # the mean stayed within 1.5x, so gating the P95 ratio there fails
-            # green commits. Mean ratios still gate those operations.
+            # dominated by scheduler jitter on hosted runners.
             append_ratio_gate_failure(
-                failures,
+                signals,
                 key,
                 "P95",
                 current_nova.metrics.p95_ns,
@@ -816,7 +848,7 @@ def build_phase_gate_failures(
                 nlua_ratio_threshold,
             )
 
-    return failures
+    return signals
 
 
 def allocation_gate_failure(current: float, baseline: float, baseline_mean_ns: float) -> str:
@@ -971,6 +1003,7 @@ def render_markdown(
     phase_baseline: dict[ComparisonKey, dict[str, MetricRecord]],
     phase_baseline_path: Path,
     phase_gate_failures: list[PhaseGateFailure],
+    phase_timing_signals: list[PhaseGateFailure],
     current_without_baseline: list[BenchmarkKey],
     baseline_without_current: list[BenchmarkKey],
 ) -> str:
@@ -995,6 +1028,7 @@ def render_markdown(
         f"- Expected reference lua CLI rows missing: {len(missing_lua_cli_rows)}",
         f"- Phase A0 scoreboard baseline rows: {len(phase_baseline)}",
         f"- Phase A0 gate failures: {len(phase_gate_failures)}",
+        f"- Phase A0 cross-run timing signals (informational): {len(phase_timing_signals)}",
         f"- Self baseline matches: {len(self_rows)} of {current_count} current rows and {self_baseline_count} baseline rows",
         "",
     ]
@@ -1016,6 +1050,7 @@ def render_markdown(
         phase_baseline,
         phase_baseline_path,
         phase_gate_failures,
+        phase_timing_signals,
     )
     render_external_section(lines, runtime_matrix_rows)
     render_self_section(
@@ -1035,6 +1070,7 @@ def render_phase_scoreboard_section(
     phase_baseline: dict[ComparisonKey, dict[str, MetricRecord]],
     phase_baseline_path: Path,
     phase_gate_failures: list[PhaseGateFailure],
+    phase_timing_signals: list[PhaseGateFailure],
 ) -> None:
     lines.extend(
         [
@@ -1043,9 +1079,10 @@ def render_phase_scoreboard_section(
             "This scoreboard is the compact Phase A0 view: rows are benchmark scenarios/operations, "
             "and columns show NovaSharp current, NovaSharp baseline, MoonSharp, NLua, Lua-CSharp, "
             "and reference `lua` CLI wall-time context when present.",
-            "The phase gate, when enabled, checks NovaSharp/NLua same-run timing ratios against the "
-            "checked-in phase baseline only when NovaSharp's own timing metric also regresses, and "
-            "checks NovaSharp allocated B/op regressions with a small runner-noise tolerance.",
+            "The phase gate, when enabled, checks NovaSharp allocated B/op regressions with a small "
+            "runner-noise tolerance. Cross-run NovaSharp/NLua timing ratio changes are informational: "
+            "hosted runner VM jitter makes them unsuitable for gating, and the paired same-runner "
+            "timing ratchet owns timing regression gates.",
             "",
             f"- Phase baseline JSON: `{repo_relative(phase_baseline_path)}`",
             "",
@@ -1062,6 +1099,7 @@ def render_phase_scoreboard_section(
         )
 
     append_phase_gate_failure_preview(lines, phase_gate_failures)
+    append_phase_timing_signal_preview(lines, phase_timing_signals)
 
     if not rows:
         lines.extend(
@@ -1615,6 +1653,27 @@ def append_missing_runtime_cell_preview(
     if len(cells) > 10:
         lines.append(f"- ... {len(cells) - 10} more")
     lines.append("")
+
+
+def append_phase_timing_signal_preview(
+    lines: list[str], signals: list[PhaseGateFailure]
+) -> None:
+    if not signals:
+        return
+    lines.extend(
+        [
+            "",
+            "Cross-run timing ratio signals (informational, not gate failures):",
+            "",
+        ]
+    )
+    for signal in signals[:20]:
+        lines.append(
+            f"- {signal.key.summary} / {signal.key.operation} / {signal.key.parameters or '-'}: "
+            f"{signal.message}"
+        )
+    if len(signals) > 20:
+        lines.append(f"- ... and {len(signals) - 20} more")
 
 
 def append_phase_gate_failure_preview(

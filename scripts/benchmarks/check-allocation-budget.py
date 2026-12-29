@@ -1,0 +1,351 @@
+#!/usr/bin/env python3
+"""Fast deterministic allocation-budget check for PRs and local work.
+
+Runs the saved `PerfScenarios` runner without callgrind and compares each
+scenario's deterministic `GC.GetAllocatedBytesForCurrentThread()` value with
+the accepted monotonic allocation budget. Workload and runtime provenance are
+reported; a changed provenance is a reviewable warning here because the
+authoritative budget promotion happens only from an accepted main run, while an
+allocation regression above tolerance is a hard failure.
+"""
+
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import json
+import os
+import pathlib
+import statistics
+import subprocess
+import sys
+from typing import Any, Sequence
+
+HERE = pathlib.Path(__file__).resolve().parent
+BUDGET_PATH = HERE / "performance-budget.py"
+SCENARIOS = (
+    "ExecIncr",
+    "OneResultCall",
+    "CoroutineResume",
+    "TableGetSet",
+    "TableIntFillIter",
+    "EightQueens",
+    "TowerOfHanoi",
+    "NBody",
+    "SpectralNorm",
+    "FibonacciRecursive",
+    "TableChurn",
+    "ClrInterop",
+)
+
+
+def load_module(name: str, path: pathlib.Path) -> Any:
+    spec = importlib.util.spec_from_file_location(name, path)
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"unable to load {path}")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+BUDGET = load_module("novasharp_performance_budget_for_allocations", BUDGET_PATH)
+
+
+def measure(
+    dll: pathlib.Path,
+    scenario: str,
+    out_dir: pathlib.Path,
+    canary: str | None = None,
+    sample: int = 0,
+) -> dict[str, Any]:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    suffix = "canary" if canary else "normal"
+    output = out_dir / f"{scenario}-{suffix}-{sample}.json"
+    command = [
+        "dotnet",
+        str(dll.resolve()),
+        "--scenario",
+        scenario,
+        f"--out={output}",
+    ]
+    if canary:
+        command.extend(["--canary", canary])
+    environment = os.environ.copy()
+    environment["DOTNET_TieredCompilation"] = "0"
+    environment["DOTNET_TieredPGO"] = "0"
+    completed = subprocess.run(
+        command,
+        capture_output=True,
+        text=True,
+        check=False,
+        env=environment,
+    )
+    if completed.returncode != 0:
+        raise RuntimeError(
+            f"{scenario} runner exited {completed.returncode}:\n{completed.stdout}{completed.stderr}"
+        )
+    return json.loads(output.read_text(encoding="utf-8"))
+
+
+def measure_median(
+    dll: pathlib.Path,
+    scenario: str,
+    out_dir: pathlib.Path,
+    samples: int = 3,
+) -> dict[str, Any]:
+    results = [measure(dll, scenario, out_dir, sample=index) for index in range(samples)]
+    values = [result.get("allocatedBytes") for result in results]
+    if all(isinstance(value, (int, float)) and not isinstance(value, bool) for value in values):
+        median = statistics.median(int(value) for value in values)
+        for result in results:
+            if result.get("allocatedBytes") == median:
+                return result
+    return results[0]
+
+
+def evaluate(
+    budget_path: pathlib.Path,
+    results: dict[str, dict[str, Any]],
+) -> tuple[list[str], dict[str, tuple[str, str | None]], int]:
+    budget_exists = budget_path.exists()
+    budget = (
+        BUDGET.load_budget(budget_path)
+        if budget_exists
+        else BUDGET.empty_budget()
+    )
+    statuses: dict[str, tuple[str, str | None]] = {}
+    failures: list[str] = []
+    warnings = 0
+    provenance: dict[str, str] | None = None
+    for scenario, payload in results.items():
+        result_provenance = BUDGET.result_provenance(payload)
+        if result_provenance is not None:
+            if provenance is None:
+                provenance = result_provenance
+            elif provenance != result_provenance:
+                statuses[scenario] = (
+                    "PROVENANCE-MISMATCH",
+                    "scenario runtimes differ inside one candidate build",
+                )
+                warnings += 1
+                continue
+        workload_hash = BUDGET.result_workload_hash(payload)
+        allocated = payload.get("allocatedBytes")
+        if isinstance(allocated, bool) or not isinstance(allocated, (int, float)):
+            allocated = None
+        observation = {
+            "workloadHash": workload_hash,
+            "allocatedBytes": int(allocated) if allocated is not None else None,
+        }
+        if not budget_exists:
+            statuses[scenario] = ("BOOTSTRAP", "accepted budget branch is not available")
+            continue
+        if provenance is None:
+            statuses[scenario] = (
+                "PROVENANCE-MISMATCH",
+                "result has no runtime provenance",
+            )
+            warnings += 1
+            continue
+        if workload_hash is None:
+            statuses[scenario] = (
+                "PROVENANCE-MISMATCH",
+                "result has no workload hash",
+            )
+            warnings += 1
+            continue
+        status, reason = BUDGET.evaluate_budget(
+            budget, scenario, observation, provenance
+        )
+        if status == "NEW":
+            statuses[scenario] = ("NEW", "no accepted budget for this scenario yet")
+            continue
+        if status == "PROVENANCE-MISMATCH":
+            statuses[scenario] = (status, reason)
+            warnings += 1
+            continue
+        if allocated is None:
+            statuses[scenario] = ("REGRESSION", "candidate allocation is missing")
+            failures.append(f"{scenario}: candidate allocation is missing")
+            continue
+        if status == "REGRESSION":
+            failures.append(f"{scenario}: {reason}")
+        statuses[scenario] = (status, reason)
+    return failures, statuses, warnings
+
+
+def write_report(
+    output: pathlib.Path,
+    budget_path: pathlib.Path,
+    results: dict[str, dict[str, Any]],
+    statuses: dict[str, tuple[str, str | None]],
+    failures: Sequence[str],
+) -> None:
+    budget_report = {
+        scenario: entry.get("allocatedBytes")
+        for scenario, entry in (
+            (BUDGET.load_budget(budget_path).get("scenarios") or {}).items()
+            if budget_path.exists()
+            else []
+        )
+    }
+    lines = [
+        "# Deterministic allocation ratchet",
+        "",
+        f"- Budget: `{budget_path}` ({'loaded' if budget_path.exists() else 'not available'})",
+        "- Allocation values are exact `GC.GetAllocatedBytesForCurrentThread()` deltas; tolerance is `max(64 B, 0.1%)`.",
+        "",
+        "| Scenario | Budget B | Observed B | Delta B | Status |",
+        "| --- | ---: | ---: | ---: | --- |",
+    ]
+    for scenario in sorted(results):
+        observed = results[scenario].get("allocatedBytes")
+        accepted = budget_report.get(scenario)
+        if isinstance(accepted, int) and isinstance(observed, (int, float)):
+            delta = f"{int(observed) - accepted:+,}"
+        else:
+            delta = "n/a"
+        status, reason = statuses.get(scenario, ("UNKNOWN", None))
+        detail = f"{status} ({reason})" if reason else status
+        lines.append(
+            f"| `{scenario}` | {accepted if accepted is not None else 'n/a'} | "
+            f"{observed if observed is not None else 'n/a'} | {delta} | {detail} |"
+        )
+    if failures:
+        lines.extend(["", "## Gate failures", ""])
+        lines.extend(f"- {failure}" for failure in failures)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def run_canary(dll: pathlib.Path, out_dir: pathlib.Path) -> int:
+    normal = measure(dll, "ExecIncr", out_dir)
+    canary = measure(dll, "ExecIncr", out_dir, canary="allocations")
+    normal_bytes = normal.get("allocatedBytes")
+    canary_bytes = canary.get("allocatedBytes")
+    if not isinstance(normal_bytes, (int, float)) or not isinstance(
+        canary_bytes, (int, float)
+    ):
+        print("canary check FAILED: missing allocatedBytes in result", file=sys.stderr)
+        return 1
+    tolerance = BUDGET.allocation_tolerance(int(normal_bytes))
+    detected = canary_bytes > normal_bytes + tolerance
+    print(
+        f"allocation canary: normal {normal_bytes} B, canary {canary_bytes} B, "
+        f"tolerance {tolerance} B -> {'DETECTED' if detected else 'MISSED'}"
+    )
+    return 0 if detected else 1
+
+
+def main(argv: Sequence[str]) -> int:
+    if list(argv) == ["--self-test"]:
+        return self_test()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dll", type=pathlib.Path, required=True)
+    parser.add_argument(
+        "--budget-file",
+        type=pathlib.Path,
+        default=pathlib.Path("artifacts/instruction-count/performance-budget.json"),
+    )
+    parser.add_argument("--out-dir", type=pathlib.Path, default=pathlib.Path("artifacts/allocation-ratchet/runs"))
+    parser.add_argument("--output", type=pathlib.Path, default=pathlib.Path("artifacts/allocation-ratchet.md"))
+    parser.add_argument("--scenarios", nargs="+", default=list(SCENARIOS))
+    parser.add_argument(
+        "--canary-test",
+        action="store_true",
+        help="run the deliberate allocation canary and return nonzero if the gate misses it",
+    )
+    args = parser.parse_args(argv)
+    if args.canary_test:
+        return run_canary(args.dll, args.out_dir)
+    try:
+        results = {
+            scenario: measure(args.dll, scenario, args.out_dir)
+            for scenario in args.scenarios
+        }
+        failures, statuses, warnings = evaluate(args.budget_file, results)
+        retry_scenarios = {
+            scenario
+            for scenario, (status, _) in statuses.items()
+            if status == "REGRESSION"
+        }
+        for scenario in sorted(retry_scenarios):
+            # A one-off runtime allocation on a busy host must not fail a
+            # deterministic gate; a real regression reproduces and the median
+            # remains above budget.
+            results[scenario] = measure_median(args.dll, scenario, args.out_dir)
+        if retry_scenarios:
+            failures, statuses, warnings = evaluate(args.budget_file, results)
+    except Exception as error:  # noqa: BLE001 - surface runner failures clearly
+        print(f"allocation measurement failed: {error}", file=sys.stderr)
+        return 1
+    write_report(args.output, args.budget_file, results, statuses, failures)
+    print(args.output.read_text(encoding="utf-8"), end="")
+    if warnings:
+        print(
+            f"::warning::{warnings} scenario(s) have changed runtime or workload provenance; "
+            "the accepted main instruction-count run must refresh the budget explicitly."
+        )
+    print(f"Wrote {args.output}")
+    return 1 if failures else 0
+
+
+def self_test() -> int:
+    failures: list[str] = []
+    provenance = {
+        "runtimeVersion": "10.0.1",
+        "frameworkDescription": ".NET 10.0.1",
+        "processArchitecture": "X64",
+        "runtimeIdentifier": "linux-x64",
+    }
+    budget = BUDGET.empty_budget(provenance)
+    budget["scenarios"]["ExecIncr"] = {
+        "workloadHash": "work",
+        "quietInstructions": 1000,
+        "totalInstructions": 1500,
+        "nativeInstructions": 500,
+        "allocatedBytes": 128,
+    }
+    payload = {
+        "workloadHash": "work",
+        "allocatedBytes": 128,
+        **provenance,
+        "resultSchema": 2,
+    }
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as directory:
+        path = pathlib.Path(directory) / "budget.json"
+        BUDGET.write_budget(path, budget)
+        failures_list, statuses, warnings = evaluate(path, {"ExecIncr": payload})
+        if failures_list or warnings or statuses["ExecIncr"][0] != "PASS":
+            failures.append("matching allocation must pass")
+        canary = dict(payload, allocatedBytes=256)
+        failures_list, statuses, _ = evaluate(path, {"ExecIncr": canary})
+        if not failures_list or statuses["ExecIncr"][0] != "REGRESSION":
+            failures.append("canary allocation must be rejected")
+        payload_within = dict(payload, allocatedBytes=160)
+        failures_list, statuses, _ = evaluate(path, {"ExecIncr": payload_within})
+        if failures_list or statuses["ExecIncr"][0] != "PASS":
+            failures.append("allocation within 64 B must pass")
+        changed_workload = dict(payload, workloadHash="different")
+        failures_list, statuses, warnings = evaluate(path, {"ExecIncr": changed_workload})
+        if failures_list or statuses["ExecIncr"][0] != "PROVENANCE-MISMATCH" or not warnings:
+            failures.append("changed workload must warn without hard failing the PR lane")
+        changed_runtime = dict(payload, runtimeVersion="10.0.2")
+        failures_list, statuses, warnings = evaluate(path, {"ExecIncr": changed_runtime})
+        if failures_list or statuses["ExecIncr"][0] != "PROVENANCE-MISMATCH" or not warnings:
+            failures.append("changed runtime must warn without hard failing the PR lane")
+        missing = pathlib.Path(directory) / "missing.json"
+        failures_list, statuses, _ = evaluate(missing, {"ExecIncr": payload})
+        if failures_list or statuses["ExecIncr"][0] != "BOOTSTRAP":
+            failures.append("missing budget branch must bootstrap")
+    for failure in failures:
+        print(f"FAIL {failure}", file=sys.stderr)
+    print(f"allocation-ratchet self-test: {len(failures)} failures")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,77 @@
+# Session 350 — reliable self-ratchet for instructions, allocations, and paired timing
+
+Upgrades the hosted-runner performance harness so new code cannot hide small
+regressions in runner-VM timing noise, while timing changes that the host can
+actually resolve are gated statistically.
+
+## Change
+
+- **Monotonic budgets with provenance.** Added
+  `scripts/benchmarks/performance-budget.py` and a durable
+  `performance-budget-baseline` branch. The budget file records per-scenario
+  quiet/total/native instruction caps and allocation caps together with the
+  protocol, runtime version/framework/architecture/RID, and each scenario's
+  `workloadHash`. A passing main run may tighten a cap but never raises one;
+  repeated sub-tolerance drift accumulates against the same accepted cap until
+  the gate fails. Runtime or workload changes fail closed and require a reviewed
+  manual refresh; `accept_regression=true` is the audited explicit path for
+  intentionally accepting higher values.
+- **Workload identity and fail-closed digesting.** `PerfScenarios` results now
+  carry `resultSchema=2`, `workloadHash` (SHA-256 of scenario, iteration count,
+  source, and expected values), runtime version, framework, process
+  architecture, and runtime identifier. Output digests include workload identity
+  but strip timing and allocation measurements before comparison.
+- **PR allocation ratchet.** Added `check-allocation-budget.py`, a fast
+  no-callgrind PR check comparing deterministic `allocatedBytes` with the
+  accepted budget using `max(64 B, 0.1%)`, retrying a failed sample twice with
+  the median to reject one-off runtime noise. `benchmarks.yml` runs it on PRs
+  and pushes, and runs a deliberate `--canary allocations` positive control.
+- **Statistical paired timing gate.** Reworked `ab-arms.py` into a balanced
+  randomized pair runner with deterministic percentile bootstrap confidence
+  bounds, output/workload/runtime refusal checks, null-arm MDE reporting, and
+  `series` reports. CI runs saved base/candidate arms on the same runner with a
+  10% non-inferiority margin; only a proven regression fails, while an
+  inconclusive interval produces a warning instead of a false pass. A same-job
+  null arm measures the host's resolvable minimum detectable effect.
+- **Phase A0 timing becomes informational.** `render-benchmark-deltas.py
+  --enforce-phase-gates` now gates allocation and shape regressions. Cross-run
+  NovaSharp/NLua timing ratios are reported as `phase_timing_signals` and remain
+  informational unless the manual `--enforce-phase-timing-gates` switch is set.
+- **Positive controls.** Added live `--canary allocations` injection and
+  `--canary instructions|time` support in `PerfScenarios`; the instruction
+  workflow runs the allocation canary end to end, and all three harness modules
+  have negative-control self-tests.
+
+## Measurements and validation
+
+- `python3 scripts/benchmarks/performance-budget.py --self-test` — 0 failures.
+- `python3 scripts/benchmarks/check-allocation-budget.py --self-test` — 0 failures.
+- `python3 scripts/benchmarks/ab-arms.py --self-test` — 31 of 31 rule cases pass.
+- `python3 scripts/benchmarks/instruction-deltas.py --self-test` — passed.
+- `python3 scripts/benchmarks/count-instructions.py --self-test` — passed.
+- Live allocation canary against the built runner: normal 216 B, injected
+  canary 65,752 B, tolerance 64 B, **DETECTED**.
+- Full PR-style allocation check against a measured 12-scenario budget: all
+  scenarios PASS at 0 B delta; TableChurn reproduced 75,808 B after a transient
+  runtime sample triggered the median retry.
+- Saved-binary callgrind bootstrap for `ExecIncr`: quiet sum 6,154,846,
+  allocation 216 B, wrote the initial occupied budget JSON; a second run against
+  that budget passed and tightened only the noisy total/native values.
+- `python3 tools/test_render_benchmark_deltas.py` — 18 passed (includes
+  informational Phase A0 timing signal behavior and explicit opt-in gating).
+- `bash ./scripts/build/quick.sh --all` — Release solution build passed, 0
+  warnings, 0 errors.
+- `bash ./scripts/test/quick.sh` — 16,558 passed, 0 failed, 0 skipped.
+- `bash ./scripts/dev/pre-commit.sh` — passed (CSharpier, Markdown format/link
+  and Liquid checks, documentation/naming/spelling audits, namespace alignment,
+  fixture catalog, PLAN/suppression/tooling checks, yamllint, actionlint, skill
+  metadata).
+
+## Residual
+
+- The three one-off table-construction/fill compile-allocation chunks tracked by
+  [#515](https://github.com/Ambiguous-Interactive/NovaSharp/issues/515) remain
+  unguarded in CI; cold `new Script()` allocations remain covered by
+  `AllocationBaselineTUnitTests` and the Phase A0 compile B/op gate.
+- Unity Mono/IL2CPP timing remains blocked on
+  [#294](https://github.com/Ambiguous-Interactive/NovaSharp/issues/294).

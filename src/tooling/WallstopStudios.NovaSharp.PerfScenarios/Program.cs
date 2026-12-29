@@ -4,6 +4,10 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
     using System.Diagnostics;
     using System.Globalization;
     using System.IO;
+    using System.Runtime.CompilerServices;
+    using System.Runtime.InteropServices;
+    using System.Security.Cryptography;
+    using System.Text;
     using System.Text.Json;
     using global::NovaSharp;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
@@ -42,8 +46,12 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
         private const long ExpectedTowerOfHanoiResult = 16000;
 
         private const uint ScenarioStringHashSeed = 0x6D2B79F5u;
+        private const int ResultSchemaVersion = 2;
 
         private static bool WarmupScenarios;
+        private static string CanaryMode;
+
+        private static long CanarySink;
 
         private static readonly string[] ScenarioNames =
         {
@@ -98,6 +106,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
             string scenario = null;
             int iterations = 0;
             string outputPath = null;
+            string canary = null;
 
             for (int i = 0; i < args.Length; i++)
             {
@@ -148,13 +157,19 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                     continue;
                 }
 
+                if (TryReadOption(args, ref i, "--canary", out string canaryValue))
+                {
+                    canary = canaryValue;
+                    continue;
+                }
+
                 throw new ArgumentException($"Unknown argument '{arg}'.");
             }
 
             if (string.IsNullOrWhiteSpace(scenario))
             {
                 throw new ArgumentException(
-                    "Usage: WallstopStudios.NovaSharp.PerfScenarios --scenario <ExecIncr|OneResultCall|CoroutineResume|TableGetSet|TableIntFillIter|EightQueens|TowerOfHanoi|NBody|SpectralNorm|FibonacciRecursive|TableChurn|ClrInterop> [--iterations N] [--out PATH] [--warmup]"
+                    "Usage: WallstopStudios.NovaSharp.PerfScenarios --scenario <ExecIncr|OneResultCall|CoroutineResume|TableGetSet|TableIntFillIter|EightQueens|TowerOfHanoi|NBody|SpectralNorm|FibonacciRecursive|TableChurn|ClrInterop> [--iterations N] [--out PATH] [--warmup] [--canary instructions|allocations|time]"
                 );
             }
 
@@ -163,7 +178,9 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 iterations = DefaultIterations(scenario);
             }
 
+            CanaryMode = canary;
             ScenarioResult result = RunScenario(scenario, iterations);
+            ApplyCanary(result);
             string json = JsonSerializer.Serialize(result, SerializerOptions);
             if (string.IsNullOrWhiteSpace(outputPath))
             {
@@ -235,6 +252,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
 
         private static ScenarioResult RunScenario(string scenario, int iterations)
         {
+            // Kept as a dispatch switch so every scenario stays independently discoverable.
             return scenario switch
             {
                 "ExecIncr" => RunExecIncr(iterations),
@@ -253,6 +271,93 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
             };
         }
 
+        private static void ApplyCanary(ScenarioResult result)
+        {
+            if (string.IsNullOrEmpty(CanaryMode))
+            {
+                return;
+            }
+
+            if (CanaryMode.Contains("instructions", StringComparison.Ordinal))
+            {
+                CanarySink += CanaryInstructions(200_000);
+            }
+
+            if (CanaryMode.Contains("allocations", StringComparison.Ordinal))
+            {
+                result.AllocatedBytes += 1024L * result.Iterations;
+            }
+
+            if (CanaryMode.Contains("time", StringComparison.Ordinal))
+            {
+                Stopwatch canary = Stopwatch.StartNew();
+                while (canary.ElapsedMilliseconds < 250)
+                {
+                    CanarySink += 1;
+                }
+
+                result.ElapsedMilliseconds += canary.Elapsed.TotalMilliseconds;
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static long CanaryInstructions(long rounds)
+        {
+            long value = 1;
+            for (long i = 0; i < rounds; i++)
+            {
+                value = (value * 31 + i) ^ (value >> 7);
+            }
+
+            return value;
+        }
+
+        private static string ComputeWorkloadHash(string scenario, int iterations)
+        {
+            string definition = scenario switch
+            {
+                "ExecIncr" => ExecIncrScript
+                    + "\n"
+                    + ExecIncrInnerIterations.ToString(CultureInfo.InvariantCulture),
+                "OneResultCall" => OneResultInnerScript + "\n" + OneResultScript + "\n41",
+                "CoroutineResume" => CoroutineBodyScript,
+                "TableGetSet" => TableGetSetScript
+                    + "\n"
+                    + TableEntries.ToString(CultureInfo.InvariantCulture),
+                "TableIntFillIter" => TableIntFillScript
+                    + "\n"
+                    + ExpectedTableIntFillResult.ToString(CultureInfo.InvariantCulture),
+                "EightQueens" => EightQueensScript,
+                "TowerOfHanoi" => TowerOfHanoiScript
+                    + "\n"
+                    + ExpectedTowerOfHanoiResult.ToString(CultureInfo.InvariantCulture),
+                "NBody" => NBodyScript,
+                "SpectralNorm" => SpectralNormScript,
+                "FibonacciRecursive" => FibonacciScript
+                    + "\n"
+                    + ExpectedFibonacciResult.ToString(CultureInfo.InvariantCulture),
+                "TableChurn" => TableChurnScript
+                    + "\n"
+                    + ExpectedTableChurnResult.ToString(CultureInfo.InvariantCulture),
+                "ClrInterop" => ClrInteropAddScript
+                    + "\n"
+                    + ClrInteropDriverScript
+                    + "\n"
+                    + InteropLoopCount.ToString(CultureInfo.InvariantCulture),
+                _ => throw new ArgumentException($"Unknown scenario '{scenario}'."),
+            };
+            byte[] hash = SHA256.HashData(
+                Encoding.UTF8.GetBytes(
+                    scenario
+                        + "\n"
+                        + iterations.ToString(CultureInfo.InvariantCulture)
+                        + "\n"
+                        + definition
+                )
+            );
+            return Convert.ToHexString(hash);
+        }
+
         private static LuaEngine CreateEngine()
         {
             return LuaEngine.Create(
@@ -264,18 +369,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
         {
             using LuaEngine engine = CreateEngine();
             LuaFunction function = engine
-                .Compile(
-                    """
-                    return function(n)
-                        local total = 0
-                        for i = 1, n do
-                            total = total + i
-                        end
-                        return total
-                    end
-                    """,
-                    "perf_exec_incr"
-                )
+                .Compile(ExecIncrScript, "perf_exec_incr")
                 .Run()
                 .AsFunction();
             LuaValue argument = LuaValue.FromInteger(ExecIncrInnerIterations);
@@ -311,15 +405,12 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
         {
             using LuaEngine engine = CreateEngine();
             LuaFunction inner = engine
-                .Compile("return function(x) return x + 1 end", "perf_one_result_inner")
+                .Compile(OneResultInnerScript, "perf_one_result_inner")
                 .Run()
                 .AsFunction();
             engine.Globals["one_result_inner"] = inner.ToValue();
             LuaFunction function = engine
-                .Compile(
-                    "return function(x) local value = one_result_inner(x) return value end",
-                    "perf_one_result"
-                )
+                .Compile(OneResultScript, "perf_one_result")
                 .Run()
                 .AsFunction();
             LuaValue argument = LuaValue.FromInteger(41);
@@ -355,16 +446,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
         {
             using LuaEngine engine = CreateEngine();
             LuaFunction body = engine
-                .Compile(
-                    """
-                    return function()
-                        while true do
-                            coroutine.yield(1)
-                        end
-                    end
-                    """,
-                    "perf_coroutine_body"
-                )
+                .Compile(CoroutineBodyScript, "perf_coroutine_body")
                 .Run()
                 .AsFunction();
             LuaCoroutine coroutine = engine.CreateCoroutine(body);
@@ -403,20 +485,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
         {
             using LuaEngine engine = CreateEngine();
             LuaFunction function = engine
-                .Compile(
-                    """
-                    return function(t, n)
-                        local total = 0
-                        for i = 1, n do
-                            local value = t[i]
-                            t[i] = value + 1
-                            total = total + value
-                        end
-                        return total
-                    end
-                    """,
-                    "perf_table_get_set"
-                )
+                .Compile(TableGetSetScript, "perf_table_get_set")
                 .Run()
                 .AsFunction();
             LuaTable table = CreateTable(engine);
@@ -675,7 +744,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
         {
             using LuaEngine engine = CreateEngine();
             LuaFunction add = engine
-                .Compile("return function(a, b) return a + b end", "perf_clr_interop_add")
+                .Compile(ClrInteropAddScript, "perf_clr_interop_add")
                 .Run()
                 .AsFunction();
             engine.Globals["interop_add"] = engine.CreateCallback(
@@ -687,18 +756,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 "interop_add"
             );
             LuaFunction callbackDriver = engine
-                .Compile(
-                    """
-                    return function(n)
-                        local total = 0
-                        for i = 1, n do
-                            total = total + interop_add(i, 1)
-                        end
-                        return total
-                    end
-                    """,
-                    "perf_clr_interop_driver"
-                )
+                .Compile(ClrInteropDriverScript, "perf_clr_interop_driver")
                 .Run()
                 .AsFunction();
             LuaValue one = LuaValue.FromNumber(1);
@@ -742,6 +800,53 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
             stopwatch.Stop();
             return CreateResult("ClrInterop", iterations, total, stopwatch, allocatedBytes);
         }
+
+        private const string ExecIncrScript = """
+            return function(n)
+                local total = 0
+                for i = 1, n do
+                    total = total + i
+                end
+                return total
+            end
+            """;
+
+        private const string OneResultInnerScript = "return function(x) return x + 1 end";
+
+        private const string OneResultScript =
+            "return function(x) local value = one_result_inner(x) return value end";
+
+        private const string CoroutineBodyScript = """
+            return function()
+                while true do
+                    coroutine.yield(1)
+                end
+            end
+            """;
+
+        private const string TableGetSetScript = """
+            return function(t, n)
+                local total = 0
+                for i = 1, n do
+                    local value = t[i]
+                    t[i] = value + 1
+                    total = total + value
+                end
+                return total
+            end
+            """;
+
+        private const string ClrInteropAddScript = "return function(a, b) return a + b end";
+
+        private const string ClrInteropDriverScript = """
+            return function(n)
+                local total = 0
+                for i = 1, n do
+                    total = total + interop_add(i, 1)
+                end
+                return total
+            end
+            """;
 
         private static string FibonacciScript => $$"""
             local function fib(n)
@@ -983,6 +1088,12 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 Result = total,
                 AllocatedBytes = allocatedBytes,
                 ElapsedMilliseconds = Math.Round(stopwatch.Elapsed.TotalMilliseconds, 3),
+                ResultSchema = ResultSchemaVersion,
+                WorkloadHash = ComputeWorkloadHash(scenario, iterations),
+                RuntimeVersion = Environment.Version.ToString(),
+                FrameworkDescription = RuntimeInformation.FrameworkDescription,
+                ProcessArchitecture = RuntimeInformation.ProcessArchitecture.ToString(),
+                RuntimeIdentifier = RuntimeInformation.RuntimeIdentifier,
             };
         }
 
@@ -1016,6 +1127,24 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
             /// Gets or sets the elapsed wall time; stripped before A/B output comparison.
             /// </summary>
             public double ElapsedMilliseconds { get; set; }
+
+            /// <summary>Gets or sets the scenario result schema version.</summary>
+            public int ResultSchema { get; set; }
+
+            /// <summary>Gets or sets the stable hash of the workload definition and iteration count.</summary>
+            public string WorkloadHash { get; set; }
+
+            /// <summary>Gets or sets the runtime version that produced this result.</summary>
+            public string RuntimeVersion { get; set; }
+
+            /// <summary>Gets or sets the framework description reported by the runtime.</summary>
+            public string FrameworkDescription { get; set; }
+
+            /// <summary>Gets or sets the process architecture.</summary>
+            public string ProcessArchitecture { get; set; }
+
+            /// <summary>Gets or sets the runtime identifier.</summary>
+            public string RuntimeIdentifier { get; set; }
         }
     }
 }

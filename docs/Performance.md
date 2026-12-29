@@ -55,10 +55,16 @@ scenarios (`ExecIncr`, `OneResultCall`, `CoroutineResume`, `TableGetSet`,
 `scripts/benchmarks/instruction-deltas.py --enforce`; the measured spread,
 null-arm difference, and gate threshold live in
 [`docs/performance/noise-floor.md`](performance/noise-floor.md). Each scenario
-result also records a deterministic thread-allocation delta gated alongside the
-instruction count, so the durable hosted-runner ratchet does not depend on VM
-speed or load. The same saved binary output directories can be compared on wall
-clock with `scripts/benchmarks/ab-arms.py` when a timed A/B is still needed.
+result also records a deterministic thread-allocation delta, workload hash, and
+runtime provenance. The scheduled lane checks them against monotonic budgets on
+the durable `performance-budget-baseline` branch: passing main runs may tighten
+caps but never raise them, and runtime/workload changes require an explicit
+reviewed refresh. PRs run the fast no-callgrind allocation-budget check against
+the same caps. The same saved binary output directories can be compared on wall
+clock with `scripts/benchmarks/ab-arms.py`, which uses balanced randomized pairs
+and reports a 99% one-sided bootstrap interval in CI plus a same-job null-arm MDE;
+hosted CI gates only proven slowdowns above a 10% margin, and cross-run
+NovaSharp/NLua timing ratios in the Phase A0 scoreboard are informational.
 
 ### Comparison Runs
 

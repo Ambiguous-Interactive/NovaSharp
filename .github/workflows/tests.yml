@@ -130,6 +130,8 @@ jobs:
           python3 scripts/benchmarks/count-instructions.py --self-test
           python3 scripts/benchmarks/ab-arms.py --self-test
           python3 scripts/benchmarks/instruction-deltas.py --self-test
+          python3 scripts/benchmarks/performance-budget.py --self-test
+          python3 scripts/benchmarks/check-allocation-budget.py --self-test
         shell: bash
 
       - name: Enforce PlatformAutoDetector scope usage

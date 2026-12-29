@@ -83,6 +83,32 @@ allocation spread across 512 operations. The second case rounds to 0 B/op but
 must still be reported as a violation, so the total-bytes comparison itself is
 covered.
 
+## Hosted-PR deterministic allocation ratchet
+
+The unit gates above cover specific steady-state paths. The saved
+`WallstopStudios.NovaSharp.PerfScenarios` runner additionally records
+deterministic `GC.GetAllocatedBytesForCurrentThread()` values and a workload
+hash for every scenario. The `Instruction Count` workflow stores monotonic
+allocation and instruction caps on the durable `performance-budget-baseline`
+branch with runtime/protocol provenance. Passing main runs may tighten those
+caps but never raise them; changed runtime or workload provenance fails until a
+reviewed `workflow_dispatch` refresh, and `accept_regression=true` is the
+explicit audited path for intentionally accepting a higher value.
+
+The `Benchmarks` workflow runs `scripts/benchmarks/check-allocation-budget.py`
+on pull requests and pushes. It builds the saved scenario runner, compares the
+deterministic `allocatedBytes` for all twelve scenarios against the accepted
+budget using the same `max(64 B, 0.1%)` tolerance, and fails on a regression
+without paying the callgrind cost. The same job's canary run injects +1 KiB per
+iteration into `ExecIncr` and asserts the gate rejects it. The scheduled
+`Instruction Count` workflow repeats that canary as an end-to-end positive
+control.
+
+Cold compilation retains the separate `ScriptConstructionAllocatedBudgetBytes`
+and `ScriptConstructionRetainedBudgetBytes` gates above, along with the Phase
+A0 compile/cached-compile B/op gate. The three earlier one-off table-chunk
+compile rows remain tracked by [#515](https://github.com/Ambiguous-Interactive/NovaSharp/issues/515).
+
 ## Baselines
 
 Measured 2026-12-01 on .NET 8.0.x, Linux x64, with identical values across Lua

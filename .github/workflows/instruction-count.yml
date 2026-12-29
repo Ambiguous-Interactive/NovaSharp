@@ -10,7 +10,12 @@ on:
         required: false
         default: ''
       accept_baseline:
-        description: 'Advance instruction-count-baseline to the dispatched main commit after a passing run'
+        description: 'Advance instruction-count-baseline and the monotonic performance budget to the dispatched main commit after a passing run (also permits an explicit provenance refresh)'
+        required: false
+        default: false
+        type: boolean
+      accept_regression:
+        description: 'With accept_baseline, explicitly accept reviewed regressions and replace the budget with the current measurements'
         required: false
         default: false
         type: boolean
@@ -26,7 +31,7 @@ jobs:
   instruction-count:
     name: deterministic instruction count
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       BASELINE_REF: ${{ github.event_name == 'workflow_dispatch' && inputs.baseline_ref || '' }}
     steps:
@@ -47,6 +52,30 @@ jobs:
           set -euo pipefail
           project_rel="src/tooling/WallstopStudios.NovaSharp.PerfScenarios/WallstopStudios.NovaSharp.PerfScenarios.csproj"
           mkdir -p artifacts/instruction-count
+          budget_branch="performance-budget-baseline"
+          set +e
+          budget_line="$(git ls-remote --exit-code --heads origin "$budget_branch" 2>/dev/null)"
+          budget_rc=$?
+          set -e
+          if [[ $budget_rc -eq 0 && -n "$budget_line" ]]; then
+            budget_parent="$(printf '%s' "$budget_line" | cut -d' ' -f1)"
+            git fetch origin "$budget_branch" --quiet
+            if ! git cat-file -e "${budget_parent}:performance-budget.json" 2>/dev/null; then
+              echo "::error::Budget branch ${budget_branch} does not contain performance-budget.json."
+              exit 1
+            fi
+            git show "${budget_parent}:performance-budget.json" > artifacts/instruction-count/performance-budget.json
+            echo "budget_exists=true" >> "$GITHUB_OUTPUT"
+            echo "budget_parent_sha=${budget_parent}" >> "$GITHUB_OUTPUT"
+            echo "Loaded monotonic performance budget from ${budget_parent}."
+          elif [[ $budget_rc -eq 2 ]]; then
+            echo "budget_exists=false" >> "$GITHUB_OUTPUT"
+            echo "budget_parent_sha=" >> "$GITHUB_OUTPUT"
+            echo "No durable performance-budget-baseline branch yet; budgets bootstrap after a passing run."
+          else
+            echo "::error::Unable to query durable ${budget_branch} branch (git ls-remote exit ${budget_rc})."
+            exit 1
+          fi
           emit_null_arm() {
             echo "mode=null-arm" >> "$GITHUB_OUTPUT"
             echo "baseline_sha=" >> "$GITHUB_OUTPUT"
@@ -131,6 +160,8 @@ jobs:
           python3 scripts/benchmarks/count-instructions.py --self-test
           python3 scripts/benchmarks/ab-arms.py --self-test
           python3 scripts/benchmarks/instruction-deltas.py --self-test
+          python3 scripts/benchmarks/performance-budget.py --self-test
+          python3 scripts/benchmarks/check-allocation-budget.py --self-test
 
       - name: Build candidate scenario runner
         run: |
@@ -204,13 +235,37 @@ jobs:
           cp -R "$baseline_dir/src/tooling/WallstopStudios.NovaSharp.PerfScenarios/bin/Release/net8.0/." "$arms/A/"
           pin_runtime_version "$arms/A" "$baseline_runtime_version"
 
+      - name: Verify allocation ratchet positive control
+        shell: bash
+        run: |
+          set -euo pipefail
+          dll="artifacts/instruction-count/arms/B/WallstopStudios.NovaSharp.PerfScenarios.dll"
+          python3 scripts/benchmarks/check-allocation-budget.py \
+            --dll "$dll" \
+            --canary-test \
+            --out-dir artifacts/allocation-canary
+
       - name: Run deterministic instruction delta report
         shell: bash
         env:
           DOTNET_ROLL_FORWARD: Disable
+          ACCEPT_BASELINE_FLAG: ${{ github.event_name == 'workflow_dispatch' && inputs.accept_baseline || false }}
+          ACCEPT_REGRESSION_FLAG: ${{ github.event_name == 'workflow_dispatch' && inputs.accept_baseline && inputs.accept_regression || false }}
         run: |
           set -euo pipefail
           arms="artifacts/instruction-count/arms"
+          budget_file="artifacts/instruction-count/performance-budget.json"
+          budget_proposal="artifacts/instruction-count/performance-budget-proposal.json"
+          budget_args=(--write-budget-proposal "$budget_proposal")
+          if [[ -f "$budget_file" ]]; then
+            budget_args+=(--budget-file "$budget_file")
+          fi
+          if [[ "${ACCEPT_BASELINE_FLAG}" == "true" ]]; then
+            budget_args+=(--allow-provenance-change)
+          fi
+          if [[ "${ACCEPT_REGRESSION_FLAG}" == "true" ]]; then
+            budget_args+=(--accept-regression)
+          fi
           dll_name="WallstopStudios.NovaSharp.PerfScenarios.dll"
           baseline_list="artifacts/instruction-count/baseline-scenarios.txt"
           candidate_list="artifacts/instruction-count/candidate-scenarios.txt"
@@ -234,6 +289,7 @@ jobs:
               --candidate-runs 1 \
               --output "$output" \
               --enforce \
+              "${budget_args[@]}" \
               "$@"
           }
           gate_status=0
@@ -262,6 +318,7 @@ jobs:
             --scenarios "${new_scenarios[@]}" \
             --output artifacts/instruction-deltas-new.md \
             --enforce \
+            "${budget_args[@]}" \
             --null-arm || gate_status=$?
           {
             cat artifacts/instruction-deltas-common.md
@@ -270,6 +327,81 @@ jobs:
             cat artifacts/instruction-deltas-new.md
           } > artifacts/instruction-deltas.md
           exit "$gate_status"
+
+      - name: Run paired timing ratchet
+        if: success() && steps.resolve_baseline.outputs.needs_baseline_sdk != '1'
+        shell: bash
+        env:
+          MODE: ${{ steps.resolve_baseline.outputs.mode }}
+        run: |
+          set -euo pipefail
+          arms="artifacts/instruction-count/arms"
+          scenarios=(ExecIncr OneResultCall CoroutineResume TableGetSet TableIntFillIter EightQueens TowerOfHanoi NBody SpectralNorm FibonacciRecursive TableChurn ClrInterop)
+          extra=()
+          if [[ "${MODE}" == "null-arm" ]]; then
+            extra+=(--null-arm)
+          fi
+          timing_status=0
+          python3 scripts/benchmarks/ab-arms.py series \
+            --arms "$arms" \
+            --scenarios "${scenarios[@]}" \
+            --pairs 8 \
+            --seed "${GITHUB_RUN_ID:-1}" \
+            --out-dir artifacts/timing-ratchet \
+            --output artifacts/timing-ratchet.md \
+            --max-regression 0.10 \
+            --confidence 0.99 \
+            --timing-iterations \
+            "${extra[@]}" || timing_status=$?
+          python3 - <<'PY'
+          import json
+          import pathlib
+          report = pathlib.Path("artifacts/timing-ratchet.json")
+          if report.exists():
+              data = json.loads(report.read_text(encoding="utf-8"))
+              for row in data.get("scenarios", []):
+                  if row.get("verdict") in ("inconclusive", "error"):
+                      print(f"::warning title=Timing {row['verdict']}::{row['scenario']}: {row.get('detail', row.get('error', ''))}")
+          PY
+          exit "$timing_status"
+
+      - name: Calibrate timing noise floor with a null arm
+        if: success() && steps.resolve_baseline.outputs.needs_baseline_sdk != '1' && steps.resolve_baseline.outputs.mode != 'null-arm'
+        shell: bash
+        run: |
+          set -euo pipefail
+          source_arms="artifacts/instruction-count/arms"
+          null_arms="artifacts/instruction-count/null-arms"
+          rm -rf "$null_arms"
+          mkdir -p "$null_arms/A" "$null_arms/B"
+          cp -R "$source_arms/B/." "$null_arms/A/"
+          cp -R "$source_arms/B/." "$null_arms/B/"
+          null_status=0
+          python3 scripts/benchmarks/ab-arms.py series \
+            --arms "$null_arms" \
+            --scenarios ExecIncr OneResultCall NBody TableIntFillIter \
+            --pairs 8 \
+            --seed "${GITHUB_RUN_ID:-1}" \
+            --out-dir artifacts/timing-null-arm \
+            --output artifacts/timing-null-arm.md \
+            --max-regression 0.10 \
+            --confidence 0.99 \
+            --timing-iterations \
+            --null-arm || null_status=$?
+          python3 - <<'PY'
+          import json
+          import pathlib
+          report = pathlib.Path("artifacts/timing-null-arm.json")
+          if report.exists():
+              data = json.loads(report.read_text(encoding="utf-8"))
+              for row in data.get("scenarios", []):
+                  if row.get("verdict") != "pass":
+                      print(f"::warning title=Timing null arm resolution::{row['scenario']}: {row.get('detail', row.get('error', ''))}")
+          PY
+          # A null-arm calibration is diagnostic; only a hard harness error fails.
+          if [[ $null_status -ne 0 ]]; then
+            echo "::warning::Timing null-arm calibration returned ${null_status}; inspect artifacts/timing-null-arm.md."
+          fi
 
       - name: Record accepted main baseline
         if: >-
@@ -282,6 +414,35 @@ jobs:
           set -euo pipefail
           git push origin HEAD:refs/heads/instruction-count-baseline
 
+      - name: Publish accepted monotonic performance budget
+        if: >-
+          success() && github.ref == 'refs/heads/main' &&
+          (github.event_name == 'schedule' ||
+          (github.event_name == 'workflow_dispatch' && inputs.accept_baseline))
+        shell: bash
+        env:
+          BUDGET_PARENT_SHA: ${{ steps.resolve_baseline.outputs.budget_parent_sha }}
+        run: |
+          set -euo pipefail
+          proposal="artifacts/instruction-count/performance-budget-proposal.json"
+          if [[ ! -f "$proposal" ]]; then
+            echo "::error::Accepted run did not produce ${proposal}."
+            exit 1
+          fi
+          blob="$(git hash-object -w "$proposal")"
+          tree="$(printf '100644 blob %s\tperformance-budget.json\n' "$blob" | git mktree)"
+          if [[ -n "${BUDGET_PARENT_SHA}" && "$(git rev-parse "${BUDGET_PARENT_SHA}^{tree}")" == "$tree" ]]; then
+            echo "Performance budget is unchanged."
+            exit 0
+          fi
+          commit_args=()
+          if [[ -n "${BUDGET_PARENT_SHA}" ]]; then
+            commit_args+=(-p "$BUDGET_PARENT_SHA")
+          fi
+          commit="$(printf 'Update monotonic performance budget\n' | git -c user.name='github-actions[bot]' -c user.email='github-actions[bot]@users.noreply.github.com' commit-tree "$tree" "${commit_args[@]}")"
+          git push origin "${commit}:refs/heads/performance-budget-baseline"
+          echo "Published performance budget commit ${commit}."
+
       - name: Upload instruction delta artifacts
         if: always()
         uses: actions/upload-artifact@v7
@@ -291,6 +452,12 @@ jobs:
             artifacts/instruction-deltas.md
             artifacts/instruction-deltas-common.md
             artifacts/instruction-deltas-new.md
+            artifacts/timing-ratchet.md
+            artifacts/timing-ratchet.json
+            artifacts/timing-null-arm.md
+            artifacts/timing-null-arm.json
+            artifacts/instruction-count/performance-budget.json
+            artifacts/instruction-count/performance-budget-proposal.json
             artifacts/instruction-count/profiles/
           if-no-files-found: warn
           retention-days: 14

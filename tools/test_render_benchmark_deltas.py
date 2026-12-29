@@ -188,6 +188,7 @@ class RenderBenchmarkDeltasTests(unittest.TestCase):
         phase_baseline: Path | None = None,
         write_phase_baseline: Path | None = None,
         enforce_phase_gates: bool = False,
+        enforce_phase_timing_gates: bool = False,
     ) -> subprocess.CompletedProcess[str]:
         args = [
             "python3",
@@ -230,6 +231,8 @@ class RenderBenchmarkDeltasTests(unittest.TestCase):
             )
         if enforce_phase_gates:
             args.append("--enforce-phase-gates")
+        if enforce_phase_timing_gates:
+            args.append("--enforce-phase-timing-gates")
 
         return subprocess.run(
             args,
@@ -617,7 +620,22 @@ class RenderBenchmarkDeltasTests(unittest.TestCase):
             ],
         )
 
-        result = self.run_script(phase_baseline=phase_baseline, enforce_phase_gates=True)
+        default_result = self.run_script(
+            phase_baseline=phase_baseline, enforce_phase_gates=True
+        )
+        self.assertEqual(0, default_result.returncode)
+        self.assertIn("phase_gate_failures=0", default_result.stdout)
+        self.assertIn("phase_timing_signals=1", default_result.stdout)
+        self.assertIn(
+            "NovaSharp/NLua mean ratio regressed from 2.000x to 5.000x (+150.00%).",
+            self.output.read_text(encoding="utf-8"),
+        )
+
+        result = self.run_script(
+            phase_baseline=phase_baseline,
+            enforce_phase_gates=True,
+            enforce_phase_timing_gates=True,
+        )
 
         self.assertEqual(1, result.returncode)
         self.assertIn("phase_gate_failures=1", result.stdout)
@@ -721,7 +739,18 @@ class RenderBenchmarkDeltasTests(unittest.TestCase):
             ],
         )
 
-        result = self.run_script(phase_baseline=phase_baseline, enforce_phase_gates=True)
+        default_result = self.run_script(
+            phase_baseline=phase_baseline, enforce_phase_gates=True
+        )
+        self.assertEqual(0, default_result.returncode)
+        self.assertIn("phase_gate_failures=0", default_result.stdout)
+        self.assertIn("phase_timing_signals=1", default_result.stdout)
+
+        result = self.run_script(
+            phase_baseline=phase_baseline,
+            enforce_phase_gates=True,
+            enforce_phase_timing_gates=True,
+        )
 
         self.assertEqual(1, result.returncode)
         self.assertIn("phase_gate_failures=1", result.stdout)

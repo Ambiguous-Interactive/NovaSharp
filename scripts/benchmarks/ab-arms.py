@@ -1,22 +1,19 @@
 #!/usr/bin/env python3
-"""Time saved NovaSharp scenario binaries in alternating A/B order and apply the adoption rule.
+"""Paired, randomized A/B timing with bootstrap confidence bounds for saved NovaSharp scenario binaries.
 
-Arm A is the baseline and arm B the candidate, each a saved `WallstopStudios.NovaSharp.PerfScenarios.dll` output
-directory under `<arms>/<letter>/`, built before the first run (never build while measuring). Copy the same
-directory into both arms for a null-arm run. One `run` is one round: it holds the heavy lock, samples the
-`/proc/stat` busy share over each child run (net of the child's own CPU), gives each run its own `--out`, and
-compares every output with timing keys stripped. A run is flagged when the external busy share is over the limit,
-or when its CPU time is over 1.5 times its arm's fastest run in the round: load from outside the container never
-shows in the busy share but doubles runs' CPU time, while heterogeneous cores spread it below 1.5 times. `verdict`
-reads the rounds in order: outputs must be equal; B winning every pair in two rounds of opposite order (at least
-4 pairs each) qualifies; otherwise the last round's minimum and median decide at 3 %, and a mixed read asks for a
-5-pair re-read. It cannot see the correctness controls, so "qualifies" means adopt once they are green.
-`--changing` reads a declared output change: each arm must repeat its own output, and only the 3 % bar decides,
-never the every-pair path.
+Wall clock on shared GitHub runner VMs cannot resolve small changes. This harness
+therefore reports a paired bootstrap confidence interval for the candidate/baseline
+ratio and gates only slowdowns that the interval proves exceed the configured
+margin. A null arm (the same saved binary in both arms) estimates what the current
+host can resolve. Arms are never rebuilt while measuring; each run gets its own
+output file and identical output digests and workload hashes are verified first.
 
-    python3 scripts/benchmarks/ab-arms.py run --arms artifacts/instruction-count/arms --order ABABBABA --tag r1 -- --scenario ExecIncr
-    python3 scripts/benchmarks/ab-arms.py run --arms artifacts/instruction-count/arms --order BABAABAB --tag r2 -- --scenario ExecIncr
-    python3 scripts/benchmarks/ab-arms.py verdict artifacts/ab/r1.json artifacts/ab/r2.json
+`run` executes one round of pairs. Each pair is one A run and one B run adjacent in
+time; pair orientations are shuffled deterministically when `--order` is omitted.
+`series` runs several scenarios, writes a markdown/JSON report, and returns nonzero
+for proven regressions or provenance/output refusals. `--fail-inconclusive` also
+fails when the interval cannot prove non-inferiority; CI uses that only where the
+host has demonstrated the required MDE.
 """
 
 from __future__ import annotations
@@ -24,8 +21,10 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import os
 import pathlib
+import random
 import statistics
 import subprocess
 import sys
@@ -42,14 +41,34 @@ except ImportError:  # Windows: the advisory cross-process lock is unavailable.
 
 HEAVY_LOCK = pathlib.Path(tempfile.gettempdir()) / "novasharp-heavy.lock"
 BENCH_DLL = "WallstopStudios.NovaSharp.PerfScenarios.dll"
-BAR = 0.03
-EVERY_PAIR_MINIMUM = 4
-REREAD_PAIRS = 5
+DEFAULT_MAX_REGRESSION = 0.10
+DEFAULT_MIN_PAIRS = 6
+DEFAULT_PAIRS = 8
+DEFAULT_SEED = 0xB001
+DEFAULT_CONFIDENCE = 0.95
+DEFAULT_RESAMPLES = 10000
 BUSY_LIMIT = 0.5
 CPU_LIMIT = 1.5
 TIMING_KEYS = ("millis", "seconds", "elapsed", "timing", "nanos", "ticks")
 EXACT_RESULT_KEYS = ("allocatedBytes",)
 CONTROLS = "adopt only once every correctness control is green"
+# Iteration counts that put each scenario near 25-55 ms under full optimization
+# while keeping a process run under a second; long enough for paired timing
+# resolution, short enough for the scheduled lane.
+TIMING_ITERATIONS: dict[str, int] = {
+    "ExecIncr": 16384,
+    "OneResultCall": 262144,
+    "CoroutineResume": 262144,
+    "TableGetSet": 8192,
+    "TableIntFillIter": 256,
+    "EightQueens": 64,
+    "TowerOfHanoi": 16,
+    "NBody": 32,
+    "SpectralNorm": 8,
+    "FibonacciRecursive": 16,
+    "TableChurn": 64,
+    "ClrInterop": 32768,
+}
 
 
 @dataclass(frozen=True)
@@ -61,12 +80,30 @@ class Run:
     cpu: float
     digest: str
     scenario: float = 0.0
+    workload_hash: str = ""
+    runtime: str = ""
 
 
 @dataclass(frozen=True)
 class Round:
     order: str
     runs: tuple[Run, ...]
+
+
+@dataclass(frozen=True)
+class Reading:
+    pairs: int
+    ratio: float
+    median_ratio: float
+    lower: float
+    upper: float
+    busy_flagged: int
+    cpu_flagged: int
+    outputs_equal: bool
+    workloads_equal: bool
+    runtime_equal: bool
+    workloads_present: bool
+    runtimes_present: bool
 
 
 def check_order(order: str) -> None:
@@ -80,6 +117,17 @@ def check_order(order: str) -> None:
 
 def reversed_order(order: str) -> str:
     return order.translate(str.maketrans("AB", "BA"))
+
+
+def randomized_order(pairs: int, seed: int) -> str:
+    """A balanced, shuffled sequence of AB/BA pair orientations."""
+    if pairs < 1:
+        raise ValueError("pairs must be at least 1")
+    orientations = ["AB"] * (pairs // 2) + ["BA"] * (pairs // 2)
+    if pairs % 2:
+        orientations.append("AB" if seed % 2 == 0 else "BA")
+    random.Random(seed).shuffle(orientations)
+    return "".join(orientations)
 
 
 def strip_timing(
@@ -123,75 +171,211 @@ def scoring_time(run: Run) -> float:
     return run.scenario if run.scenario > 0.0 else run.wall
 
 
-@dataclass(frozen=True)
-class Reading:
-    pairs: int
-    b_wins: int
-    minimum: float
-    median: float
-    bar: str
-    busy_flagged: int
-    cpu_flagged: int
-    outputs_equal: bool
+def resolution(reading: Reading) -> float:
+    """Largest one-sided deviation the interval resolves at its confidence level."""
+    if math.isnan(reading.lower) or math.isnan(reading.upper):
+        return math.nan
+    return max(reading.upper - 1.0, 1.0 - reading.lower)
 
 
-def read_round(round_: Round, busy_limit: float = BUSY_LIMIT) -> Reading:
-    a = [scoring_time(run) for run in round_.runs if run.arm == "A"]
-    b = [scoring_time(run) for run in round_.runs if run.arm == "B"]
+def bootstrap_bounds(
+    ratios: Sequence[float],
+    confidence: float = DEFAULT_CONFIDENCE,
+    resamples: int = DEFAULT_RESAMPLES,
+    seed: int = DEFAULT_SEED,
+) -> tuple[float, float] | None:
+    """One-sided ``confidence`` bootstrap bounds for the geometric mean paired ratio."""
+    if not ratios or any(ratio <= 0.0 for ratio in ratios):
+        return None
+    logs = [math.log(ratio) for ratio in ratios]
+    rng = random.Random(seed)
+    sample_count = len(logs)
+    bootstrapped: list[float] = []
+    for _ in range(resamples):
+        total = 0.0
+        for _ in range(sample_count):
+            total += logs[rng.randrange(sample_count)]
+        bootstrapped.append(math.exp(total / sample_count))
+    bootstrapped.sort()
+    alpha = 1.0 - confidence
+    lower_index = min(len(bootstrapped) - 1, max(0, int(alpha * (len(bootstrapped) - 1))))
+    upper_index = min(
+        len(bootstrapped) - 1,
+        max(0, int((1.0 - alpha) * (len(bootstrapped) - 1))),
+    )
+    return bootstrapped[lower_index], bootstrapped[upper_index]
+
+
+def read_round(
+    round_: Round,
+    busy_limit: float = BUSY_LIMIT,
+    confidence: float = DEFAULT_CONFIDENCE,
+    resamples: int = DEFAULT_RESAMPLES,
+    seed: int = DEFAULT_SEED,
+) -> Reading:
     pair_list = pairs(round_.runs)
-    minimum = gain(min(a), min(b))
-    median = gain(statistics.median(a), statistics.median(b))
-    if minimum >= BAR and median >= BAR:
-        bar = "adopt"
-    elif minimum < BAR and median < BAR:
-        bar = "negative"
+    ratios = [
+        scoring_time(candidate) / scoring_time(baseline)
+        for baseline, candidate in pair_list
+        if scoring_time(baseline) > 0.0 and scoring_time(candidate) > 0.0
+    ]
+    bounds = bootstrap_bounds(ratios, confidence, resamples, seed)
+    if bounds is None:
+        ratio = math.nan
+        median_ratio = math.nan
+        lower = math.nan
+        upper = math.nan
     else:
-        bar = "mixed"
+        ratio = math.exp(statistics.fmean(math.log(value) for value in ratios))
+        median_ratio = float(statistics.median(ratios))
+        lower, upper = bounds
+    workloads = [run.workload_hash for run in round_.runs]
+    runtimes = [run.runtime for run in round_.runs]
+    workloads_present = all(bool(value) for value in workloads)
+    runtimes_present = all(bool(value) for value in runtimes)
     return Reading(
         pairs=len(pair_list),
-        b_wins=sum(1 for baseline, candidate in pair_list if scoring_time(candidate) < scoring_time(baseline)),
-        minimum=minimum,
-        median=median,
-        bar=bar,
+        ratio=ratio,
+        median_ratio=median_ratio,
+        lower=lower,
+        upper=upper,
         busy_flagged=sum(1 for run in round_.runs if run.busy > busy_limit),
-        cpu_flagged=sum(1 for run in round_.runs if run.cpu > CPU_LIMIT * min(other.cpu for other in round_.runs if other.arm == run.arm)),
+        cpu_flagged=sum(
+            1
+            for run in round_.runs
+            if run.cpu
+            > CPU_LIMIT
+            * min(other.cpu for other in round_.runs if other.arm == run.arm)
+        ),
         outputs_equal=len({run.digest for run in round_.runs}) == 1,
+        workloads_equal=len(set(workloads)) == 1,
+        runtime_equal=len(set(runtimes)) == 1,
+        workloads_present=workloads_present,
+        runtimes_present=runtimes_present,
     )
 
 
-def verdict(rounds: Sequence[Round], busy_limit: float = BUSY_LIMIT, changing: bool = False) -> str:
-    """The rule's answer for these rounds, read in order; `changing` accepts arms whose outputs differ."""
+def _verdict(
+    rounds: Sequence[Round],
+    margin: float,
+    min_pairs: int,
+    changing: bool,
+    null_arm: bool,
+    confidence: float,
+    resamples: int,
+    seed: int,
+) -> tuple[str, Reading]:
     if not rounds:
         raise ValueError("no rounds")
+    if margin <= 0.0:
+        raise ValueError("margin must be positive")
+    runs = [run for round_ in rounds for run in round_.runs]
+    all_pairs = [pair for round_ in rounds for pair in pairs(round_.runs)]
+    if len(all_pairs) < min_pairs:
+        # Still compute a reading for reporting when possible.
+        reading = read_round(
+            Round("".join(round_.order for round_ in rounds), tuple(runs)),
+            confidence=confidence,
+            resamples=resamples,
+            seed=seed,
+        )
+        return (
+            f"inconclusive: {len(all_pairs)} pair(s) is below the {min_pairs}-pair minimum",
+            reading,
+        )
+    combined = Round("".join(round_.order for round_ in rounds), tuple(runs))
+    reading = read_round(
+        combined, confidence=confidence, resamples=resamples, seed=seed
+    )
     if changing:
-        if any(len({run.digest for round_ in rounds for run in round_.runs if run.arm == arm}) != 1 for arm in "AB"):
-            return "refused: an arm's output differs between its own runs, so it does not repeat"
-    elif len({run.digest for round_ in rounds for run in round_.runs}) != 1:
-        return "refused: outputs differ, so this is no speedup"
-    readings = [read_round(round_, busy_limit) for round_ in rounds]
-    flagged = [str(index + 1) for index, reading in enumerate(readings) if reading.busy_flagged or reading.cpu_flagged]
-    if flagged:
-        return f"inconclusive: round {', '.join(flagged)} ran over the busy or CPU limit; read it again"
-    if len(rounds) >= 2 and not changing:
-        first, second = readings[0], readings[1]
-        reversed_pair = rounds[1].order == reversed_order(rounds[0].order)
-        if (
-            reversed_pair
-            and min(first.pairs, second.pairs) >= EVERY_PAIR_MINIMUM
-            and first.b_wins == first.pairs
-            and second.b_wins == second.pairs
+        if any(
+            len({run.digest for run in round_item.runs if run.arm == arm}) != 1
+            for round_item in rounds
+            for arm in "AB"
         ):
-            return f"qualifies: B won every pair in two rounds of opposite order; {CONTROLS}"
-    if not changing and len(rounds) == 1 and readings[0].b_wins == readings[0].pairs and readings[0].pairs >= EVERY_PAIR_MINIMUM:
-        return f"open: B won every pair; run the reverse order {reversed_order(rounds[0].order)} next"
-    last = readings[-1]
-    if last.bar == "mixed":
-        if last.pairs >= REREAD_PAIRS and len(rounds) > 1 and readings[-2].bar == "mixed":
-            return "unresolved: two mixed reads; the effect is below what this host resolves"
-        return f"re-read: the last round is mixed; run {REREAD_PAIRS} pairs"
-    if last.bar == "adopt":
-        return f"qualifies: the last round's minimum and median are both at or above 3 %; {CONTROLS}"
-    return "negative: the last round's minimum and median are both below 3 %"
+            return "refused: an arm's output differs between its own runs", reading
+    elif not reading.outputs_equal:
+        return "refused: outputs differ, so this is not a speed comparison", reading
+    if not reading.workloads_present or not reading.workloads_equal:
+        return "refused: workload hashes differ or are missing", reading
+    if not reading.runtimes_present or not reading.runtime_equal:
+        return "refused: runtime versions differ or are missing", reading
+    flagged = []
+    for index, round_ in enumerate(rounds):
+        round_reading = read_round(
+            round_,
+            confidence=confidence,
+            resamples=resamples,
+            seed=seed,
+        )
+        if round_reading.busy_flagged or round_reading.cpu_flagged:
+            flagged.append(str(index + 1))
+    if flagged:
+        return (
+            f"inconclusive: round {', '.join(flagged)} ran over the busy or CPU limit",
+            reading,
+        )
+    if math.isnan(reading.ratio) or math.isnan(reading.lower) or math.isnan(reading.upper):
+        return "inconclusive: timings were zero or invalid", reading
+    if null_arm:
+        if reading.lower > 1.0 + margin:
+            return (
+                f"inconclusive: null arm shifted by {reading.ratio - 1.0:+.2%}; "
+                f"the host is too noisy for a {margin:.0%} gate",
+                reading,
+            )
+        if reading.upper > 1.0 + margin:
+            return (
+                f"inconclusive: null arm upper bound {reading.upper - 1.0:+.2%} "
+                f"(MDE {resolution(reading):.2%}) exceeds the {margin:.0%} margin; "
+                "host cannot resolve that effect",
+                reading,
+            )
+        return (
+            f"pass: null arm {confidence:.0%} one-sided upper bound "
+            f"{reading.upper - 1.0:+.2%} (MDE {resolution(reading):.2%}) "
+            f"resolves the {margin:.0%} margin",
+            reading,
+        )
+    if reading.lower > 1.0 + margin:
+        return (
+            f"regression: candidate is slower; {confidence:.0%} one-sided lower bound "
+            f"{reading.lower - 1.0:+.2%} exceeds the {margin:.0%} margin",
+            reading,
+        )
+    if reading.upper <= 1.0 + margin:
+        if reading.upper < 1.0:
+            return (
+                f"improvement: candidate is faster; {confidence:.0%} one-sided upper bound "
+                f"{reading.upper - 1.0:+.2%} is below parity",
+                reading,
+            )
+        return (
+            f"pass: {confidence:.0%} one-sided upper bound {reading.upper - 1.0:+.2%} "
+            f"is within the {margin:.0%} margin",
+            reading,
+        )
+    return (
+        f"inconclusive: {confidence:.0%} interval [{reading.lower:.3f}, {reading.upper:.3f}] "
+        f"crosses the {(1.0 + margin):.3f} margin",
+        reading,
+    )
+
+
+def verdict(
+    rounds: Sequence[Round],
+    margin: float = DEFAULT_MAX_REGRESSION,
+    min_pairs: int = DEFAULT_MIN_PAIRS,
+    changing: bool = False,
+    null_arm: bool = False,
+    confidence: float = DEFAULT_CONFIDENCE,
+    resamples: int = DEFAULT_RESAMPLES,
+    seed: int = DEFAULT_SEED,
+) -> str:
+    result, _ = _verdict(
+        rounds, margin, min_pairs, changing, null_arm, confidence, resamples, seed
+    )
+    return result
 
 
 def sample_cpu_times() -> tuple[int, int, int] | None:
@@ -312,6 +496,8 @@ def run_round(
             if isinstance(scenario_ms, (int, float)) and scenario_ms > 0:
                 scenario = scenario_ms / 1000.0
             output = strip_timing(payload, keys)
+            workload_hash = payload.get("workloadHash")
+            runtime = payload.get("runtimeVersion")
             runs.append(
                 Run(
                     index,
@@ -321,6 +507,8 @@ def run_round(
                     round(cpu, 3),
                     digest(output),
                     scenario,
+                    workload_hash if isinstance(workload_hash, str) else "",
+                    runtime if isinstance(runtime, str) else "",
                 )
             )
             print(
@@ -331,7 +519,11 @@ def run_round(
 
 
 def save(round_: Round, path: pathlib.Path) -> None:
-    path.write_text(json.dumps({"order": round_.order, "runs": [asdict(run) for run in round_.runs]}, indent=1) + "\n", encoding="utf-8")
+    path.write_text(
+        json.dumps({"order": round_.order, "runs": [asdict(run) for run in round_.runs]}, indent=1)
+        + "\n",
+        encoding="utf-8",
+    )
 
 
 def load(path: pathlib.Path) -> Round:
@@ -339,31 +531,64 @@ def load(path: pathlib.Path) -> Round:
     return Round(raw["order"], tuple(Run(**run) for run in raw["runs"]))
 
 
-def describe(round_: Round) -> list[str]:
-    reading = read_round(round_)
+def describe(round_: Round, reading: Reading, verdict_text: str) -> list[str]:
     lines = [
         f"pair {a.index}-{b.index}: A {scoring_time(a):.4f} B {scoring_time(b):.4f} "
         f"({gain(scoring_time(a), scoring_time(b)) * 100:+.1f} %; wall {a.wall:.2f}/{b.wall:.2f}s)"
         for a, b in pairs(round_.runs)
     ]
     lines.append(
-        f"{round_.order}: B won {reading.b_wins} of {reading.pairs}; min {reading.minimum * 100:+.1f} %, "
-        f"median {reading.median * 100:+.1f} % ({reading.bar}); outputs {'equal' if reading.outputs_equal else 'DIFFER'}; "
+        f"{round_.order}: {reading.pairs} pair(s); ratio B/A {reading.ratio:.3f} "
+        f"[{reading.lower:.3f}, {reading.upper:.3f}] one-sided; "
+        f"outputs {'equal' if reading.outputs_equal else 'DIFFER'}; "
+        f"workloads {'equal' if reading.workloads_equal else 'DIFFER'}; "
         f"{reading.busy_flagged} run(s) over the busy limit, {reading.cpu_flagged} over {CPU_LIMIT} times their arm's fastest CPU"
     )
+    lines.append(f"verdict: {verdict_text}")
     return lines
 
 
 def fixture(
-    order: str, walls: Sequence[float], digests: Sequence[str] | None = None, busy: float = 0.1, cpus: Sequence[float] | None = None
+    order: str,
+    walls: Sequence[float],
+    digests: Sequence[str] | None = None,
+    busy: float = 0.1,
+    cpus: Sequence[float] | None = None,
+    workloads: Sequence[str] | None = None,
+    runtimes: Sequence[str] | None = None,
 ) -> Round:
     return Round(
         order,
         tuple(
-            Run(index, arm, busy, wall, cpu, (digests or ["same"] * len(order))[index])
-            for index, (arm, wall, cpu) in enumerate(zip(order, walls, cpus or walls, strict=True))
+            Run(
+                index,
+                arm,
+                busy,
+                wall,
+                cpu,
+                (digests or ["same"] * len(order))[index],
+                0.0,
+                (workloads or ["workload"] * len(order))[index],
+                (runtimes or ["runtime"] * len(order))[index],
+            )
+            for index, (arm, wall, cpu) in enumerate(
+                zip(order, walls, cpus or walls, strict=True)
+            )
         ),
     )
+
+
+def ratio_fixture(ratio: float, pairs: int = 8, spread: float = 0.0, busy: float = 0.1) -> Round:
+    """Build a valid alternating fixture with B/A ratio and optional relative spread."""
+    walls: list[float] = []
+    order = ""
+    for index in range(pairs):
+        perturbation = 1.0 + spread * (1 if index % 2 == 0 else -1)
+        order += "AB" if index % 2 == 0 else "BA"
+        a_time = 10.0 * perturbation
+        b_time = 10.0 * ratio * perturbation
+        walls.extend([a_time, b_time] if order[-2:] == "AB" else [b_time, a_time])
+    return fixture(order, walls, busy=busy)
 
 
 def self_test() -> int:
@@ -372,42 +597,159 @@ def self_test() -> int:
         ("a split pair is refused", lambda: _raises(lambda: check_order("AABB")), True),
         ("an odd order is refused", lambda: _raises(lambda: check_order("ABA")), True),
         ("the reverse swaps every arm", lambda: reversed_order("ABABBABA"), "BABAABAB"),
-        ("timing keys go at any depth", lambda: strip_timing({"a": 1, "serveMilliseconds": 2, "x": [{"elapsedSeconds": 3, "b": 4}]}), {"a": 1, "x": [{"b": 4}]}),
+        (
+            "randomized order is valid and balanced",
+            lambda: (
+                check_order(randomized_order(8, 42)) is None,
+                sum(
+                    1
+                    for index in range(0, len(randomized_order(8, 42)), 2)
+                    if randomized_order(8, 42)[index : index + 2] == "AB"
+                ),
+                sum(
+                    1
+                    for index in range(0, len(randomized_order(8, 42)), 2)
+                    if randomized_order(8, 42)[index : index + 2] == "BA"
+                ),
+            ),
+            (True, 4, 4),
+        ),
+        ("randomized order is reproducible", lambda: randomized_order(9, 7), randomized_order(9, 7)),
+        (
+            "timing keys go at any depth",
+            lambda: strip_timing({"a": 1, "serveMilliseconds": 2, "x": [{"elapsedSeconds": 3, "b": 4}]}),
+            {"a": 1, "x": [{"b": 4}]},
+        ),
         ("a timing key matches in any case", lambda: strip_timing({"WallTicks": 1, "b": 2}), {"b": 2}),
-        ("a scenario timing key is stripped", lambda: strip_timing({"scenario": "ExecIncr", "result": 7, "elapsedMilliseconds": 1.2}), {"scenario": "ExecIncr", "result": 7}),
-        ("deterministic allocation counters are stripped from output digests", lambda: strip_timing({"scenario": "ExecIncr", "result": 7, "allocatedBytes": 96}), {"scenario": "ExecIncr", "result": 7}),
-        ("only top-level allocation metadata is stripped", lambda: strip_timing({"result": {"allocatedCount": 1, "allocatedBytes": 7}, "allocatedBytes": 96}), {"result": {"allocatedCount": 1, "allocatedBytes": 7}}),
-        ("child CPU is removed from host busy share", lambda: round(external_busy_share((1000, 600, 4), (1100, 650, 4), 1.0, 10.0), 4), 0.475),
+        (
+            "a scenario timing key is stripped",
+            lambda: strip_timing({"scenario": "ExecIncr", "result": 7, "elapsedMilliseconds": 1.2}),
+            {"scenario": "ExecIncr", "result": 7},
+        ),
+        (
+            "deterministic allocation counters are stripped from output digests",
+            lambda: strip_timing({"scenario": "ExecIncr", "result": 7, "allocatedBytes": 96}),
+            {"scenario": "ExecIncr", "result": 7},
+        ),
+        (
+            "only top-level allocation metadata is stripped",
+            lambda: strip_timing(
+                {"result": {"allocatedCount": 1, "allocatedBytes": 7}, "allocatedBytes": 96}
+            ),
+            {"result": {"allocatedCount": 1, "allocatedBytes": 7}},
+        ),
+        (
+            "child CPU is removed from host busy share",
+            lambda: round(external_busy_share((1000, 600, 4), (1100, 650, 4), 1.0, 10.0), 4),
+            0.475,
+        ),
         ("external load clamps at zero", lambda: external_busy_share((1000, 900, 4), (1100, 1000, 4), 2.0, 10.0), 0.0),
         ("missing proc stat is neutral", lambda: external_busy_share(None, (1100, 650, 4), 1.0, 10.0), 0.0),
         ("FullOpts JIT summary passes", lambda: jit_summary_is_optimized("JIT compiled Hot::Loop() [FullOpts, IL size=1]\n"), True),
-        ("MinOpts or empty JIT summary fails", lambda: [jit_summary_is_optimized("JIT compiled Hot::Loop() [MinOpts, IL size=1]\n"), jit_summary_is_optimized("")], [False, False]),
-        ("scenario time outranks faster startup", lambda: round(read_round(Round("AB", (Run(0, "A", 0.1, 0.08, 0.08, "same", 0.02), Run(1, "B", 0.1, 0.06, 0.06, "same", 0.03)))).minimum, 3), -0.5),
-        ("a null arm is not an adoption", lambda: verdict([fixture("ABAB", [10, 10, 10, 10])]).split(":")[0], "negative"),
-        ("pairs come back as (A, B)", lambda: [(a.arm, b.arm) for a, b in pairs(fixture("ABBA", [1, 2, 3, 4]).runs)], [("A", "B"), ("A", "B")]),
-        ("unanimous in both orders adopts", lambda: verdict([fixture("ABABBABA", [10, 9] * 2 + [9, 10] * 2), fixture("BABAABAB", [9, 10] * 2 + [10, 9] * 2)]), f"qualifies: B won every pair in two rounds of opposite order; {CONTROLS}"),
-        ("unanimous but the same order twice is not the every-pair path", lambda: verdict([fixture("ABABBABA", [10, 9.9] * 2 + [9.9, 10] * 2)] * 2).split(":")[0], "negative"),
-        ("a lost pair in round 1 closes the every-pair path", lambda: verdict([fixture("ABABBABA", [10, 9.9, 9.9, 10] + [9.9, 10] * 2), fixture("BABAABAB", [9.9, 10] * 2 + [10, 9.9] * 2)]).split(":")[0], "negative"),
-        ("a lost pair in round 2 closes it too", lambda: verdict([fixture("ABABBABA", [10, 9.9] * 2 + [9.9, 10] * 2), fixture("BABAABAB", [10.1, 10] + [9.9, 10] + [10, 9.9] * 2)]).split(":")[0], "negative"),
-        ("one mixed read after a clear one asks again", lambda: verdict([fixture("ABAB", [10, 9, 10, 9]), fixture("ABBAABBAAB", [10, 9, 10, 10, 10, 10, 10, 10, 10, 10])]).split(":")[0], "re-read"),
-        ("one unanimous round asks for the reverse", lambda: verdict([fixture("ABABBABA", [10, 9.9] * 2 + [9.9, 10] * 2)]), "open: B won every pair; run the reverse order BABAABAB next"),
-        ("a changed output refuses", lambda: verdict([fixture("ABAB", [10, 5, 10, 5], ["x", "y", "x", "y"])]).split(":")[0], "refused"),
-        ("a declared change reads the 3 % bar", lambda: verdict([fixture("ABBAAB", [10, 9.6, 9.5, 10, 10, 9.7], ["x", "y", "y", "x", "x", "y"])], changing=True).split(":")[0], "qualifies"),
-        ("a declared change whose arm does not repeat refuses", lambda: verdict([fixture("ABAB", [10, 5, 10, 5], ["x", "y", "x", "z"])], changing=True).split(":")[0], "refused"),
-        ("a declared change never takes the every-pair path", lambda: verdict([fixture("ABABBABA", [10, 9.9] * 2 + [9.9, 10] * 2, ["x", "y"] * 2 + ["y", "x"] * 2), fixture("BABAABAB", [9.9, 10] * 2 + [10, 9.9] * 2, ["y", "x"] * 2 + ["x", "y"] * 2)], changing=True).split(":")[0], "negative"),
-        ("a busy run is inconclusive", lambda: verdict([fixture("ABAB", [10, 5, 10, 5], busy=0.9)]).split(":")[0], "inconclusive"),
-        ("session 515's doubled train run is inconclusive at a quiet busy share", lambda: verdict([fixture("ABAB", [23.9, 21.4, 47.5, 22.6], cpus=[23, 21, 47, 22])]).split(":")[0], "inconclusive"),
+        (
+            "MinOpts or empty JIT summary fails",
+            lambda: [
+                jit_summary_is_optimized("JIT compiled Hot::Loop() [MinOpts, IL size=1]\n"),
+                jit_summary_is_optimized(""),
+            ],
+            [False, False],
+        ),
+        (
+            "scenario time outranks faster startup",
+            lambda: round(
+                read_round(
+                    Round(
+                        "AB",
+                        (
+                            Run(0, "A", 0.1, 0.08, 0.08, "same", 0.02, "w", "r"),
+                            Run(1, "B", 0.1, 0.06, 0.06, "same", 0.03, "w", "r"),
+                        ),
+                    )
+                ).ratio,
+                3,
+            ),
+            1.5,
+        ),
+        (
+            "uniform 2% slowdown passes a 10% margin",
+            lambda: verdict([ratio_fixture(1.02)]).split(":")[0],
+            "pass",
+        ),
+        (
+            "uniform 20% slowdown is a proven regression",
+            lambda: verdict([ratio_fixture(1.20)]).split(":")[0],
+            "regression",
+        ),
+        (
+            "uniform 10% speedup is an improvement",
+            lambda: verdict([ratio_fixture(0.90)]).split(":")[0],
+            "improvement",
+        ),
+        (
+            "wide noisy spread is inconclusive rather than a false pass",
+            lambda: verdict([ratio_fixture(1.02, spread=0.35)]).split(":")[0],
+            "inconclusive",
+        ),
+        (
+            "too few pairs are inconclusive",
+            lambda: verdict([ratio_fixture(1.02, pairs=4)]).split(":")[0],
+            "inconclusive",
+        ),
+        (
+            "null arm passes when the host resolves the margin",
+            lambda: verdict([ratio_fixture(1.0, spread=0.01)], null_arm=True).split(":")[0],
+            "pass",
+        ),
+        (
+            "null arm reports an unresolved margin",
+            lambda: verdict([ratio_fixture(1.0, spread=0.25)], null_arm=True).split(":")[0],
+            "inconclusive",
+        ),
+        (
+            "busy run is inconclusive",
+            lambda: verdict([ratio_fixture(1.02, busy=0.9)]).split(":")[0],
+            "inconclusive",
+        ),
+        (
+            "doubled train run trips the CPU guard",
+            lambda: read_round(
+                fixture("ABAB", [10, 11, 47, 11], cpus=[10, 11, 47, 11])
+            ).cpu_flagged,
+            1,
+        ),
         ("a P and E core spread is no flag", lambda: read_round(fixture("ABAB", [10, 10, 13, 13], cpus=[10, 10, 13.5, 13.5])).cpu_flagged, 0),
-        ("an arm twice as slow in every run is no flag", lambda: read_round(fixture("ABAB", [10, 20, 10, 20])).cpu_flagged, 0),
-        ("both under 3 % is negative", lambda: verdict([fixture("ABAB", [10, 9.9, 10, 10.1])]).split(":")[0], "negative"),
-        ("both at 3 % or more qualifies", lambda: verdict([fixture("ABBAAB", [10, 9.6, 9.5, 10, 10, 9.7])]).split(":")[0], "qualifies"),
-        ("min over and median under is mixed", lambda: verdict([fixture("ABBAAB", [10, 9, 10, 10, 10, 10])]).split(":")[0], "re-read"),
-        ("two mixed reads end unresolved", lambda: verdict([fixture("ABBAAB", [10, 9, 10, 10, 10, 10]), fixture("ABBAABBAAB", [10, 9, 10, 10, 10, 10, 10, 10, 10, 10])]).split(":")[0], "unresolved"),
-        ("session 457's rounds qualify on the re-read", lambda: verdict([
-            fixture("ABABBABA", [23.52, 20.42, 22.99, 21.76, 20.72, 21.57, 23.53, 24.35]),
-            fixture("BABAABAB", [22.98, 20.75, 20.56, 22.63, 20.67, 21.21, 20.80, 19.52]),
-            fixture("ABBAABBAAB", [20.59, 19.49, 20.54, 20.35, 20.38, 20.47, 19.51, 20.34, 21.69, 19.49]),
-        ]).split(":")[0], "qualifies"),
+        (
+            "a changed output refuses",
+            lambda: verdict([fixture("ABABABABABAB", [10] * 12, digests=["x", "y"] * 6)]).split(":")[0],
+            "refused",
+        ),
+        (
+            "a declared output change with stable arms is accepted",
+            lambda: verdict(
+                [fixture("ABABABABABAB", [10, 9.5] * 6, digests=["x", "y"] * 6)],
+                changing=True,
+            ).split(":")[0],
+            "improvement",
+        ),
+        (
+            "a changed workload hash refuses",
+            lambda: verdict(
+                [fixture("ABABABABABAB", [10] * 12, workloads=["old"] * 6 + ["new"] * 6)]
+            ).split(":")[0],
+            "refused",
+        ),
+        (
+            "mixed runtime versions refuse",
+            lambda: verdict(
+                [fixture("ABABABABABAB", [10] * 12, runtimes=["9.0"] * 6 + ["10.0"] * 6)]
+            ).split(":")[0],
+            "refused",
+        ),
+        (
+            "bootstrap bounds are deterministic",
+            lambda: bootstrap_bounds([1.0, 1.1, 0.9, 1.05] * 2, resamples=500, seed=12),
+            bootstrap_bounds([1.0, 1.1, 0.9, 1.05] * 2, resamples=500, seed=12),
+        ),
     ]
     failures = 0
     for name, act, expected in cases:
@@ -427,6 +769,121 @@ def _raises(action: Callable[[], object]) -> bool:
     return False
 
 
+def _verdict_exit(text: str, strict: bool) -> int:
+    if text.startswith(("regression", "refused")):
+        return 1
+    if strict and text.startswith("inconclusive"):
+        return 1
+    return 0
+
+
+def run_series(
+    arms: pathlib.Path,
+    scenarios: Sequence[str],
+    pairs_count: int,
+    seed: int,
+    out_dir: pathlib.Path,
+    output: pathlib.Path,
+    margin: float,
+    min_pairs: int,
+    confidence: float,
+    resamples: int,
+    lock: bool,
+    changing: bool,
+    null_arm: bool,
+    strict: bool,
+    timing_iterations: bool,
+    keys: Sequence[str],
+    extra_verb: Sequence[str],
+) -> int:
+    out_dir = out_dir.resolve()
+    out_dir.mkdir(parents=True, exist_ok=True)
+    rows: list[dict[str, Any]] = []
+    lines = [
+        "# Paired timing ratchet",
+        "",
+        f"Arms: `{arms}`; pairs per scenario: {pairs_count}; margin: {margin:.2%}; "
+        f"confidence: {confidence:.0%} one-sided bootstrap ({resamples} resamples).",
+        "A passing deterministic instruction/allocation gate is authoritative; "
+        "this lane gates only proven slowdowns beyond its measured resolution.",
+        "",
+        f"| Scenario | Pairs | B/A ratio | {confidence:.0%} CI | Resolution (MDE) | Verdict |",
+        "| --- | ---: | ---: | ---: | ---: | --- |",
+    ]
+    worst_exit = 0
+    for index, scenario in enumerate(scenarios):
+        scenario_seed = seed + index * 1009
+        order = randomized_order(pairs_count, scenario_seed)
+        tag = f"{scenario}-s{scenario_seed}"
+        verb = ["--scenario", scenario, *extra_verb]
+        if timing_iterations:
+            if scenario not in TIMING_ITERATIONS:
+                lines.append(
+                    f"| `{scenario}` | 0 | n/a | n/a | **ERROR**: no timing iteration profile |"
+                )
+                rows.append(
+                    {
+                        "scenario": scenario,
+                        "error": "no timing iteration profile",
+                        "verdict": "error",
+                    }
+                )
+                worst_exit = max(worst_exit, 1)
+                continue
+            verb.extend(["--iterations", str(TIMING_ITERATIONS[scenario])])
+        try:
+            round_ = run_round(arms, order, tag, out_dir, verb, lock, keys)
+        except Exception as error:  # noqa: BLE001 - surface the failed scenario clearly
+            lines.append(f"| `{scenario}` | 0 | n/a | n/a | **ERROR**: {error} |")
+            rows.append({"scenario": scenario, "error": str(error), "verdict": "error"})
+            worst_exit = max(worst_exit, 1)
+            continue
+        save(round_, out_dir / f"{tag}.json")
+        text, reading = _verdict(
+            [round_],
+            margin,
+            min_pairs,
+            changing,
+            null_arm,
+            confidence,
+            resamples,
+            scenario_seed,
+        )
+        rows.append(
+            {
+                "scenario": scenario,
+                "order": order,
+                "pairs": reading.pairs,
+                "ratio": reading.ratio,
+                "lower": reading.lower,
+                "upper": reading.upper,
+                "mde": resolution(reading),
+                "verdict": text.split(":", 1)[0],
+                "detail": text,
+            }
+        )
+        lines.append(
+            f"| `{scenario}` | {reading.pairs} | {reading.ratio:.3f} | "
+            f"[{reading.lower:.3f}, {reading.upper:.3f}] | "
+            f"{resolution(reading):.2%} | **{text}** |"
+        )
+        print(f"{scenario}: {text}")
+        if text.startswith(("regression", "refused")):
+            worst_exit = 1
+        elif strict and text.startswith("inconclusive"):
+            worst_exit = 1
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    output.with_suffix(".json").write_text(
+        json.dumps({"margin": margin, "confidence": confidence, "scenarios": rows}, indent=2)
+        + "\n",
+        encoding="utf-8",
+    )
+    print("\n".join(lines))
+    print(f"Wrote {output}")
+    return worst_exit
+
+
 def main(argv: Sequence[str]) -> int:
     if list(argv) == ["--self-test"]:
         return self_test()
@@ -434,25 +891,58 @@ def main(argv: Sequence[str]) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     run = commands.add_parser("run", help="time one round")
     run.add_argument("--arms", type=pathlib.Path, required=True, help="folder holding A/ and B/ saved bench builds")
-    run.add_argument("--order", required=True, help="e.g. ABABBABA; adjacent letters pair")
+    run.add_argument("--order", help="e.g. ABABBABA; adjacent letters pair; defaults to shuffled pairs")
+    run.add_argument("--pairs", type=int, default=DEFAULT_PAIRS, help="number of adjacent pairs when --order is omitted")
+    run.add_argument("--seed", type=int, default=DEFAULT_SEED, help="seed for shuffled pair orientations")
     run.add_argument("--tag", required=True, help="names this round's outputs and summary")
     run.add_argument("--out-dir", type=pathlib.Path, default=pathlib.Path("artifacts/ab"))
     run.add_argument("--ignore-key", action="append", default=[], help="another key substring to strip before comparing")
     run.add_argument("--no-lock", action="store_true", help=f"do not take {HEAVY_LOCK}")
     run.add_argument("--changing", action="store_true", help="the arms declare an output change")
+    run.add_argument("--max-regression", type=float, default=DEFAULT_MAX_REGRESSION)
+    run.add_argument("--min-pairs", type=int, default=DEFAULT_MIN_PAIRS)
     run.add_argument("verb", nargs=argparse.REMAINDER, help="-- then the bench verb and its options")
+    series = commands.add_parser("series", help="time several scenarios and write a report")
+    series.add_argument("--arms", type=pathlib.Path, required=True)
+    series.add_argument("--scenarios", nargs="+", required=True)
+    series.add_argument("--pairs", type=int, default=DEFAULT_PAIRS)
+    series.add_argument("--seed", type=int, default=DEFAULT_SEED)
+    series.add_argument("--out-dir", type=pathlib.Path, default=pathlib.Path("artifacts/ab-series"))
+    series.add_argument("--output", type=pathlib.Path, default=pathlib.Path("artifacts/timing-ratchet.md"))
+    series.add_argument("--max-regression", type=float, default=DEFAULT_MAX_REGRESSION)
+    series.add_argument("--min-pairs", type=int, default=DEFAULT_MIN_PAIRS)
+    series.add_argument("--confidence", type=float, default=DEFAULT_CONFIDENCE)
+    series.add_argument("--resamples", type=int, default=DEFAULT_RESAMPLES)
+    series.add_argument("--no-lock", action="store_true")
+    series.add_argument("--changing", action="store_true")
+    series.add_argument("--null-arm", action="store_true")
+    series.add_argument("--fail-inconclusive", action="store_true")
+    series.add_argument("--ignore-key", action="append", default=[])
+    series.add_argument(
+        "--timing-iterations",
+        action="store_true",
+        help="use the built-in ~30-50 ms iteration profile for each known scenario",
+    )
     judge = commands.add_parser("verdict", help="apply the rule to saved rounds, in order")
     judge.add_argument("rounds", nargs="+", type=pathlib.Path)
     judge.add_argument("--changing", action="store_true", help="the arms declare an output change")
+    judge.add_argument("--null-arm", action="store_true")
+    judge.add_argument("--max-regression", type=float, default=DEFAULT_MAX_REGRESSION)
+    judge.add_argument("--min-pairs", type=int, default=DEFAULT_MIN_PAIRS)
+    judge.add_argument("--confidence", type=float, default=DEFAULT_CONFIDENCE)
+    judge.add_argument("--resamples", type=int, default=DEFAULT_RESAMPLES)
+    judge.add_argument("--fail-inconclusive", action="store_true")
+    judge.add_argument("--enforce", action="store_true")
     arguments = parser.parse_args(argv)
     if arguments.command == "run":
         verb = arguments.verb[1:] if arguments.verb[:1] == ["--"] else arguments.verb
         if not verb:
             parser.error("name the bench verb after --")
+        order = arguments.order or randomized_order(arguments.pairs, arguments.seed)
         keys = (*TIMING_KEYS, *(key.lower() for key in arguments.ignore_key))
         round_ = run_round(
             arguments.arms,
-            arguments.order,
+            order,
             arguments.tag,
             arguments.out_dir,
             verb,
@@ -461,14 +951,54 @@ def main(argv: Sequence[str]) -> int:
         )
         summary = arguments.out_dir / f"{arguments.tag}.json"
         save(round_, summary)
-        print("\n".join(describe(round_)))
-        print(f"verdict on this round alone: {verdict([round_], changing=arguments.changing)}")
+        text, reading = _verdict(
+            [round_],
+            arguments.max_regression,
+            arguments.min_pairs,
+            arguments.changing,
+            False,
+            DEFAULT_CONFIDENCE,
+            DEFAULT_RESAMPLES,
+            arguments.seed,
+        )
+        print("\n".join(describe(round_, reading, text)))
         print(f"saved {summary}")
-        return 0
+        return _verdict_exit(text, False) if arguments.changing else 0
+    if arguments.command == "series":
+        return run_series(
+            arguments.arms,
+            arguments.scenarios,
+            arguments.pairs,
+            arguments.seed,
+            arguments.out_dir,
+            arguments.output,
+            arguments.max_regression,
+            arguments.min_pairs,
+            arguments.confidence,
+            arguments.resamples,
+            not arguments.no_lock,
+            arguments.changing,
+            arguments.null_arm,
+            arguments.fail_inconclusive,
+            arguments.timing_iterations,
+            (*TIMING_KEYS, *(key.lower() for key in arguments.ignore_key)),
+            (),
+        )
     rounds = [load(path) for path in arguments.rounds]
-    for round_ in rounds:
-        print("\n".join(describe(round_)))
-    print(f"verdict: {verdict(rounds, changing=arguments.changing)}")
+    text, reading = _verdict(
+        rounds,
+        arguments.max_regression,
+        arguments.min_pairs,
+        arguments.changing,
+        arguments.null_arm,
+        arguments.confidence,
+        arguments.resamples,
+        DEFAULT_SEED,
+    )
+    print("\n".join(describe(Round("".join(r.order for r in rounds), tuple(run for r in rounds for run in r.runs)), reading, text)))
+    print(f"verdict: {text}")
+    if arguments.enforce:
+        return _verdict_exit(text, arguments.fail_inconclusive)
     return 0
 
 
