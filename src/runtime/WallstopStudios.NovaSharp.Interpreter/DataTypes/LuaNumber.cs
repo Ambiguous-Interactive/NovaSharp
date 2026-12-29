@@ -178,51 +178,24 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <returns>true if conversion succeeded; false otherwise.</returns>
         public static bool TryConvertToInteger(double value, out long intValue)
         {
-            // NaN and infinity cannot be converted
-            if (double.IsNaN(value) || double.IsInfinity(value))
+            // The guarded cast handles NaN and infinity through the ordered range check, and
+            // checks integrality with one compare. The bit test preserves negative zero as a
+            // float to keep IEEE 754 semantics (for example 1.0 / -0.0 must return -inf).
+            if (value >= (double)long.MinValue && value < 9223372036854775808.0)
             {
-                intValue = 0;
-                return false;
+                long truncated = (long)value;
+                if (
+                    (double)truncated == value
+                    && (truncated != 0L || BitConverter.DoubleToInt64Bits(value) >= 0)
+                )
+                {
+                    intValue = truncated;
+                    return true;
+                }
             }
 
-            // Negative zero (-0.0) must remain a float to preserve IEEE 754 semantics
-            // (e.g., 1.0 / -0.0 must return -inf, not +inf)
-            if (IsNegativeZero(value))
-            {
-                intValue = 0;
-                return false;
-            }
-
-            // Check if it's a whole number
-            double truncated = Math.Truncate(value);
-            if (truncated != value)
-            {
-                intValue = 0;
-                return false;
-            }
-
-            // Check if within long range
-            // Note: We use >= and <= because long.MinValue and long.MaxValue can be exactly represented as doubles
-            // (though MaxValue loses precision - it rounds to 2^63 which equals long.MaxValue + 1)
-            // We need to check explicitly for this edge case
-            if (value < (double)long.MinValue || value >= (double)long.MaxValue + 1.0)
-            {
-                intValue = 0;
-                return false;
-            }
-
-            intValue = (long)truncated;
-            return true;
-        }
-
-        /// <summary>
-        /// Checks if the given double value is negative zero (-0.0).
-        /// </summary>
-        /// <param name="value">The value to check.</param>
-        /// <returns>true if the value is negative zero; false otherwise.</returns>
-        private static bool IsNegativeZero(double value)
-        {
-            return value == 0.0 && double.IsNegative(value);
+            intValue = 0;
+            return false;
         }
 
         /// <summary>

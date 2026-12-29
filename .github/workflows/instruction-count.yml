@@ -210,17 +210,66 @@ jobs:
           DOTNET_ROLL_FORWARD: Disable
         run: |
           set -euo pipefail
-          args=(
-            --arms artifacts/instruction-count/arms
-            --runs 4
-            --candidate-runs 1
-            --output artifacts/instruction-deltas.md
-            --enforce
-          )
-          if [[ "${{ steps.resolve_baseline.outputs.mode }}" == "null-arm" ]]; then
-            args+=(--null-arm)
+          arms="artifacts/instruction-count/arms"
+          dll_name="WallstopStudios.NovaSharp.PerfScenarios.dll"
+          baseline_list="artifacts/instruction-count/baseline-scenarios.txt"
+          candidate_list="artifacts/instruction-count/candidate-scenarios.txt"
+          dotnet "$arms/A/$dll_name" --list | LC_ALL=C sort -u > "$baseline_list"
+          dotnet "$arms/B/$dll_name" --list | LC_ALL=C sort -u > "$candidate_list"
+          mapfile -t common_scenarios < <(LC_ALL=C comm -12 "$baseline_list" "$candidate_list")
+          mapfile -t new_scenarios < <(LC_ALL=C comm -13 "$baseline_list" "$candidate_list")
+          mapfile -t missing_scenarios < <(LC_ALL=C comm -23 "$baseline_list" "$candidate_list")
+          if [[ ${#missing_scenarios[@]} -gt 0 ]]; then
+            message="Candidate scenario runner is missing accepted baseline scenarios: ${missing_scenarios[*]}"
+            echo "::error::${message}"
+            printf '# Instruction-count deltas\n\n%s\n' "$message" > artifacts/instruction-deltas.md
+            exit 1
           fi
-          python3 scripts/benchmarks/instruction-deltas.py "${args[@]}"
+          run_report() {
+            local output="$1"
+            shift
+            python3 scripts/benchmarks/instruction-deltas.py \
+              --arms "$arms" \
+              --runs 4 \
+              --candidate-runs 1 \
+              --output "$output" \
+              --enforce \
+              "$@"
+          }
+          gate_status=0
+          if [[ "${{ steps.resolve_baseline.outputs.mode }}" == "null-arm" ]]; then
+            run_report artifacts/instruction-deltas.md --null-arm || gate_status=$?
+            exit "$gate_status"
+          fi
+          if [[ ${#new_scenarios[@]} -eq 0 ]]; then
+            run_report artifacts/instruction-deltas.md || gate_status=$?
+            exit "$gate_status"
+          fi
+          if [[ ${#common_scenarios[@]} -gt 0 ]]; then
+            run_report artifacts/instruction-deltas-common.md --scenarios "${common_scenarios[@]}" || gate_status=$?
+          else
+            printf '# Instruction-count deltas\n\nNo shared scenarios with the accepted baseline.\n' > artifacts/instruction-deltas-common.md
+          fi
+          new_arms="artifacts/instruction-count/new-scenario-arms"
+          rm -rf "$new_arms"
+          mkdir -p "$new_arms/A" "$new_arms/B"
+          cp -R "$arms/B/." "$new_arms/A/"
+          cp -R "$arms/B/." "$new_arms/B/"
+          python3 scripts/benchmarks/instruction-deltas.py \
+            --arms "$new_arms" \
+            --runs 4 \
+            --candidate-runs 1 \
+            --scenarios "${new_scenarios[@]}" \
+            --output artifacts/instruction-deltas-new.md \
+            --enforce \
+            --null-arm || gate_status=$?
+          {
+            cat artifacts/instruction-deltas-common.md
+            printf '\n---\n\n'
+            printf 'New scenarios not present in the accepted baseline run a marked null-arm stability check; the accepted baseline advances after this passing run.\n\n'
+            cat artifacts/instruction-deltas-new.md
+          } > artifacts/instruction-deltas.md
+          exit "$gate_status"
 
       - name: Record accepted main baseline
         if: >-
@@ -240,6 +289,8 @@ jobs:
           name: instruction-count-deltas
           path: |
             artifacts/instruction-deltas.md
+            artifacts/instruction-deltas-common.md
+            artifacts/instruction-deltas-new.md
             artifacts/instruction-count/profiles/
           if-no-files-found: warn
           retention-days: 14

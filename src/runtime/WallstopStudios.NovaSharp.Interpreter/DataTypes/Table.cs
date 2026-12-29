@@ -990,6 +990,25 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// </summary>
         internal bool TrySetExistingStringNode(int node, in LuaValue value)
         {
+            // A plain non-nil scalar write keeps structure, length, and nil bookkeeping
+            // unchanged; allocation tracking observes structural bytes only, so its sync is a
+            // no-op for this existing-node value update.
+            if (
+                !value.IsNil
+                && !NeedsOwnershipCheck(value)
+                && _constructorArrayLength == 0
+                && !_containsNilEntries
+            )
+            {
+                return _storage.TrySetExistingNodeNonNil(node, in value);
+            }
+
+            return TrySetExistingStringNodeSlow(node, in value);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private bool TrySetExistingStringNodeSlow(int node, in LuaValue value)
+        {
             if (!_storage.TryGetNodeNonNilValue(node, out LuaValue previous))
             {
                 return false;

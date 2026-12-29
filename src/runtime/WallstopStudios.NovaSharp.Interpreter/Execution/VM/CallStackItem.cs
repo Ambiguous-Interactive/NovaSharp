@@ -179,14 +179,26 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                     // Retained scopes are at most CallStackItemPool.MaxRetainedLocalScopeSize
                     // slots; larger ones return to the shared pool above with clearArray: true.
-                    // A short zero-store loop avoids the Array.Clear call on the return path,
+                    // Unroll the common 1-4 local cases to avoid loop overhead on the return path,
                     // where nearly every function uses only a handful of locals.
                     if (clearCount > 0)
                     {
                         localScope[0] = default;
-                        for (int i = 1; i < clearCount; i++)
+                        if (clearCount > 1)
                         {
-                            localScope[i] = default;
+                            localScope[1] = default;
+                            if (clearCount > 2)
+                            {
+                                localScope[2] = default;
+                                if (clearCount > 3)
+                                {
+                                    localScope[3] = default;
+                                    for (int i = 4; i < clearCount; i++)
+                                    {
+                                        localScope[i] = default;
+                                    }
+                                }
+                            }
                         }
                     }
                 }

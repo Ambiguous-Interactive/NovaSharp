@@ -3067,7 +3067,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                     if (callmeta.IsNil)
                     {
-                        _valueStack.Push(EnumerableWrapper.ConvertTable(f.Table));
+                        _valueStack.Push(EnumerableWrapper.ConvertTable(f.TableUnchecked));
                         return;
                     }
                 }
@@ -3356,28 +3356,26 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             ref LuaValue limitSlot = ref stack[head - 3];
             ref LuaValue stepSlot = ref stack[head - 2];
             ref LuaValue indexSlot = ref stack[head - 1];
-            LuaValue control = limitSlot;
-            LuaValue index;
 
             // ForPrep installs a plain integer remaining count in slot 2 for integer loops and
             // normalizes slots 0/1 to integer payloads, so the integer branch reads them raw
             // instead of rebuilding LuaNumber wrappers on every back edge (the hottest
             // instruction of numeric loops). The float branch never touches those payloads.
             System.Diagnostics.Debug.Assert(
-                !control.IsInteger || (indexSlot.IsInteger && stepSlot.IsInteger),
+                !limitSlot.IsInteger || (indexSlot.IsInteger && stepSlot.IsInteger),
                 "ForPrep must install integer index/step payloads for integer numeric-for loops."
             );
 
-            if (control.IsInteger)
+            if (limitSlot.IsInteger)
             {
-                long remaining = control.IntegerPayload - 1;
+                long remaining = limitSlot.IntegerPayload - 1;
                 if (remaining == 0)
                 {
                     return instructionPtr;
                 }
 
-                limitSlot = LuaValue.NewInteger(remaining);
-                index = LuaValue.NewInteger(
+                limitSlot.OverwriteInteger(remaining);
+                indexSlot.OverwriteInteger(
                     unchecked(indexSlot.IntegerPayload + stepSlot.IntegerPayload)
                 );
             }
@@ -3385,16 +3383,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             {
                 double step = stepSlot.Number;
                 double next = indexSlot.Number + step;
-                double limit = control.Number;
+                double limit = limitSlot.Number;
                 if (!(step > 0.0 ? next <= limit : limit <= next))
                 {
                     return instructionPtr;
                 }
 
-                index = LuaValue.NewFloat(next);
+                indexSlot.OverwriteFloat(next);
             }
-
-            indexSlot = index;
 
             int loopTop = i.NumVal;
             int clearToInclusive = i.NumVal2;
@@ -3418,7 +3414,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 }
             }
 
-            scope[controlSlot] = new ValueSlot(index);
+            scope[controlSlot] = new ValueSlot(indexSlot);
             return loopTop + 2;
         }
 
@@ -3923,25 +3919,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     }
                 }
             }
-
-            ExecArgsGeneral(frame, in instruction, numargs);
-        }
-
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private void ExecArgsValidateEmptyStack(int numargs)
-        {
-            if (!_valueStack.TryGetSpan(_valueStack.Count - numargs, numargs, out _))
-            {
-                throw new InternalErrorException("Invalid function argument stack range");
-            }
-        }
-
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private void ExecArgsGeneral(CallStackItem frame, in Instruction instruction, int numargs)
-        {
-            ValueSlot[] scope = frame.LocalScope;
-            SymbolRef[] symbols = instruction.SymbolList;
-            if (symbols.Length == 2)
+            else if (symbols.Length == 2)
             {
                 SymbolRef firstSymbol = symbols[0];
                 SymbolRef secondSymbol = symbols[1];
@@ -3971,6 +3949,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                             && lastArgument.Type != DataType.Void
                         )
                         {
+                            ValueSlot[] scope = frame.LocalScope;
                             scope[firstSlot].Assign(in firstArgument);
                             scope[secondSlot].Assign(in lastArgument);
                             return;
@@ -3981,6 +3960,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         ref readonly LuaValue argument = ref _valueStack.PeekReference();
                         if (argument.Type != DataType.Tuple && argument.Type != DataType.Void)
                         {
+                            ValueSlot[] scope = frame.LocalScope;
                             scope[firstSlot].Assign(in argument);
                             scope[secondSlot].Assign(LuaValue.Nil);
                             return;
@@ -3988,12 +3968,31 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     }
                     else if (numargs == 0)
                     {
+                        ValueSlot[] scope = frame.LocalScope;
                         scope[firstSlot].Assign(LuaValue.Nil);
                         scope[secondSlot].Assign(LuaValue.Nil);
                         return;
                     }
                 }
             }
+
+            ExecArgsGeneral(frame, in instruction, numargs);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void ExecArgsValidateEmptyStack(int numargs)
+        {
+            if (!_valueStack.TryGetSpan(_valueStack.Count - numargs, numargs, out _))
+            {
+                throw new InternalErrorException("Invalid function argument stack range");
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void ExecArgsGeneral(CallStackItem frame, in Instruction instruction, int numargs)
+        {
+            ValueSlot[] scope = frame.LocalScope;
+            SymbolRef[] symbols = instruction.SymbolList;
 
             // The varargs symbol, when present, is the last parameter. Parameters before it are
             // fixed and map one-to-one onto the leading arguments.
@@ -5949,7 +5948,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             return instructionPtr;
         }
 
-        [MethodImpl(MethodImplOptions.NoInlining)]
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private int ExecBinaryLiteralAdd(in Instruction i, int instructionPtr)
         {
             ref LuaValue left = ref _valueStack.PeekReference();
@@ -5958,13 +5957,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             {
                 if (left.IsInteger && right.IsInteger && !_script.Options.IsFloatOnlyArithmetic)
                 {
-                    left = LuaValue.NewInteger(
-                        unchecked(left.IntegerPayload + right.IntegerPayload)
-                    );
+                    left.OverwriteInteger(unchecked(left.IntegerPayload + right.IntegerPayload));
                 }
                 else
                 {
-                    left = LuaValue.NewFloat(left.Number + right.Number);
+                    left.OverwriteFloat(left.Number + right.Number);
                 }
 
                 return instructionPtr;
@@ -5980,7 +5977,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             return ExecAddSlow(instructionPtr);
         }
 
-        [MethodImpl(MethodImplOptions.NoInlining)]
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private int ExecBinaryLiteralSub(in Instruction i, int instructionPtr)
         {
             ref LuaValue left = ref _valueStack.PeekReference();
@@ -5989,13 +5986,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             {
                 if (left.IsInteger && right.IsInteger && !_script.Options.IsFloatOnlyArithmetic)
                 {
-                    left = LuaValue.NewInteger(
-                        unchecked(left.IntegerPayload - right.IntegerPayload)
-                    );
+                    left.OverwriteInteger(unchecked(left.IntegerPayload - right.IntegerPayload));
                 }
                 else
                 {
-                    left = LuaValue.NewFloat(left.Number - right.Number);
+                    left.OverwriteFloat(left.Number - right.Number);
                 }
 
                 return instructionPtr;
@@ -6011,7 +6006,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             return ExecSubSlow(instructionPtr);
         }
 
-        [MethodImpl(MethodImplOptions.NoInlining)]
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private int ExecBinaryLiteralMul(in Instruction i, int instructionPtr)
         {
             ref LuaValue left = ref _valueStack.PeekReference();
@@ -6020,13 +6015,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             {
                 if (left.IsInteger && right.IsInteger && !_script.Options.IsFloatOnlyArithmetic)
                 {
-                    left = LuaValue.NewInteger(
-                        unchecked(left.IntegerPayload * right.IntegerPayload)
-                    );
+                    left.OverwriteInteger(unchecked(left.IntegerPayload * right.IntegerPayload));
                 }
                 else
                 {
-                    left = LuaValue.NewFloat(left.Number * right.Number);
+                    left.OverwriteFloat(left.Number * right.Number);
                 }
 
                 return instructionPtr;
@@ -6042,14 +6035,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             return ExecMulSlow(instructionPtr);
         }
 
-        [MethodImpl(MethodImplOptions.NoInlining)]
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private int ExecBinaryLiteralDiv(in Instruction i, int instructionPtr)
         {
             ref LuaValue left = ref _valueStack.PeekReference();
             ref readonly LuaValue right = ref _code.GetValueReferenceAt(i.ValueIndex);
             if (left.Type == DataType.Number && right.Type == DataType.Number)
             {
-                left = LuaValue.NewFloat(left.Number / right.Number);
+                left.OverwriteFloat(left.Number / right.Number);
                 return instructionPtr;
             }
 
@@ -6070,7 +6063,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             ref readonly LuaValue right = ref _code.GetValueReferenceAt(i.ValueIndex);
             if (left.Type == DataType.Number && right.Type == DataType.Number)
             {
-                left = LuaValue.NewFloat(Math.Pow(left.Number, right.Number));
+                left.OverwriteFloat(Math.Pow(left.Number, right.Number));
                 return instructionPtr;
             }
 
@@ -6100,13 +6093,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         throw LuaIntegerHelper.ModuloByZero();
                     }
 
-                    left = LuaValue.NewInteger(
-                        LuaIntegerHelper.Modulo(left.IntegerPayload, divisor)
-                    );
+                    left.OverwriteInteger(LuaIntegerHelper.Modulo(left.IntegerPayload, divisor));
                     return instructionPtr;
                 }
 
-                left = LuaValue.NewFloat(
+                left.OverwriteFloat(
                     LuaNumber.ModuloDouble(
                         left.Number,
                         right.Number,
@@ -6142,13 +6133,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         throw LuaIntegerHelper.FloorDivideByZero();
                     }
 
-                    left = LuaValue.NewInteger(
+                    left.OverwriteInteger(
                         LuaIntegerHelper.FloorDivide(left.IntegerPayload, divisor)
                     );
                     return instructionPtr;
                 }
 
-                left = LuaValue.NewFloat(LuaNumber.FloorDivideDouble(left.Number, right.Number));
+                left.OverwriteFloat(LuaNumber.FloorDivideDouble(left.Number, right.Number));
                 return instructionPtr;
             }
 
@@ -6397,7 +6388,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             ref LuaValue left = ref _valueStack.PeekReference(1);
             if (right.IsInteger && left.IsInteger && !_script.Options.IsFloatOnlyArithmetic)
             {
-                left = LuaValue.NewInteger(unchecked(left.IntegerPayload + right.IntegerPayload));
+                left.OverwriteInteger(unchecked(left.IntegerPayload + right.IntegerPayload));
                 _valueStack.RemoveLastDeferred(1);
                 return instructionPtr;
             }
@@ -6406,7 +6397,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             {
                 // One float operand (or the Lua 5.1/5.2 float-only profile) produces a float
                 // result; the integer payloads convert exactly like LuaNumber.Add.
-                left = LuaValue.NewFloat(left.Number + right.Number);
+                left.OverwriteFloat(left.Number + right.Number);
                 _valueStack.RemoveLastDeferred(1);
                 return instructionPtr;
             }
@@ -6439,20 +6430,21 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             throw ScriptRuntimeException.ArithmeticOnNonNumber(l, r);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private int ExecSub(in Instruction i, int instructionPtr)
         {
             ref LuaValue right = ref _valueStack.PeekReference(0);
             ref LuaValue left = ref _valueStack.PeekReference(1);
             if (right.IsInteger && left.IsInteger && !_script.Options.IsFloatOnlyArithmetic)
             {
-                left = LuaValue.NewInteger(unchecked(left.IntegerPayload - right.IntegerPayload));
+                left.OverwriteInteger(unchecked(left.IntegerPayload - right.IntegerPayload));
                 _valueStack.RemoveLastDeferred(1);
                 return instructionPtr;
             }
 
             if (left.Type == DataType.Number && right.Type == DataType.Number)
             {
-                left = LuaValue.NewFloat(left.Number - right.Number);
+                left.OverwriteFloat(left.Number - right.Number);
                 _valueStack.RemoveLastDeferred(1);
                 return instructionPtr;
             }
@@ -6485,20 +6477,21 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             throw ScriptRuntimeException.ArithmeticOnNonNumber(l, r);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private int ExecMul(in Instruction i, int instructionPtr)
         {
             ref LuaValue right = ref _valueStack.PeekReference(0);
             ref LuaValue left = ref _valueStack.PeekReference(1);
             if (right.IsInteger && left.IsInteger && !_script.Options.IsFloatOnlyArithmetic)
             {
-                left = LuaValue.NewInteger(unchecked(left.IntegerPayload * right.IntegerPayload));
+                left.OverwriteInteger(unchecked(left.IntegerPayload * right.IntegerPayload));
                 _valueStack.RemoveLastDeferred(1);
                 return instructionPtr;
             }
 
             if (left.Type == DataType.Number && right.Type == DataType.Number)
             {
-                left = LuaValue.NewFloat(left.Number * right.Number);
+                left.OverwriteFloat(left.Number * right.Number);
                 _valueStack.RemoveLastDeferred(1);
                 return instructionPtr;
             }
@@ -6550,12 +6543,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         throw LuaIntegerHelper.ModuloByZero();
                     }
 
-                    left = LuaValue.NewInteger(LuaIntegerHelper.Modulo(dividend, divisor));
+                    left.OverwriteInteger(LuaIntegerHelper.Modulo(dividend, divisor));
                     _valueStack.RemoveLastDeferred(1);
                     return instructionPtr;
                 }
 
-                left = LuaValue.NewFloat(
+                left.OverwriteFloat(
                     LuaNumber.ModuloDouble(
                         left.Number,
                         right.Number,
@@ -6596,6 +6589,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             throw ScriptRuntimeException.ArithmeticOnNonNumber(l, r);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private int ExecDiv(in Instruction i, int instructionPtr)
         {
             ref LuaValue right = ref _valueStack.PeekReference(0);
@@ -6603,7 +6597,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             if (left.Type == DataType.Number && right.Type == DataType.Number)
             {
                 // Regular division always returns float per Lua spec.
-                left = LuaValue.NewFloat(left.Number / right.Number);
+                left.OverwriteFloat(left.Number / right.Number);
                 _valueStack.RemoveLastDeferred(1);
                 return instructionPtr;
             }
@@ -6656,12 +6650,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         throw LuaIntegerHelper.FloorDivideByZero();
                     }
 
-                    left = LuaValue.NewInteger(LuaIntegerHelper.FloorDivide(dividend, divisor));
+                    left.OverwriteInteger(LuaIntegerHelper.FloorDivide(dividend, divisor));
                     _valueStack.RemoveLastDeferred(1);
                     return instructionPtr;
                 }
 
-                left = LuaValue.NewFloat(LuaNumber.FloorDivideDouble(left.Number, right.Number));
+                left.OverwriteFloat(LuaNumber.FloorDivideDouble(left.Number, right.Number));
                 _valueStack.RemoveLastDeferred(1);
                 return instructionPtr;
             }
@@ -6702,7 +6696,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             if (left.Type == DataType.Number && right.Type == DataType.Number)
             {
                 // Power always returns float per Lua spec.
-                left = LuaValue.NewFloat(Math.Pow(left.Number, right.Number));
+                left.OverwriteFloat(Math.Pow(left.Number, right.Number));
                 _valueStack.RemoveLastDeferred(1);
                 return instructionPtr;
             }
@@ -6982,7 +6976,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             {
                 LuaNumber result = NegateNumberForVersion(operand.LuaNumber);
 
-                operand = LuaValue.NewNumber(result);
+                operand.OverwriteNumber(result);
                 return instructionPtr;
             }
 
@@ -7541,11 +7535,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 type == DataType.Table
                 && (
                     _script.Options.CompatibilityVersion == LuaCompatibilityVersion.Lua51
-                    || operand.Table.MetaTable == null
+                    || operand.TableUnchecked.MetaTable == null
                 )
             )
             {
-                _valueStack.ReplaceTop(LuaValue.FromNumber(operand.Table.Length));
+                _valueStack.ReplaceTop(LuaValue.FromNumber(operand.TableUnchecked.Length));
                 return instructionPtr;
             }
 
@@ -7585,7 +7579,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 throw ScriptRuntimeException.LenOnInvalidType(operand);
             }
 
-            _valueStack.Push(LuaValue.FromNumber(operand.Table.Length));
+            _valueStack.Push(LuaValue.FromNumber(operand.TableUnchecked.Length));
             return instructionPtr;
         }
 
@@ -7750,11 +7744,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         }
 
         /// <summary>
-        /// Loads a captured upvalue without materializing its struct return in the dispatch loop
-        /// frame, where an inlined temporary could retain the captured value across later host
-        /// callbacks.
+        /// Loads a captured upvalue directly into the value stack slot. The copy writes through a
+        /// reference without materializing a temporary LuaValue in the dispatch loop frame.
         /// </summary>
-        [MethodImpl(MethodImplOptions.NoInlining)]
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private void ExecLoadUpvalue(in Instruction i, CallStackItem frame)
         {
             frame
@@ -7791,7 +7784,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 bool lastPosition = i.NumVal != 0;
                 for (int offset = pendingCount - 1; offset >= 0; offset--)
                 {
-                    batchTable.Table.InitNextArrayKeys(
+                    batchTable.TableUnchecked.InitNextArrayKeys(
                         _valueStack.PeekReference(offset),
                         lastPosition && offset == 0
                     );
@@ -7810,7 +7803,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 throw new InternalErrorException("Unexpected type in table ctor : {0}", tbl);
             }
 
-            tbl.Table.InitNextArrayKeys(val, i.NumVal != 0);
+            tbl.TableUnchecked.InitNextArrayKeys(val, i.NumVal != 0);
             _valueStack.RemoveLastDeferred(1);
         }
 
@@ -7826,7 +7819,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 throw new InternalErrorException("Unexpected type in table ctor : {0}", tbl);
             }
 
-            tbl.Table.InitNextKey(key, val);
+            tbl.TableUnchecked.InitNextKey(key, val);
             _valueStack.RemoveLastDeferred(2);
         }
 
@@ -7845,7 +7838,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         ref readonly LuaValue value = ref _valueStack.PeekReference(i.NumVal + 2);
                         if (value.Type is not (DataType.Tuple or DataType.Void))
                         {
-                            Table table = obj.Table;
+                            Table table = obj.TableUnchecked;
                             if (table.TrySetExistingIntegerValue((int)integerKey, in value))
                             {
                                 _valueStack.RemoveLastDeferred(2);
@@ -7891,7 +7884,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     long integerKey = idx.IntegerPayload;
                     if (integerKey >= 1 && integerKey <= int.MaxValue)
                     {
-                        updated = obj.Table.TrySetExistingIntegerValue((int)integerKey, in value);
+                        updated = obj.TableUnchecked.TrySetExistingIntegerValue(
+                            (int)integerKey,
+                            in value
+                        );
                     }
                     else
                     {
@@ -7901,7 +7897,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 }
                 else
                 {
-                    updated = obj.Table.TrySetExistingValue(idx, value, -1);
+                    updated = obj.TableUnchecked.TrySetExistingValue(idx, value, -1);
                 }
 
                 if (updated)
@@ -7935,7 +7931,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
             if (obj.Type == DataType.Table)
             {
-                Table table = obj.Table;
+                Table table = obj.TableUnchecked;
                 LuaValue value = SelectResult(_valueStack.Peek(i.NumVal + 1), i.NumVal2);
                 if (originalIdx.Type == DataType.String)
                 {
@@ -8037,6 +8033,60 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         {
             // stack: vals.. - base
             ref readonly LuaValue originalIdx = ref _code.GetValueReferenceAt(i.ValueIndex);
+            ref LuaValue baseSlot = ref _valueStack.PeekReference();
+            if (
+                baseSlot.Type == DataType.Table
+                && originalIdx.Type == DataType.String
+                && i.NumVal2 == 0
+            )
+            {
+                ref readonly LuaValue stackValue = ref _valueStack.PeekReference(i.NumVal + 1);
+                if (stackValue.Type != DataType.Tuple && stackValue.Type != DataType.Void)
+                {
+                    Table table = baseSlot.TableUnchecked;
+                    int instructionIndex = instructionPtr - 1;
+                    NamedIndexCache cache = _namedIndexCache;
+                    if (
+                        cache != null
+                        && cache.TryGetNode(
+                            instructionIndex,
+                            i.ValueIndex,
+                            table,
+                            out int cachedNode
+                        )
+                        && table.TrySetExistingStringNode(cachedNode, in stackValue)
+                    )
+                    {
+                        _valueStack.RemoveLastDeferred(1);
+                        return instructionPtr;
+                    }
+
+                    string key = originalIdx.String;
+                    int stringKeyHash = TableStorage.ComputeStringHash(key);
+                    if (
+                        table.TrySetExistingStringHashedNode(
+                            key,
+                            stringKeyHash,
+                            in stackValue,
+                            out int nodeIndex
+                        )
+                    )
+                    {
+                        StoreNamedIndexCache(instructionIndex, i.ValueIndex, table, nodeIndex);
+                        _valueStack.RemoveLastDeferred(1);
+                        return instructionPtr;
+                    }
+                }
+            }
+
+            return ExecIndexSetNamedGeneral(in i, instructionPtr);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ExecIndexSetNamedGeneral(in Instruction i, int instructionPtr)
+        {
+            // stack: vals.. - base
+            ref readonly LuaValue originalIdx = ref _code.GetValueReferenceAt(i.ValueIndex);
             LuaValue obj = _valueStack.Pop().ToScalar();
             LuaValue value = GetStoreValue(i);
 
@@ -8045,7 +8095,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 string key = originalIdx.String;
                 if (obj.Type == DataType.Table)
                 {
-                    Table table = obj.Table;
+                    Table table = obj.TableUnchecked;
                     int instructionIndex = instructionPtr - 1;
                     NamedIndexCache cache = _namedIndexCache;
                     if (
@@ -8106,7 +8156,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             }
 
             LuaValue idx = originalIdx.ToScalar();
-            if (obj.Type == DataType.Table && obj.Table.TrySetExistingValue(idx, value, -1))
+            if (
+                obj.Type == DataType.Table
+                && obj.TableUnchecked.TrySetExistingValue(idx, value, -1)
+            )
             {
                 return instructionPtr;
             }
@@ -8143,7 +8196,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             if (
                 !isMultiIndex
                 && obj.Type == DataType.Table
-                && obj.Table.TrySetExistingValue(idx, value, stringKeyHash)
+                && obj.TableUnchecked.TrySetExistingValue(idx, value, stringKeyHash)
             )
             {
                 return instructionPtr;
@@ -8191,7 +8244,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         skipTableLookup = false;
                     }
                     else if (
-                        !isMultiIndex && obj.Table.TrySetExistingValue(idx, value, stringKeyHash)
+                        !isMultiIndex
+                        && obj.TableUnchecked.TrySetExistingValue(idx, value, stringKeyHash)
                     )
                     {
                         return instructionPtr;
@@ -8208,7 +8262,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                             );
                         }
 
-                        obj.Table.SetValue(idx, value);
+                        obj.TableUnchecked.SetValue(idx, value);
                         return instructionPtr;
                     }
                 }
@@ -8285,7 +8339,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 long integerKey = stackIdx.IntegerPayload;
                 if (integerKey >= 1 && integerKey <= int.MaxValue)
                 {
-                    if (baseSlot.Table.TryRawGetNonNilInt((int)integerKey, ref baseSlot))
+                    if (baseSlot.TableUnchecked.TryRawGetNonNilInt((int)integerKey, ref baseSlot))
                     {
                         _valueStack.RemoveLastDeferred(1);
                         return instructionPtr;
@@ -8312,16 +8366,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     long integerKey = stackIdx.IntegerPayload;
                     if (integerKey >= 1 && integerKey <= int.MaxValue)
                     {
-                        baseObj.Table.TryRawGet((int)integerKey, out v);
+                        baseObj.TableUnchecked.TryRawGet((int)integerKey, out v);
                     }
                     else
                     {
-                        v = baseObj.Table.GetValue(stackIdx);
+                        v = baseObj.TableUnchecked.GetValue(stackIdx);
                     }
                 }
                 else
                 {
-                    v = baseObj.Table.GetValue(stackIdx);
+                    v = baseObj.TableUnchecked.GetValue(stackIdx);
                 }
 
                 if (!v.IsNil)
@@ -8366,7 +8420,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             ref LuaValue baseSlot = ref _valueStack.PeekReference();
             if (baseSlot.Type == DataType.Table)
             {
-                Table table = baseSlot.Table;
+                Table table = baseSlot.TableUnchecked;
                 int instructionIndex = instructionPtr - 1;
                 NamedIndexCache cache = _namedIndexCache;
                 if (
@@ -8374,7 +8428,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     && cache.TryGet(instructionIndex, i.ValueIndex, table, out LuaValue cached)
                 )
                 {
-                    baseSlot = cached;
+                    cached.CopyTo(ref baseSlot);
                     return instructionPtr;
                 }
 
@@ -8431,14 +8485,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 int stringKeyHash = i.NumVal2;
                 if (stringKeyHash >= 0 && idx.Type == DataType.String)
                 {
-                    if (!obj.Table.TryRawGetStringHashed(idx.String, stringKeyHash, out v))
+                    if (!obj.TableUnchecked.TryRawGetStringHashed(idx.String, stringKeyHash, out v))
                     {
-                        v = obj.Table.GetValue(idx);
+                        v = obj.TableUnchecked.GetValue(idx);
                     }
                 }
                 else
                 {
-                    v = obj.Table.GetValue(idx);
+                    v = obj.TableUnchecked.GetValue(idx);
                 }
 
                 if (!v.IsNil)
@@ -8489,9 +8543,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 LuaValue v = default;
                 if (i.HasValue && stringKeyHash >= 0 && idx.Type == DataType.String)
                 {
-                    if (!obj.Table.TryRawGetStringHashed(idx.String, stringKeyHash, out v))
+                    if (!obj.TableUnchecked.TryRawGetStringHashed(idx.String, stringKeyHash, out v))
                     {
-                        v = obj.Table.GetValue(idx);
+                        v = obj.TableUnchecked.GetValue(idx);
                     }
                 }
                 else if (idx.IsInteger)
@@ -8499,16 +8553,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     long integerIndex = idx.IntegerPayload;
                     if (integerIndex >= 1 && integerIndex <= int.MaxValue)
                     {
-                        obj.Table.TryRawGetNonNilInt((int)integerIndex, ref v);
+                        obj.TableUnchecked.TryRawGetNonNilInt((int)integerIndex, ref v);
                     }
                     else
                     {
-                        v = obj.Table.GetValue(idx);
+                        v = obj.TableUnchecked.GetValue(idx);
                     }
                 }
                 else
                 {
-                    v = obj.Table.GetValue(idx);
+                    v = obj.TableUnchecked.GetValue(idx);
                 }
 
                 if (!v.IsNil)
@@ -8538,7 +8592,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             ref LuaValue baseSlot = ref _valueStack.PeekReference();
             if (baseSlot.Type == DataType.Table)
             {
-                Table table = baseSlot.Table;
+                Table table = baseSlot.TableUnchecked;
                 int instructionIndex = instructionPtr - 1;
                 NamedIndexCache cache = _namedIndexCache;
                 if (
@@ -8546,7 +8600,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     && cache.TryGet(instructionIndex, i.ValueIndex, table, out LuaValue cached)
                 )
                 {
-                    baseSlot = cached;
+                    cached.CopyTo(ref baseSlot);
                     return instructionPtr;
                 }
 
@@ -8605,14 +8659,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 LuaValue v = default;
                 if (stringKeyHash >= 0 && idx.Type == DataType.String)
                 {
-                    if (!obj.Table.TryRawGetStringHashed(idx.String, stringKeyHash, out v))
+                    if (!obj.TableUnchecked.TryRawGetStringHashed(idx.String, stringKeyHash, out v))
                     {
-                        v = obj.Table.GetValue(idx);
+                        v = obj.TableUnchecked.GetValue(idx);
                     }
                 }
                 else
                 {
-                    v = obj.Table.GetValue(idx);
+                    v = obj.TableUnchecked.GetValue(idx);
                 }
 
                 if (!v.IsNil)
@@ -8678,14 +8732,20 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         LuaValue v = default;
                         if (i.HasValue && stringKeyHash >= 0 && idx.Type == DataType.String)
                         {
-                            if (!obj.Table.TryRawGetStringHashed(idx.String, stringKeyHash, out v))
+                            if (
+                                !obj.TableUnchecked.TryRawGetStringHashed(
+                                    idx.String,
+                                    stringKeyHash,
+                                    out v
+                                )
+                            )
                             {
-                                v = obj.Table.GetValue(idx);
+                                v = obj.TableUnchecked.GetValue(idx);
                             }
                         }
                         else
                         {
-                            v = obj.Table.GetValue(idx);
+                            v = obj.TableUnchecked.GetValue(idx);
                         }
 
                         if (!v.IsNil)

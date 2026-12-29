@@ -177,6 +177,8 @@ python3 scripts/benchmarks/render-benchmark-deltas.py \
 
 Use `--enforce-phase-gates` only after the baseline was produced from a representative run and reviewed. The checked-in Phase A0 baseline should come from GitHub Actions benchmark artifacts, or a runner that intentionally matches the CI environment, because the hard gate checks same-run NovaSharp/NLua mean and P95 catastrophic regression with a 100% default tolerance only when NovaSharp's own timing metric also crosses that tolerance, and checks NovaSharp allocated B/op regression with a small runner-noise tolerance against the checked-in phase baseline. Precise ratio changes remain visible in the scoreboard for review. Reference `lua` CLI rows remain wall-time-only context and are excluded from allocation gates.
 
+When a passing main-branch benchmark run improves rows on a hosted runner, download that run's `benchmark-results` artifact and refresh the checked-in baseline from its extracted `artifacts/benchmarkdotnet/comparison-download` tree with the same `--write-phase-baseline` invocation; rerun with `--enforce-phase-gates` against the refreshed file and review the delta before committing. Hosted-runner wall-clock timing is gated with tolerances because VM speed and load vary; deterministic hot-path instructions are ratcheted separately by the callgrind lane and its durable `instruction-count-baseline` branch. When that lane gains a scenario the accepted baseline predates, the workflow keeps shared scenarios gated, runs the new scenarios through a marked null-arm stability check, and advances the accepted baseline after the passing run so the next run gates the full scenario set.
+
 The comparison suite's `Compile` rows create a fresh runtime state for each engine before loading the scenario. `Execute` rows use each engine's prepared public execution surface to reflect the host API NovaSharp is trying to compete with; add a separate normalized-result-read suite before treating return-materialization cost as isolated interpreter cost.
 
 Current comparison scenarios cover pure-Lua compute (`fib(30)`, hanoi, n-body, binary-trees, spectral-norm), table-heavy work (integer fill/iterate, string-key lookup, `next` traversal, insert/remove churn), string-heavy work (concat chains, `gsub`/`find`, `string.format`), coroutine ping-pong, and the earlier numeric/table/backtracking smoke cases. Cross-runtime host interop rows are intentionally separate because each engine needs its own host binding path and reference `lua` cannot execute those rows.
@@ -193,13 +195,16 @@ minimum detectable effect are recorded in
 ### `WallstopStudios.NovaSharp.PerfScenarios`
 
 The small `src/tooling/WallstopStudios.NovaSharp.PerfScenarios` console project
-is the deterministic scenario runner. It exercises four hot paths fixed on Lua
+is the deterministic scenario runner. It exercises seven hot paths fixed on Lua
 5.4 with the public `LuaEngine` facade:
 
 - `ExecIncr`: compiled numeric `for` loop, 256 increments per outer call.
 - `OneResultCall`: non-tail Lua-to-Lua call returning one number.
 - `CoroutineResume`: resume a coroutine paused at `coroutine.yield`.
 - `TableGetSet`: 64 integer-key reads and writes per outer call.
+- `NBody`: the comparison suite's 100-step five-body simulation with named fields and `math.sqrt`.
+- `SpectralNorm`: the comparison suite's n=30 multiplier pass with ten outer alternating sweeps.
+- `ClrInterop`: CLR-to-Lua two-argument calls plus Lua-to-CLR callback calls through the public facade.
 
 The runner writes a stable result JSON used for output-digest checks; its
 `elapsedMilliseconds` field is stripped before comparing arms.
@@ -268,7 +273,7 @@ python3 scripts/benchmarks/ab-arms.py verdict artifacts/ab/r1.json artifacts/ab/
 ### `instruction-deltas.py`
 
 Deterministic saved-binary A/B report built on `count-instructions.py`. It runs
-the four scenarios in alternating saved arms, verifies result digests match with
+the deterministic scenarios in alternating saved arms, verifies result digests match with
 timing keys stripped, computes the quiet instruction sum and leave-one-out null
 spread over the baseline runs, and writes `artifacts/instruction-deltas.md`.
 `--enforce` fails above the regression gate, the baseline/null noise gate, or
@@ -290,6 +295,11 @@ python3 scripts/benchmarks/instruction-deltas.py \
   --output artifacts/instruction-deltas.md --enforce
 python3 scripts/benchmarks/instruction-deltas.py --self-test
 ```
+
+When arm A was built before a scenario was added to the runner, pass the shared
+set explicitly, for example
+`--scenarios ExecIncr OneResultCall CoroutineResume TableGetSet`; once both arms
+support all deterministic scenarios, keep the default full set.
 
 The `.github/workflows/instruction-count.yml` lane runs nightly and on manual
 dispatch, uploads `instruction-deltas.md` and pruned profile caches, and can

@@ -404,11 +404,37 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         internal void SetNodeValue(int node, in LuaValue value)
         {
             ref Node candidate = ref _nodes[node];
-            candidate.value = value;
+            value.CopyTo(ref candidate.value);
             unchecked
             {
                 _version++;
             }
+        }
+
+        /// <summary>
+        /// Updates a cached non-nil node index in one pass for the plain-value write fast path.
+        /// Callers have already validated ownership and length/nil bookkeeping.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal bool TrySetExistingNodeNonNil(int node, in LuaValue value)
+        {
+            Node[] nodes = _nodes;
+            if (nodes != null && (uint)node < (uint)_nodeCount)
+            {
+                ref Node candidate = ref nodes[node];
+                if (candidate.hash >= 0 && !candidate.value.IsNil)
+                {
+                    value.CopyTo(ref candidate.value);
+                    unchecked
+                    {
+                        _version++;
+                    }
+
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>

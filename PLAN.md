@@ -33,8 +33,7 @@ backlog in [GitHub issues](https://github.com/Ambiguous-Interactive/NovaSharp/is
    and close the remaining call-frame, script-construction, and coroutine lifecycle gates in [#108](https://github.com/Ambiguous-Interactive/NovaSharp/issues/108).
    Exit at 2–3x NLua, 0 B one-result calls, <90 KiB `new Script()`, near-zero coroutine create/resume.
 1. Close the post-`LuaValue` table measurements in
-   [#93](https://github.com/Ambiguous-Interactive/NovaSharp/issues/93), then ratchet the hosted
-   allocation baseline in [#92](https://github.com/Ambiguous-Interactive/NovaSharp/issues/92).
+   [#93](https://github.com/Ambiguous-Interactive/NovaSharp/issues/93).
 1. Finish the
    [B1 source-generator MVP](docs/proposals/roslyn-hardwire-generator.md): async
    suspension output, the NS0002 code fix after adapter contracts settle,
