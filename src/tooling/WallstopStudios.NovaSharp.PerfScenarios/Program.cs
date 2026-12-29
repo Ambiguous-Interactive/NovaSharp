@@ -22,6 +22,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
         private const int DefaultCoroutineResumeIterations = 4096;
         private const int DefaultTableGetSetIterations = 256;
         private const int DefaultTableIntFillIterations = 4;
+        private const int DefaultTowerOfHanoiIterations = 1;
         private const int DefaultNBodyIterations = 1;
         private const int DefaultSpectralNormIterations = 1;
         private const int DefaultFibonacciRecursiveIterations = 1;
@@ -35,6 +36,9 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
         private const int TableIntFillEntries = 512;
         private const int TableIntFillPasses = 12;
         private const long ExpectedTableIntFillResult = 4727808;
+        private const int TowerOfHanoiDisks = 4;
+        private const int TowerOfHanoiRounds = 1000;
+        private const long ExpectedTowerOfHanoiResult = 500500;
 
         private const uint ScenarioStringHashSeed = 0x6D2B79F5u;
 
@@ -47,6 +51,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
             "CoroutineResume",
             "TableGetSet",
             "TableIntFillIter",
+            "TowerOfHanoi",
             "NBody",
             "SpectralNorm",
             "FibonacciRecursive",
@@ -147,7 +152,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
             if (string.IsNullOrWhiteSpace(scenario))
             {
                 throw new ArgumentException(
-                    "Usage: WallstopStudios.NovaSharp.PerfScenarios --scenario <ExecIncr|OneResultCall|CoroutineResume|TableGetSet|TableIntFillIter|NBody|SpectralNorm|FibonacciRecursive|TableChurn|ClrInterop> [--iterations N] [--out PATH] [--warmup]"
+                    "Usage: WallstopStudios.NovaSharp.PerfScenarios --scenario <ExecIncr|OneResultCall|CoroutineResume|TableGetSet|TableIntFillIter|TowerOfHanoi|NBody|SpectralNorm|FibonacciRecursive|TableChurn|ClrInterop> [--iterations N] [--out PATH] [--warmup]"
                 );
             }
 
@@ -215,6 +220,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 "CoroutineResume" => DefaultCoroutineResumeIterations,
                 "TableGetSet" => DefaultTableGetSetIterations,
                 "TableIntFillIter" => DefaultTableIntFillIterations,
+                "TowerOfHanoi" => DefaultTowerOfHanoiIterations,
                 "NBody" => DefaultNBodyIterations,
                 "SpectralNorm" => DefaultSpectralNormIterations,
                 "FibonacciRecursive" => DefaultFibonacciRecursiveIterations,
@@ -233,6 +239,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 "CoroutineResume" => RunCoroutineResume(iterations),
                 "TableGetSet" => RunTableGetSet(iterations),
                 "TableIntFillIter" => RunTableIntFillIter(iterations),
+                "TowerOfHanoi" => RunTowerOfHanoi(iterations),
                 "NBody" => RunNBody(iterations),
                 "SpectralNorm" => RunSpectralNorm(iterations),
                 "FibonacciRecursive" => RunFibonacciRecursive(iterations),
@@ -425,6 +432,34 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
             }
 
             return CreateResult("TableGetSet", iterations, total, stopwatch);
+        }
+
+        private static ScenarioResult RunTowerOfHanoi(int iterations)
+        {
+            using LuaEngine engine = CreateEngine();
+            LuaChunk chunk = engine.Compile(TowerOfHanoiScript, "perf_tower_of_hanoi");
+            if (WarmupScenarios)
+            {
+                _ = chunk.Run();
+            }
+
+            long total = 0;
+            Stopwatch stopwatch = Stopwatch.StartNew();
+            for (int i = 0; i < iterations; i++)
+            {
+                long result = chunk.Run().AsInteger();
+                if (result != ExpectedTowerOfHanoiResult)
+                {
+                    throw new InvalidOperationException(
+                        "TowerOfHanoi returned an unexpected value."
+                    );
+                }
+
+                total += result;
+            }
+
+            stopwatch.Stop();
+            return CreateResult("TowerOfHanoi", iterations, total, stopwatch);
         }
 
         private static ScenarioResult RunNBody(int iterations)
@@ -676,6 +711,22 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
             end
 
             return sum + #values
+            """;
+
+        private static string TowerOfHanoiScript => $$"""
+            function move(n, src, dst, via)
+                if n > 0 then
+                    move(n - 1, src, via, dst)
+                    move(n - 1, via, dst, src)
+                end
+            end
+
+            local total = 0
+            for i = 1, {{TowerOfHanoiRounds}} do
+                move({{TowerOfHanoiDisks}}, 1, 2, 3)
+                total = total + i
+            end
+            return total
             """;
 
         private const string NBodyScript = """
