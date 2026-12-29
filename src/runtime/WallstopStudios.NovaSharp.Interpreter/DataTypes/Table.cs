@@ -26,7 +26,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         private int _constructorArrayLength;
         private int _cachedLength = -1;
         private readonly bool _roundsNumericKeys;
-        private bool _containsNilEntries;
+
+        // Saturating count of present nil entries. A saturated count stays non-zero until the next
+        // clear/collect, keeping the pessimistic path safe instead of under-counting.
+        private ushort _nilEntryCount;
         private long _trackedBytes;
 
         /// <summary>
@@ -110,7 +113,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             _initArray = 0;
             _constructorArrayLength = 0;
             _cachedLength = -1;
-            _containsNilEntries = false;
+            _nilEntryCount = 0;
             SyncTrackedMemory();
         }
 
@@ -322,10 +325,23 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             bool isConstructorField = false
         )
         {
+            bool wasNilEntry = hadPrevious && previous.IsNil;
+            if (value.IsNil)
+            {
+                if (!wasNilEntry && _nilEntryCount < ushort.MaxValue)
+                {
+                    _nilEntryCount++;
+                }
+            }
+            else if (wasNilEntry && _nilEntryCount != 0 && _nilEntryCount != ushort.MaxValue)
+            {
+                _nilEntryCount--;
+            }
+
             if (
                 !isConstructorField
                 && _constructorArrayLength == 0
-                && !_containsNilEntries
+                && _nilEntryCount == 0
                 && !value.IsNil
             )
             {
@@ -336,9 +352,23 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 
                 if (isNumber && (!hadPrevious || previous.IsNilOrNan()))
                 {
-                    if (appendKey >= 0)
+                    int effectiveAppendKey = appendKey;
+                    if (
+                        effectiveAppendKey < 0
+                        && numericKey > 0
+                        && _cachedLength >= 0
+                        && numericKey == _cachedLength + 1
+                    )
                     {
-                        bool hasNext = _storage.TryGetInt(appendKey + 1, out LuaValue next);
+                        effectiveAppendKey = numericKey;
+                    }
+
+                    if (effectiveAppendKey >= 0)
+                    {
+                        bool hasNext = _storage.TryGetInt(
+                            effectiveAppendKey + 1,
+                            out LuaValue next
+                        );
                         if (_cachedLength >= 0 && (!hasNext || next.IsNil))
                         {
                             _cachedLength += 1;
@@ -401,7 +431,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             if (
                 !isConstructorField
                 && !preservesConstructorArrayLength
-                && _containsNilEntries
+                && _nilEntryCount != 0
                 && value.IsNotNil()
                 && (!hadPrevious || previous.IsNil)
             )
@@ -411,11 +441,23 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             // If this value is nil (and we didn't collect), set that there are nil entries, and invalidate array len cache
             else if (value.IsNil)
             {
-                _containsNilEntries = true;
-
                 if (isNumber && !preservesLua54AbsentNilWrite)
                 {
-                    _cachedLength = -1;
+                    if (_constructorArrayLength == 0 && _cachedLength >= 0 && numericKey > 0)
+                    {
+                        if (numericKey == _cachedLength)
+                        {
+                            _cachedLength = numericKey - 1;
+                        }
+                        else if (numericKey < _cachedLength)
+                        {
+                            _cachedLength = -1;
+                        }
+                    }
+                    else
+                    {
+                        _cachedLength = -1;
+                    }
                 }
             }
             else if (isNumber)
@@ -423,10 +465,25 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 // If this is an array insert, we might have to invalidate the array length
                 if (!hadPrevious || previous.IsNilOrNan())
                 {
-                    // If this is an array append, let's check the next element before blindly invalidating
-                    if (appendKey >= 0)
+                    int effectiveAppendKey = appendKey;
+                    if (
+                        _constructorArrayLength == 0
+                        && effectiveAppendKey < 0
+                        && numericKey > 0
+                        && _cachedLength >= 0
+                        && numericKey == _cachedLength + 1
+                    )
                     {
-                        bool hasNext = _storage.TryGetInt(appendKey + 1, out LuaValue next);
+                        effectiveAppendKey = numericKey;
+                    }
+
+                    // If this is an array append, let's check the next element before blindly invalidating
+                    if (effectiveAppendKey >= 0)
+                    {
+                        bool hasNext = _storage.TryGetInt(
+                            effectiveAppendKey + 1,
+                            out LuaValue next
+                        );
                         if (_cachedLength >= 0 && (!hasNext || next.IsNil))
                         {
                             _cachedLength += 1;
@@ -565,7 +622,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 return TrySetExistingIntegerValueChecked(key, value);
             }
 
-            if (_constructorArrayLength == 0 && !_containsNilEntries && !value.IsNil)
+            if (_constructorArrayLength == 0 && _nilEntryCount == 0 && !value.IsNil)
             {
                 if (!_storage.TrySetIntExistingNonNil(key, in value, out bool previousWasNaN))
                 {
@@ -605,7 +662,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         {
             if (_storage.TrySetIntExisting(key, value, out LuaValue previous))
             {
-                if (_constructorArrayLength == 0 && !_containsNilEntries && !value.IsNil)
+                if (_constructorArrayLength == 0 && _nilEntryCount == 0 && !value.IsNil)
                 {
                     if (_owner?.AllocationTracker != null)
                     {
@@ -745,7 +802,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             if (
                 value.IsNil
                 || _constructorArrayLength != 0
-                || _containsNilEntries
+                || _nilEntryCount != 0
                 || (_owner != null && _owner.AllocationTracker != null)
             )
             {
@@ -997,7 +1054,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 !value.IsNil
                 && !NeedsOwnershipCheck(value)
                 && _constructorArrayLength == 0
-                && !_containsNilEntries
+                && _nilEntryCount == 0
             )
             {
                 return _storage.TrySetExistingNodeNonNil(node, in value);
@@ -1325,7 +1382,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             {
                 // An emptied table should not keep holding its tables against a memory limit.
                 _storage.Clear();
-                _containsNilEntries = false;
+                _nilEntryCount = 0;
             }
 
             SyncTrackedMemory();
@@ -1456,7 +1513,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 _storage.Clear();
             }
 
-            _containsNilEntries = false;
+            _nilEntryCount = 0;
             _constructorArrayLength = 0;
             _cachedLength = -1;
             SyncTrackedMemory();

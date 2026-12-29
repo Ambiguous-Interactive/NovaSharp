@@ -23,7 +23,11 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
         private const int DefaultTableGetSetIterations = 256;
         private const int DefaultNBodyIterations = 1;
         private const int DefaultSpectralNormIterations = 1;
+        private const int DefaultTableChurnIterations = 4;
         private const int DefaultClrInteropIterations = 1024;
+        private const int TableChurnEntries = 128;
+        private const int TableChurnCycles = 128;
+        private const long ExpectedTableChurnResult = 11888;
 
         private const uint ScenarioStringHashSeed = 0x6D2B79F5u;
 
@@ -37,6 +41,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
             "TableGetSet",
             "NBody",
             "SpectralNorm",
+            "TableChurn",
             "ClrInterop",
         };
 
@@ -133,7 +138,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
             if (string.IsNullOrWhiteSpace(scenario))
             {
                 throw new ArgumentException(
-                    "Usage: WallstopStudios.NovaSharp.PerfScenarios --scenario <ExecIncr|OneResultCall|CoroutineResume|TableGetSet|NBody|SpectralNorm|ClrInterop> [--iterations N] [--out PATH] [--warmup]"
+                    "Usage: WallstopStudios.NovaSharp.PerfScenarios --scenario <ExecIncr|OneResultCall|CoroutineResume|TableGetSet|NBody|SpectralNorm|TableChurn|ClrInterop> [--iterations N] [--out PATH] [--warmup]"
                 );
             }
 
@@ -202,6 +207,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 "TableGetSet" => DefaultTableGetSetIterations,
                 "NBody" => DefaultNBodyIterations,
                 "SpectralNorm" => DefaultSpectralNormIterations,
+                "TableChurn" => DefaultTableChurnIterations,
                 "ClrInterop" => DefaultClrInteropIterations,
                 _ => throw new ArgumentException($"Unknown scenario '{scenario}'."),
             };
@@ -217,6 +223,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 "TableGetSet" => RunTableGetSet(iterations),
                 "NBody" => RunNBody(iterations),
                 "SpectralNorm" => RunSpectralNorm(iterations),
+                "TableChurn" => RunTableChurn(iterations),
                 "ClrInterop" => RunClrInterop(iterations),
                 _ => throw new ArgumentException($"Unknown scenario '{scenario}'."),
             };
@@ -463,6 +470,32 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
             return CreateResult("SpectralNorm", iterations, total, stopwatch);
         }
 
+        private static ScenarioResult RunTableChurn(int iterations)
+        {
+            using LuaEngine engine = CreateEngine();
+            LuaChunk chunk = engine.Compile(TableChurnScript, "perf_table_churn");
+            if (WarmupScenarios)
+            {
+                _ = chunk.Run();
+            }
+
+            long total = 0;
+            Stopwatch stopwatch = Stopwatch.StartNew();
+            for (int i = 0; i < iterations; i++)
+            {
+                long result = chunk.Run().AsInteger();
+                if (result != ExpectedTableChurnResult)
+                {
+                    throw new InvalidOperationException("TableChurn returned an unexpected value.");
+                }
+
+                total += result;
+            }
+
+            stopwatch.Stop();
+            return CreateResult("TableChurn", iterations, total, stopwatch);
+        }
+
         private static ScenarioResult RunClrInterop(int iterations)
         {
             using LuaEngine engine = CreateEngine();
@@ -530,6 +563,24 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
             stopwatch.Stop();
             return CreateResult("ClrInterop", iterations, total, stopwatch);
         }
+
+        private static string TableChurnScript => $$"""
+            local values = {}
+            for i = 1, {{TableChurnEntries}} do
+                table.insert(values, i)
+            end
+
+            local sum = 0
+            for cycle = 1, {{TableChurnCycles}} do
+                table.insert(values, 1, cycle)
+                sum = sum + table.remove(values)
+                if (cycle % 4) == 0 then
+                    table.insert(values, cycle * 2)
+                end
+            end
+
+            return sum + #values
+            """;
 
         private const string NBodyScript = """
             local bodies = {

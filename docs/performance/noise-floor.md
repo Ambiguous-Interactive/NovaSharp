@@ -30,8 +30,8 @@ Measured on 2026-12-14 and refreshed on 2026-12-20 after the excluded-noise gate
   sum; the per-method counts still attribute each hot path to
   `RunPlainDispatchLoop`, the arithmetic and frame helpers, and the workload
   specific table, math, coroutine, or interop helpers they call. The
-  `NBody`, `SpectralNorm`, and `ClrInterop` scenarios extend the gate to the
-  comparison suite math workloads and the host boundary; when the accepted
+  `NBody`, `SpectralNorm`, `TableChurn`, and `ClrInterop` scenarios extend the
+  gate to the comparison suite math, table-churn, and host-boundary workloads; when the accepted
   baseline predates a scenario, the new scenarios run a marked null-arm
   stability check while the shared scenarios remain gated, and the accepted
   baseline advances after the passing run.

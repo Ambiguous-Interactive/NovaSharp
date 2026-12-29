@@ -785,6 +785,122 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Modules
             return new Script(version, CoreModulePresets.Complete);
         }
 
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task TableInsertRemoveChurnPreservesLengthsAndOrder(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = CreateScript(version);
+            LuaValue result = script.DoString(
+                @"
+                local lines = {}
+                local function line(...)
+                    local parts = {}
+                    for i = 1, select('#', ...) do
+                        parts[i] = tostring(select(i, ...))
+                    end
+                    lines[#lines + 1] = table.concat(parts, ':')
+                end
+
+                local values = {}
+                for i = 1, 16 do
+                    table.insert(values, i)
+                end
+                local sum = 0
+                for cycle = 1, 12 do
+                    table.insert(values, 1, cycle * 10)
+                    sum = sum + table.remove(values)
+                    if (cycle % 3) == 0 then
+                        table.insert(values, 4, cycle + 100)
+                        sum = sum + table.remove(values, 4) * 2
+                    end
+                end
+                line('churn', #values, values[1], values[#values], sum)
+
+                local tail = { 'a', 'b', 'c', 'd', 'e' }
+                tail[5] = nil
+                line('tailnil', #tail, tail[5] == nil, table.concat(tail, ','))
+                tail[5] = 'z'
+                line('tailrefill', #tail, table.concat(tail, ','))
+                table.insert(tail, 3, 'm')
+                line('middle', #tail, table.concat(tail, ','))
+                line('removed', table.remove(tail, 2), #tail, table.concat(tail, ','))
+
+                local trimmed = {}
+                for i = 1, 8 do
+                    trimmed[i] = i
+                end
+                for _ = 1, 4 do
+                    trimmed[#trimmed] = nil
+                end
+                line('trim', #trimmed, table.concat(trimmed, ','))
+                for i = 5, 8 do
+                    trimmed[#trimmed + 1] = i * 10
+                end
+                line('refill', #trimmed, table.concat(trimmed, ','))
+
+                local hole = { 1, 2, 3, 4, 5, 6 }
+                hole[3] = nil
+                local holeLength = #hole
+                line('border', holeLength == 2 or holeLength == 6, hole[3] == nil, hole[6])
+                hole[3] = 33
+                line('holerefill', #hole, table.concat(hole, ','))
+
+                local map = { first = 1, second = 2, third = 3 }
+                map.second = nil
+                map.second = 22
+                local keys = {}
+                for k, v in pairs(map) do
+                    keys[#keys + 1] = k .. '=' .. v
+                end
+                table.sort(keys)
+                line('map', table.concat(keys, ','))
+
+                local result = table.concat(lines, '|')
+                print(result)
+                return result
+                "
+            );
+
+            const string expected =
+                "churn:16:120:4:986|tailnil:4:true:a,b,c,d|tailrefill:5:a,b,c,d,z|middle:6:a,b,m,c,d,z|removed:b:5:a,m,c,d,z|trim:4:1,2,3,4|refill:8:1,2,3,4,50,60,70,80|border:true:true:6|holerefill:6:1,2,33,4,5,6|map:first=1,second=22,third=3";
+            await Assert
+                .That(result.String)
+                .IsEqualTo(expected)
+                .Because($"table insert/remove churn should preserve sequence state in {version}")
+                .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task CachedLengthMaintainsBorderAcrossTailAndInteriorWrites(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version);
+            Table table = new(script);
+            for (int i = 1; i <= 5; i++)
+            {
+                table.Set(i, LuaValue.NewNumber(i));
+            }
+
+            await Assert.That(table.Length).IsEqualTo(5).ConfigureAwait(false);
+
+            table.Set(5, LuaValue.Nil);
+            await Assert.That(table.Length).IsEqualTo(4).ConfigureAwait(false);
+            table.Set(5, LuaValue.NewNumber(50));
+            await Assert.That(table.Length).IsEqualTo(5).ConfigureAwait(false);
+
+            table.Set(2, LuaValue.Nil);
+            long border = table.Length;
+            await Assert.That(border == 1 || border == 5).IsTrue().ConfigureAwait(false);
+            table.Set(2, LuaValue.NewNumber(20));
+            await Assert.That(table.Length).IsEqualTo(5).ConfigureAwait(false);
+            await Assert.That(table.RawGet(2).Number).IsEqualTo(20).ConfigureAwait(false);
+            await Assert.That(table.RawGet(5).Number).IsEqualTo(50).ConfigureAwait(false);
+        }
+
         #region Data-Driven Edge Case Tests
 
         /// <summary>

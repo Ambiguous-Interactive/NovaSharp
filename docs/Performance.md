@@ -49,7 +49,7 @@ helpers. Alternate baseline and branch builds in the same session and report the
 Hosted-runner wall clock cannot resolve low-single-digit changes; use the
 callgrind scenario harness when a clock is noisy. The deterministic
 scenarios (`ExecIncr`, `OneResultCall`, `CoroutineResume`, `TableGetSet`,
-`NBody`, `SpectralNorm`, `ClrInterop`) run through
+`NBody`, `SpectralNorm`, `TableChurn`, `ClrInterop`) run through
 `src/tooling/WallstopStudios.NovaSharp.PerfScenarios` and are compared
 with `scripts/benchmarks/instruction-deltas.py --enforce`; the measured spread,
 null-arm difference, and gate threshold live in
