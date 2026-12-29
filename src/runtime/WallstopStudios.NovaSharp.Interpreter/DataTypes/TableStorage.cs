@@ -236,7 +236,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// untouched for the fallback path that distinguishes absent and present-nil entries.
         /// </remarks>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public bool TryGetNonNilInt(int key, ref LuaValue value)
+        public bool TryCopyNonNilIntTo(int key, ref LuaValue destination)
         {
             LuaValue[] array = _array;
             if (array != null && (uint)(key - 1) < (uint)array.Length)
@@ -244,18 +244,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 ref readonly LuaValue candidate = ref array[key - 1];
                 if (!candidate.IsNil)
                 {
-                    value = candidate;
+                    candidate.CopyTo(ref destination);
                     return true;
                 }
 
                 return false;
             }
 
-            return TryGetNonNilIntInHash(key, ref value);
+            return TryCopyNonNilIntInHashTo(key, ref destination);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private bool TryGetNonNilIntInHash(int key, ref LuaValue value)
+        private bool TryCopyNonNilIntInHashTo(int key, ref LuaValue destination)
         {
             int node = FindInt(key);
             if (node >= 0)
@@ -263,7 +263,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 ref readonly LuaValue candidate = ref _nodes[node].value;
                 if (!candidate.IsNil)
                 {
-                    value = candidate;
+                    candidate.CopyTo(ref destination);
                     return true;
                 }
             }
