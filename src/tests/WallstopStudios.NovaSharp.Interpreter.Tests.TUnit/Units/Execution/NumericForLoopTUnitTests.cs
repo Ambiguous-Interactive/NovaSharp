@@ -844,5 +844,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
             Script script = new(version, CoreModulePresets.Complete);
             LuaFixtureHelper.ForCallingTest<NumericForLoopTUnitTests>().RunFixture(script);
         }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task IntegerFastPathNavigationMatchesReference(LuaCompatibilityVersion version)
+        {
+            const string Expected =
+                "1,2,3,4,5|1,4,7,10|5,4,3,2,1|10,7,4,1|||-3,-1,1,3|3,1,-1,-3|1,2,3|3,2,1|1000000000,1000000002,1000000004,1000000006|1.0,1.5,2.0,2.5|1.0,3.0,5.0";
+            Script script = new(version, CoreModulePresets.Complete);
+            LuaValue result = LuaFixtureHelper
+                .ForCallingTest<NumericForLoopTUnitTests>()
+                .RunFixture(script);
+            await Assert.That(result.String).IsEqualTo(Expected).ConfigureAwait(false);
+        }
     }
 }

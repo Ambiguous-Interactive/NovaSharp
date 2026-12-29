@@ -30,9 +30,9 @@ Measured on 2026-12-14 and refreshed on 2026-12-20 after the excluded-noise gate
   sum; the per-method counts still attribute each hot path to
   `RunPlainDispatchLoop`, the arithmetic and frame helpers, and the workload
   specific table, math, coroutine, or interop helpers they call. The
-  `TableIntFillIter`, `TowerOfHanoi`, `NBody`, `SpectralNorm`,
+  `TableIntFillIter`, `EightQueens`, `TowerOfHanoi`, `NBody`, `SpectralNorm`,
   `FibonacciRecursive`, `TableChurn`, and `ClrInterop` scenarios extend the gate
-  to the comparison suite table-fill/read, recursive-call, math, table-churn,
+  to the comparison suite table-fill/read, backtracking, recursive-call, math, table-churn,
   and host-boundary workloads; when the accepted baseline predates a scenario,
   the new scenarios run a marked null-arm stability check while the shared
   scenarios remain gated, and the accepted baseline advances after the passing
@@ -75,7 +75,7 @@ python3 scripts/benchmarks/instruction-deltas.py \
 The four-run quiet sum was identical across baseline runs for the original four
 scenarios. The leave-one-out null-arm spread, which re-selects quiet methods
 without the held-out run, was at most 0.0014% everywhere. The later
-`TableIntFillIter`, `TowerOfHanoi`, `NBody`, `SpectralNorm`,
+`TableIntFillIter`, `EightQueens`, `TowerOfHanoi`, `NBody`, `SpectralNorm`,
 `FibonacciRecursive`, and `ClrInterop` scenarios use the same four-run gate; the
 table below records the original capture.
 
