@@ -204,6 +204,17 @@ def evaluate(
         if status == "REGRESSION":
             failures.append(f"{scenario}: {reason}")
         statuses[scenario] = (status, reason)
+    if budget_exists:
+        accepted_scenarios = set((budget.get("scenarios") or {}).keys())
+        measured_scenarios = set(results.keys())
+        for scenario in sorted(accepted_scenarios - measured_scenarios):
+            failures.append(
+                f"{scenario}: accepted budget scenario was not present in measured results"
+            )
+            statuses[scenario] = (
+                "MISSING",
+                "accepted budget scenario was not measured",
+            )
     return failures, statuses, warnings
 
 
@@ -443,6 +454,9 @@ def self_test() -> int:
         failures_list, statuses, warnings = evaluate(path, {"ExecIncr": changed_runtime})
         if failures_list or statuses["ExecIncr"][0] != "PROVENANCE-MISMATCH" or not warnings:
             failures.append("changed runtime within budget must warn")
+        failures_list, statuses, _ = evaluate(path, {"Other": payload})
+        if not failures_list or statuses["ExecIncr"][0] != "MISSING":
+            failures.append("accepted budget scenarios omitted from results must fail")
         missing = pathlib.Path(directory) / "missing.json"
         failures_list, statuses, _ = evaluate(missing, {"ExecIncr": payload})
         if failures_list or statuses["ExecIncr"][0] != "BOOTSTRAP":

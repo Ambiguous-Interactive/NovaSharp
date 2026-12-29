@@ -480,21 +480,33 @@ jobs:
           if [[ $timing_status -ne 0 && ( "${ACCEPT_PROVENANCE_FLAG}" == "true" || "${ACCEPT_REGRESSION_FLAG}" == "true" ) ]]; then
             disallowed_timing="$(python3 - <<'PY'
           import json
+          import os
           import pathlib
           report = pathlib.Path("artifacts/timing-ratchet.json")
           if not report.exists():
               print(1)
           else:
               data = json.loads(report.read_text(encoding="utf-8"))
+              accept_regression = os.environ.get("ACCEPT_REGRESSION_FLAG") == "true"
               disallowed = 0
               for row in data.get("scenarios", []):
                   verdict = row.get("verdict", "")
                   detail = row.get("detail", "")
                   if verdict == "error":
                       disallowed += 1
+                  elif verdict == "regression" and not accept_regression:
+                      disallowed += 1
                   elif verdict == "refused" and not (
                       "workload hashes differ" in detail
                       or "runtime versions differ" in detail
+                  ):
+                      disallowed += 1
+                  elif verdict not in (
+                      "pass",
+                      "improvement",
+                      "inconclusive",
+                      "regression",
+                      "refused",
                   ):
                       disallowed += 1
               print(disallowed)
