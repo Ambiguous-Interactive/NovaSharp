@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798530141898,
+  "lastUpdate": 1798537569215,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -18622,6 +18622,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 123.746,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "519e77738f0b73fc5018e258eb56d0ecc771ea50",
+          "message": "perf: retain table length cache during insert/remove churn (#520)\n\n## Summary\n\n- Preserve a table's cached Lua length through\n`table.insert`/`table.remove` shifts and tail nil/refill writes by\nreplacing the boolean nil-entry flag with a saturating nil-entry count\nand updating the cached border on plain numeric appends/tail overwrites\n(validating the preceding slot before shrinking past a hole).\n- Add a `TableChurn` deterministic instruction-count scenario matching\nthe comparison suite's `TableInsertRemove` workload, so future\nregressions in this NLua-gap workload are gated by the hosted callgrind\nratchet.\n- Add `TableInsertRemoveChurnPreservesLengthsAndOrder.lua` plus C# TUnit\ncoverage across Lua 5.1–5.5 for insert/remove churn, tail nil and\nrefill, interior hole border behavior, and string-key nil replacement.\n- Update the deterministic harness docs and `PLAN.md`/progress notes for\nsession 343.\n\n## Measurements\n\nLocal deterministic callgrind A/B against `9a285cec` (same `TableChurn`\nscenario in both arms, equal output digest, 4 baseline runs and 1\ncandidate run):\n\n| Scenario | Baseline median | Candidate median | Quiet delta | Native\ndelta | Gate |\n| --- | ---: | ---: | ---: | ---: | --- |\n| `TableChurn` | 35,097,662 | 26,103,288 | **−25.627%** | +0.069% |\n**IMPROVEMENT** |\n\nLargest quiet changes: `Table.CalculatePrefixLength` −7,650,816,\n`TableStorage.CollectDeadKeys` −2,540,544, `Table.OnEntryWritten`\n+1,257,530.\n\n## Testing\n\n- `./scripts/test/quick.sh --full` — 16,526 passed, 0 failed, 0 skipped.\n- New fixture matched `lua5.1`–`lua5.5` and NovaSharp CLI `-v 5.1`–`5.5`\nbyte-for-byte:\n\n`churn:16:120:4:986|tailnil:4:true:a,b,c,d|tailrefill:5:a,b,c,d,z|middle:6:a,b,m,c,d,z|removed:b:5:a,m,c,d,z|trim:4:1,2,3,4|refill:8:1,2,3,4,50,60,70,80|border:true:true:6|holerefill:6:1,2,33,4,5,6|spaced:true:true:8|spacedtail:6:true:true|map:first=1,second=22,third=3`.\n- `CachedLengthMaintainsBorderAcrossTailAndInteriorWrites.lua` matched\n`lua5.1`–`lua5.5` and NovaSharp CLI `-v 5.1`–`5.5` byte-for-byte\n(`true\\ttrue\\t8`), covering the sparse-constructor tail deletion review\nfinding.\n- `python3 tools/test_lua_fixture_metadata.py` — 3 passed.\n- `python3 scripts/benchmarks/instruction-deltas.py --self-test`,\n`count-instructions.py --self-test`, `ab-arms.py --self-test` — passed.\n- Local `TableChurn` instruction-count A/B — **IMPROVEMENT** (−25.627%\nquiet, +0.069% native, equal outputs). Local A/B over the seven existing\nscenarios also passed: quiet deltas +0.007% to +0.076%, native deltas\n−0.339% to +0.378%, equal outputs; the hosted `Instruction Count` lane\nverifies the same shared set.\n- `bash ./scripts/dev/pre-commit.sh` — passed.\n\n## Analyzer Coverage\n\n- [x] Ran `./scripts/build/quick.sh --all` (full solution Release build)\n- Additional analyzer/build/test commands:\n  - `./scripts/test/quick.sh --full` — 16,526 passed\n- `./scripts/build/quick.sh --all` — full solution Release build passed\n(0 warnings, 0 errors)\n  - `bash ./scripts/dev/pre-commit.sh` — passed\n\n## Checklist\n\n- [x] Updated relevant docs (`docs/Performance.md`,\n`docs/performance/noise-floor.md`, `scripts/benchmarks/README.md`) and\nprogress notes.\n- [x] Updated `PLAN.md` for session 343.\n- [x] Listed exact local verification commands and results.\n- [ ] PR CI is green, or any failing/pending check is named with current\ndiagnosis.\n- [ ] Benchmark comparison/Lua comparison PR comments reviewed when\nthose workflows ran.",
+          "timestamp": "2026-12-29T01:40:42-08:00",
+          "tree_id": "be70f86a7ad5fd98c6a861fd53c1b143e0c5c2d6",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/519e77738f0b73fc5018e258eb56d0ecc771ea50"
+        },
+        "date": 1798537568690,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 118.541,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 122.351,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 124.789,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 127.529,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 136.43,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 135.541,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 144.303,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 154.544,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 156.348,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 162.95,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 174.015,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 168.873,
             "unit": "ns",
             "extra": ""
           }
