@@ -876,7 +876,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             frame.DebugEntryPoint = entryPoint;
             frame.ReturnAddress = -1;
             frame.ClosureScope = closure.ClosureContext;
-            frame.Function = function;
+            frame.FunctionClosure = closure;
             frame.CallingSourceRef = SourceRef.GetClrLocation();
             frame.Flags = Flags | ConsumeCallEntryOrigin();
             _executionStack.Push(frame);

@@ -50,6 +50,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.Scopes
         /// </summary>
         /// <param name="index">The upvalue index.</param>
         /// <returns>The captured <see cref="UpvalueCell"/>.</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal UpvalueCell GetSlot(int index)
         {
             ValidateIndex(index);

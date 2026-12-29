@@ -37,10 +37,28 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// </summary>
         public CallbackFunction ClrFunction { get; set; }
 
+        private Closure _functionClosure;
+
         /// <summary>
         /// Lua function currently being executed, materialized on demand for debug APIs.
         /// </summary>
-        public LuaValue Function { get; set; }
+        public LuaValue Function
+        {
+            get
+            {
+                return _functionClosure == null
+                    ? LuaValue.Nil
+                    : LuaValue.NewClosure(_functionClosure);
+            }
+            set { _functionClosure = value.IsNil ? null : value.Function; }
+        }
+
+        /// <summary>Gets or sets the closure backing <see cref="Function"/> without wrapper materialization.</summary>
+        internal Closure FunctionClosure
+        {
+            get { return _functionClosure; }
+            set { _functionClosure = value; }
+        }
 
         internal bool IsIteratorMetamethodDispatcher =>
             Function.Type == DataType.Function
@@ -150,9 +168,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             DebugSymbols = null;
             CallingSourceRef = default;
             ClrFunction = null;
-            // See SetErrorHandlerBeforeUnwind: LuaValue.Nil is default, but naming default lets
-            // the JIT skip the byref copy and write barrier on the return-to-cache path.
-            Function = default;
+            _functionClosure = null;
             Continuation = null;
             ErrorHandler = null;
             SetErrorHandlerBeforeUnwind(default, hasHandler: false);

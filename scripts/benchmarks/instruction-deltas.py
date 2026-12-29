@@ -39,6 +39,7 @@ SCENARIOS = (
     "TableGetSet",
     "NBody",
     "SpectralNorm",
+    "FibonacciRecursive",
     "TableChurn",
     "ClrInterop",
 )

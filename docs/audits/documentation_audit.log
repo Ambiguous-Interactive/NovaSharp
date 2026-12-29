@@ -180,11 +180,11 @@ Found 255 undocumented public/internal type declarations.
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/ByteCode.cs
   - line 854: missing XML docs for `EmitStore()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/CallStackItem.cs
-  - line 45: missing XML docs for `IsIteratorMetamethodDispatcher`
-  - line 49: missing XML docs for `IsHiddenFromDebugger`
-  - line 68: missing XML docs for `HasErrorHandlerBeforeUnwind`
-  - line 70: missing XML docs for `ErrorHandlerBeforeUnwindInProgress`
-  - line 72: missing XML docs for `SetErrorHandlerBeforeUnwind()`
+  - line 63: missing XML docs for `IsIteratorMetamethodDispatcher`
+  - line 67: missing XML docs for `IsHiddenFromDebugger`
+  - line 86: missing XML docs for `HasErrorHandlerBeforeUnwind`
+  - line 88: missing XML docs for `ErrorHandlerBeforeUnwindInProgress`
+  - line 90: missing XML docs for `SetErrorHandlerBeforeUnwind()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Execution/VM/CallStackItemPool.cs
   - line 55: missing XML docs for `ResetLocalScopeRentalCountForTests()`
   - line 60: missing XML docs for `RecordLocalScopeRentalForTests()`
@@ -214,8 +214,8 @@ Found 255 undocumented public/internal type declarations.
   - line 126: missing XML docs for `struct NativeInstructionBudgetScope`
   - line 135: missing XML docs for `Dispose()`
   - line 144: missing XML docs for `ChargeSandboxInstruction()`
-  - line 3842: missing XML docs for `Count`
-  - line 7361: missing XML docs for `TryCompareBuiltInLessThan()`
+  - line 3864: missing XML docs for `Count`
+  - line 7736: missing XML docs for `TryCompareBuiltInLessThan()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Interop/UserDataAccess.cs
   - line 13: missing XML docs for `TryIndex()`
   - line 33: missing XML docs for `TryMetaIndex()`
