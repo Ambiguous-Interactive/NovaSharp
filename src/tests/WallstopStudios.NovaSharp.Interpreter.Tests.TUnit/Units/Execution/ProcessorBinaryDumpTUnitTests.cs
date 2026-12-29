@@ -110,7 +110,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
                 """
                 local values = { named = 1, [1] = 2 }
                 local index = 1
-                local key = "named"
+                local key = "other"
                 values.named = 4
                 values[key] = 5
                 return values.named + values[index] + values[key]
@@ -130,7 +130,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
                 .That(actual.AsInteger())
                 .IsEqualTo(expected.AsInteger())
                 .ConfigureAwait(false);
-            await Assert.That(actual.AsInteger()).IsEqualTo(12L).ConfigureAwait(false);
+            await Assert.That(actual.AsInteger()).IsEqualTo(11L).ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]

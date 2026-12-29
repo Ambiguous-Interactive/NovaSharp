@@ -666,22 +666,31 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                         break;
                     case OpCode.Index:
+                        if (instruction.Symbol != null)
+                        {
+                            ValidateRequiredSymbol(instruction, SymbolRefType.Local);
+                            if (
+                                pending[i]._hasValue
+                                || instruction.NumVal <= 0
+                                || instruction.NumVal > ownerLocalCount
+                            )
+                            {
+                                throw new ArgumentException(
+                                    "Invalid NovaSharp chunk: invalid indexed local operand"
+                                );
+                            }
+                        }
+
+                        break;
                     case OpCode.IndexN:
                     case OpCode.IndexSetN:
                         if (instruction.Symbol != null)
                         {
                             ValidateRequiredSymbol(instruction, SymbolRefType.Local);
-                            if (
-                                instruction.OpCode == OpCode.Index
-                                && (
-                                    instruction.HasValue
-                                    || instruction.NumVal <= 0
-                                    || instruction.NumVal > ownerLocalCount
-                                )
-                            )
+                            if (!pending[i]._hasValue || pending[i]._value.Type != DataType.String)
                             {
                                 throw new ArgumentException(
-                                    "Invalid NovaSharp chunk: invalid indexed local operand"
+                                    "Invalid NovaSharp chunk: fused named operation requires a string field"
                                 );
                             }
                         }
