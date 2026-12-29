@@ -23,11 +23,14 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
         private const int DefaultTableGetSetIterations = 256;
         private const int DefaultNBodyIterations = 1;
         private const int DefaultSpectralNormIterations = 1;
+        private const int DefaultFibonacciRecursiveIterations = 1;
         private const int DefaultTableChurnIterations = 4;
         private const int DefaultClrInteropIterations = 1024;
         private const int TableChurnEntries = 128;
         private const int TableChurnCycles = 128;
         private const long ExpectedTableChurnResult = 11888;
+        private const int FibonacciInput = 22;
+        private const long ExpectedFibonacciResult = 17711;
 
         private const uint ScenarioStringHashSeed = 0x6D2B79F5u;
 
@@ -41,6 +44,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
             "TableGetSet",
             "NBody",
             "SpectralNorm",
+            "FibonacciRecursive",
             "TableChurn",
             "ClrInterop",
         };
@@ -138,7 +142,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
             if (string.IsNullOrWhiteSpace(scenario))
             {
                 throw new ArgumentException(
-                    "Usage: WallstopStudios.NovaSharp.PerfScenarios --scenario <ExecIncr|OneResultCall|CoroutineResume|TableGetSet|NBody|SpectralNorm|TableChurn|ClrInterop> [--iterations N] [--out PATH] [--warmup]"
+                    "Usage: WallstopStudios.NovaSharp.PerfScenarios --scenario <ExecIncr|OneResultCall|CoroutineResume|TableGetSet|NBody|SpectralNorm|FibonacciRecursive|TableChurn|ClrInterop> [--iterations N] [--out PATH] [--warmup]"
                 );
             }
 
@@ -207,6 +211,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 "TableGetSet" => DefaultTableGetSetIterations,
                 "NBody" => DefaultNBodyIterations,
                 "SpectralNorm" => DefaultSpectralNormIterations,
+                "FibonacciRecursive" => DefaultFibonacciRecursiveIterations,
                 "TableChurn" => DefaultTableChurnIterations,
                 "ClrInterop" => DefaultClrInteropIterations,
                 _ => throw new ArgumentException($"Unknown scenario '{scenario}'."),
@@ -223,6 +228,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 "TableGetSet" => RunTableGetSet(iterations),
                 "NBody" => RunNBody(iterations),
                 "SpectralNorm" => RunSpectralNorm(iterations),
+                "FibonacciRecursive" => RunFibonacciRecursive(iterations),
                 "TableChurn" => RunTableChurn(iterations),
                 "ClrInterop" => RunClrInterop(iterations),
                 _ => throw new ArgumentException($"Unknown scenario '{scenario}'."),
@@ -470,6 +476,34 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
             return CreateResult("SpectralNorm", iterations, total, stopwatch);
         }
 
+        private static ScenarioResult RunFibonacciRecursive(int iterations)
+        {
+            using LuaEngine engine = CreateEngine();
+            LuaChunk chunk = engine.Compile(FibonacciScript, "perf_fibonacci_recursive");
+            if (WarmupScenarios)
+            {
+                _ = chunk.Run();
+            }
+
+            long total = 0;
+            Stopwatch stopwatch = Stopwatch.StartNew();
+            for (int i = 0; i < iterations; i++)
+            {
+                long result = chunk.Run().AsInteger();
+                if (result != ExpectedFibonacciResult)
+                {
+                    throw new InvalidOperationException(
+                        "FibonacciRecursive returned an unexpected value."
+                    );
+                }
+
+                total += result;
+            }
+
+            stopwatch.Stop();
+            return CreateResult("FibonacciRecursive", iterations, total, stopwatch);
+        }
+
         private static ScenarioResult RunTableChurn(int iterations)
         {
             using LuaEngine engine = CreateEngine();
@@ -563,6 +597,17 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
             stopwatch.Stop();
             return CreateResult("ClrInterop", iterations, total, stopwatch);
         }
+
+        private static string FibonacciScript => $$"""
+            local function fib(n)
+                if n < 2 then
+                    return n
+                end
+                return fib(n - 1) + fib(n - 2)
+            end
+
+            return fib({{FibonacciInput}})
+            """;
 
         private static string TableChurnScript => $$"""
             local values = {}

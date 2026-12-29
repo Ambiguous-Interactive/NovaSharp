@@ -1,14 +1,14 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2081,
+  "total_snippets": 2082,
   "novasharp_only": 438,
-  "comparable": 1643,
+  "comparable": 1644,
   "by_version": {
     "5.1": 1047,
     "5.2": 789,
     "5.3": 1044,
-    "5.4": 1163,
-    "5.5": 1213
+    "5.4": 1164,
+    "5.5": 1214
   },
   "snippets": [
     {
@@ -23512,6 +23512,17 @@
         "5.1",
         "5.2",
         "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "CallStackItemPoolReuseTUnitTests/FunctionPropertyRoundTripsClosureAndClearsOnReset.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ProcessorExecution/CallStackItemPoolReuseTUnitTests.cs:33",
+      "test": "CallStackItemPoolReuseTUnitTests.FunctionPropertyRoundTripsClosureAndClearsOnReset",
+      "lua_versions": [
         "5.4",
         "5.5"
       ],

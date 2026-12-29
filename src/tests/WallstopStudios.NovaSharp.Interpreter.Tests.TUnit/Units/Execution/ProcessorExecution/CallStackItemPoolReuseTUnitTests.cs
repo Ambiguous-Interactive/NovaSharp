@@ -27,6 +27,28 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
     internal sealed class CallStackItemPoolReuseTUnitTests
     {
         [global::TUnit.Core.Test]
+        public async Task FunctionPropertyRoundTripsClosureAndClearsOnReset()
+        {
+            Script script = new(LuaCompatibilityVersion.Lua54, CoreModulePresets.Complete);
+            LuaValue function = script.DoString("return function() return 1 end");
+            CallStackItem frame = new() { Function = function };
+
+            await Assert
+                .That(frame.Function.Type)
+                .IsEqualTo(DataType.Function)
+                .ConfigureAwait(false);
+            await Assert
+                .That(frame.Function.Function)
+                .IsSameReferenceAs(function.Function)
+                .ConfigureAwait(false);
+
+            frame.Reset();
+
+            await Assert.That(frame.Function.IsNil).IsTrue().ConfigureAwait(false);
+            await Assert.That(frame.FunctionClosure).IsNull().ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
         public async Task ResetClearsManuallyPopulatedScopeWhenNoBeginFnRan()
         {
             CallStackItem frame = new()
