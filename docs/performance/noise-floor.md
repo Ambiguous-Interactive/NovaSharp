@@ -57,7 +57,12 @@ Measured on 2026-12-14 and refreshed on 2026-12-20 after the excluded-noise gate
   runs keep the stability gates and fail `NOISY` when the candidate differs
   beyond the allowed spread.
 - Scenario result JSON is hashed with timing keys stripped; differing digests
-  reject the comparison before the instruction gate is read.
+  reject the comparison before the instruction gate is read. The same result
+  carries `allocatedBytes`, a deterministic `GC.GetAllocatedBytesForCurrentThread()`
+  delta around the timed loop: candidates above the baseline by more than
+  `max(64 B, 0.1%)` fail as `REGRESSION`, while runs whose accepted baseline
+  predates the field report `n/a` until the baseline advances. This allocation
+  ratchet is independent of hosted-runner VM speed and load.
 
 ```bash
 dotnet build src/tooling/WallstopStudios.NovaSharp.PerfScenarios/WallstopStudios.NovaSharp.PerfScenarios.csproj -c Release
@@ -140,6 +145,11 @@ With a worst observed quiet spread of 0.0014%, the deterministic lane gates at:
   or less; 1.3002% at the documented 0.8002% spread), covering changes outside
   JIT-attributed methods, and refuses native baselines whose spread exceeds
   1.00%.
+- **Allocation gate:** candidate `allocatedBytes` may exceed the baseline by at
+  most `max(64 B, 0.1%)`. Hosted-runner wall-clock NovaSharp/NLua ratios varied
+  by up to 37% across identical-code captures from different runners, so the
+  durable self-ratchet is the deterministic instruction and allocation pair
+  rather than historical wall-clock ratios.
 
 ## Positive control: deliberate regression
 

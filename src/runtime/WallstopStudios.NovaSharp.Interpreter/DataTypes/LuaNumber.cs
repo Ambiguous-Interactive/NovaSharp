@@ -176,6 +176,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <param name="value">The double value to convert.</param>
         /// <param name="intValue">When successful, contains the integer value.</param>
         /// <returns>true if conversion succeeded; false otherwise.</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool TryConvertToInteger(double value, out long intValue)
         {
             // The guarded cast handles NaN and infinity through the ordered range check, and

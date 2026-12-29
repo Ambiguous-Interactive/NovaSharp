@@ -365,6 +365,25 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         }
 
         /// <summary>
+        /// Reads a cached node after the caller validated the table's structure version. The
+        /// structure-version match guarantees the node index is still in range and live, so only
+        /// the live-value check remains.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal bool TryGetValidatedNodeNonNilValue(int node, out LuaValue value)
+        {
+            Node[] nodes = _nodes;
+            if (nodes != null && !nodes[node].value.IsNil)
+            {
+                value = nodes[node].value;
+                return true;
+            }
+
+            value = default;
+            return false;
+        }
+
+        /// <summary>
         /// Updates an existing non-nil node index found through a cached string key and returns
         /// the node index for future cache hits.
         /// </summary>
@@ -432,6 +451,29 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 
                     return true;
                 }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Updates a cached live node after the caller validated the table's structure version.
+        /// The structure-version match guarantees the node index is in range and live, so only
+        /// the existing non-nil value check remains.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal bool TrySetValidatedExistingNodeNonNil(int node, in LuaValue value)
+        {
+            Node[] nodes = _nodes;
+            if (nodes != null && !nodes[node].value.IsNil)
+            {
+                value.CopyTo(ref nodes[node].value);
+                unchecked
+                {
+                    _version++;
+                }
+
+                return true;
             }
 
             return false;

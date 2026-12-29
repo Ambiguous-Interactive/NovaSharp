@@ -621,7 +621,7 @@ namespace NovaSharp
             {
                 if (args.TryGetSpan(out ReadOnlySpan<LuaValue> span))
                 {
-                    return callback(new LuaContext(this), span).ToDynValue(_script);
+                    return ValidateCallbackResult(callback(new LuaContext(this), span));
                 }
 
                 return InvokeCallbackNonSpan(callback, in args);
@@ -632,14 +632,29 @@ namespace NovaSharp
             }
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private LuaValue ValidateCallbackResult(LuaValue result)
+        {
+            // Scalars cannot carry an owning script; validate disposal without the interface
+            // ownership probe and ownership scan used for tables, functions, tuples, and userdata.
+            if (result.Type <= DataType.String)
+            {
+                _script.ThrowIfDisposed();
+                return result;
+            }
+
+            return result.ToDynValue(_script);
+        }
+
         [MethodImpl(MethodImplOptions.NoInlining)]
         private LuaValue InvokeCallbackNonSpan(LuaCallback callback, in CallbackArgumentsView args)
         {
             int count = args.Count;
             if (count == 0)
             {
-                return callback(new LuaContext(this), ReadOnlySpan<LuaValue>.Empty)
-                    .ToDynValue(_script);
+                return ValidateCallbackResult(
+                    callback(new LuaContext(this), ReadOnlySpan<LuaValue>.Empty)
+                );
             }
 
             using PooledResource<LuaValue[]> pooled = SystemArrayPool<LuaValue>.Get(
@@ -651,8 +666,9 @@ namespace NovaSharp
                 values[i] = args[i];
             }
 
-            return callback(new LuaContext(this), new ReadOnlySpan<LuaValue>(values, 0, count))
-                .ToDynValue(_script);
+            return ValidateCallbackResult(
+                callback(new LuaContext(this), new ReadOnlySpan<LuaValue>(values, 0, count))
+            );
         }
 
         /// <summary>

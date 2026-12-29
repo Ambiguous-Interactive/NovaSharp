@@ -54,9 +54,11 @@ scenarios (`ExecIncr`, `OneResultCall`, `CoroutineResume`, `TableGetSet`,
 `src/tooling/WallstopStudios.NovaSharp.PerfScenarios` and are compared with
 `scripts/benchmarks/instruction-deltas.py --enforce`; the measured spread,
 null-arm difference, and gate threshold live in
-[`docs/performance/noise-floor.md`](performance/noise-floor.md). The same saved
-binary output directories can be compared on wall clock with
-`scripts/benchmarks/ab-arms.py` when a timed A/B is still needed.
+[`docs/performance/noise-floor.md`](performance/noise-floor.md). Each scenario
+result also records a deterministic thread-allocation delta gated alongside the
+instruction count, so the durable hosted-runner ratchet does not depend on VM
+speed or load. The same saved binary output directories can be compared on wall
+clock with `scripts/benchmarks/ab-arms.py` when a timed A/B is still needed.
 
 ### Comparison Runs
 

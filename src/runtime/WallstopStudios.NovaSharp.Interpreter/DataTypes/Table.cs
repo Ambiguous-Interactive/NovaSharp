@@ -1056,13 +1056,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal bool TryGetCachedNodeNonNilValue(int node, out LuaValue value)
         {
-            return _storage.TryGetNodeNonNilValue(node, out value);
+            return _storage.TryGetValidatedNodeNonNilValue(node, out value);
         }
 
         /// <summary>
         /// Updates the value at a cached string node index while preserving ownership, length,
         /// mutation-version, and nil-entry bookkeeping.
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal bool TrySetExistingStringNode(int node, in LuaValue value)
         {
             // A plain non-nil scalar write keeps structure, length, and nil bookkeeping
@@ -1075,7 +1076,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 && _nilEntryCount == 0
             )
             {
-                return _storage.TrySetExistingNodeNonNil(node, in value);
+                return _storage.TrySetValidatedExistingNodeNonNil(node, in value);
             }
 
             return TrySetExistingStringNodeSlow(node, in value);

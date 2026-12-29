@@ -6276,7 +6276,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             return instructionPtr;
         }
 
-        [MethodImpl(MethodImplOptions.NoInlining)]
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private int ExecBinaryLiteralAdd(in Instruction i, int instructionPtr)
         {
             ref LuaValue left = ref _valueStack.PeekReference();
@@ -6310,23 +6310,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         {
             ref LuaValue left = ref _valueStack.PeekReference();
             ref readonly LuaValue right = ref _code.GetValueReferenceAt(i.ValueIndex);
-            if (left.IsInteger && right.IsInteger && !_script.Options.IsFloatOnlyArithmetic)
-            {
-                left.OverwriteInteger(unchecked(left.IntegerPayload - right.IntegerPayload));
-                return instructionPtr;
-            }
-
-            return ExecBinaryLiteralSubNonInteger(in i, instructionPtr);
-        }
-
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private int ExecBinaryLiteralSubNonInteger(in Instruction i, int instructionPtr)
-        {
-            ref LuaValue left = ref _valueStack.PeekReference();
-            ref readonly LuaValue right = ref _code.GetValueReferenceAt(i.ValueIndex);
             if (left.Type == DataType.Number && right.Type == DataType.Number)
             {
-                left.OverwriteFloat(left.Number - right.Number);
+                if (left.IsInteger && right.IsInteger && !_script.Options.IsFloatOnlyArithmetic)
+                {
+                    left.OverwriteInteger(unchecked(left.IntegerPayload - right.IntegerPayload));
+                }
+                else
+                {
+                    left.OverwriteFloat(left.Number - right.Number);
+                }
+
                 return instructionPtr;
             }
 
@@ -6895,18 +6889,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         {
             ref LuaValue right = ref _valueStack.PeekReference(0);
             ref LuaValue left = ref _valueStack.PeekReference(1);
-            if (right.IsInteger && left.IsInteger && !_script.Options.IsFloatOnlyArithmetic)
-            {
-                left.OverwriteInteger(unchecked(left.IntegerPayload + right.IntegerPayload));
-                _valueStack.RemoveLastDeferred(1);
-                return instructionPtr;
-            }
-
             if (left.Type == DataType.Number && right.Type == DataType.Number)
             {
-                // One float operand (or the Lua 5.1/5.2 float-only profile) produces a float
-                // result; the integer payloads convert exactly like LuaNumber.Add.
-                left.OverwriteFloat(left.Number + right.Number);
+                if (left.IsInteger && right.IsInteger && !_script.Options.IsFloatOnlyArithmetic)
+                {
+                    left.OverwriteInteger(unchecked(left.IntegerPayload + right.IntegerPayload));
+                }
+                else
+                {
+                    left.OverwriteFloat(left.Number + right.Number);
+                }
+
                 _valueStack.RemoveLastDeferred(1);
                 return instructionPtr;
             }
@@ -6939,20 +6932,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             throw ScriptRuntimeException.ArithmeticOnNonNumber(l, r);
         }
 
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private int ExecSub(in Instruction i, int instructionPtr)
         {
             ref LuaValue right = ref _valueStack.PeekReference(0);
             ref LuaValue left = ref _valueStack.PeekReference(1);
-            if (right.IsInteger && left.IsInteger && !_script.Options.IsFloatOnlyArithmetic)
-            {
-                left.OverwriteInteger(unchecked(left.IntegerPayload - right.IntegerPayload));
-                _valueStack.RemoveLastDeferred(1);
-                return instructionPtr;
-            }
-
             if (left.Type == DataType.Number && right.Type == DataType.Number)
             {
-                left.OverwriteFloat(left.Number - right.Number);
+                if (left.IsInteger && right.IsInteger && !_script.Options.IsFloatOnlyArithmetic)
+                {
+                    left.OverwriteInteger(unchecked(left.IntegerPayload - right.IntegerPayload));
+                }
+                else
+                {
+                    left.OverwriteFloat(left.Number - right.Number);
+                }
+
                 _valueStack.RemoveLastDeferred(1);
                 return instructionPtr;
             }
@@ -6985,20 +6980,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             throw ScriptRuntimeException.ArithmeticOnNonNumber(l, r);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private int ExecMul(in Instruction i, int instructionPtr)
         {
             ref LuaValue right = ref _valueStack.PeekReference(0);
             ref LuaValue left = ref _valueStack.PeekReference(1);
-            if (right.IsInteger && left.IsInteger && !_script.Options.IsFloatOnlyArithmetic)
-            {
-                left.OverwriteInteger(unchecked(left.IntegerPayload * right.IntegerPayload));
-                _valueStack.RemoveLastDeferred(1);
-                return instructionPtr;
-            }
-
             if (left.Type == DataType.Number && right.Type == DataType.Number)
             {
-                left.OverwriteFloat(left.Number * right.Number);
+                if (left.IsInteger && right.IsInteger && !_script.Options.IsFloatOnlyArithmetic)
+                {
+                    left.OverwriteInteger(unchecked(left.IntegerPayload * right.IntegerPayload));
+                }
+                else
+                {
+                    left.OverwriteFloat(left.Number * right.Number);
+                }
+
                 _valueStack.RemoveLastDeferred(1);
                 return instructionPtr;
             }
@@ -7031,6 +7028,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             throw ScriptRuntimeException.ArithmeticOnNonNumber(l, r);
         }
 
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private int ExecMod(in Instruction i, int instructionPtr)
         {
             ref LuaValue right = ref _valueStack.PeekReference(0);
@@ -7096,6 +7094,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             throw ScriptRuntimeException.ArithmeticOnNonNumber(l, r);
         }
 
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private int ExecDiv(in Instruction i, int instructionPtr)
         {
             ref LuaValue right = ref _valueStack.PeekReference(0);
