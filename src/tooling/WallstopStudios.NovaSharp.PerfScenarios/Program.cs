@@ -38,7 +38,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
         private const long ExpectedTableIntFillResult = 4727808;
         private const int TowerOfHanoiDisks = 4;
         private const int TowerOfHanoiRounds = 1000;
-        private const long ExpectedTowerOfHanoiResult = 500500;
+        private const long ExpectedTowerOfHanoiResult = 16000;
 
         private const uint ScenarioStringHashSeed = 0x6D2B79F5u;
 
@@ -714,19 +714,20 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
             """;
 
         private static string TowerOfHanoiScript => $$"""
+            local moves = 0
             function move(n, src, dst, via)
                 if n > 0 then
                     move(n - 1, src, via, dst)
                     move(n - 1, via, dst, src)
+                else
+                    moves = moves + 1
                 end
             end
 
-            local total = 0
             for i = 1, {{TowerOfHanoiRounds}} do
                 move({{TowerOfHanoiDisks}}, 1, 2, 3)
-                total = total + i
             end
-            return total
+            return moves
             """;
 
         private const string NBodyScript = """

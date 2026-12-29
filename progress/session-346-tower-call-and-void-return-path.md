@@ -19,8 +19,9 @@ temporary `LuaValue` struct copy/write-barrier helper costs.
   so booleans and void returns avoid temporary `LuaValue` struct copies and
   write-barrier helpers.
 - Add the deterministic `TowerOfHanoi` scenario (1,000 recursive four-argument
-  disk-move traversals, expected `500500`) to the perf runner and
-  instruction-count harness; the harness now covers eleven scenarios.
+  disk-move traversals with leaves counted in the checked result, expected
+  `16000`) to the perf runner and instruction-count harness; the harness now
+  covers eleven scenarios.
 - Add a cross-version Lua fixture and C# test covering exact four-argument
   calls, missing/extra arguments, multi-return expansion, varargs fallback,
   recursive void returns, and boolean comparison stores across plain, sandboxed,
@@ -39,7 +40,7 @@ runs, B=1 run):
 | `CoroutineResume` | 7,980,570 | 7,980,258 | −0.004% | −0.056% | −0.459% | **PASS** |
 | `TableGetSet` | 17,793,285 | 17,793,293 | +0.000% | +0.015% | +0.478% | **PASS** |
 | `TableIntFillIter` | 12,951,445 | 12,951,477 | +0.000% | −0.019% | −0.479% | **PASS** |
-| `TowerOfHanoi` | 48,428,357 | 46,707,365 | **−3.554%** | −3.547% | −0.130% | **IMPROVEMENT** |
+| `TowerOfHanoi` | 52,752,203 | 51,031,211 | **−3.262%** | −3.260% | −0.140% | **IMPROVEMENT** |
 | `NBody` | 12,343,814 | 12,342,839 | −0.008% | −0.026% | −0.056% | **PASS** |
 | `SpectralNorm` | 98,909,580 | 98,909,273 | −0.000% | −0.000% | −0.241% | **PASS** |
 | `FibonacciRecursive` | 53,617,142 | 53,559,837 | −0.107% | −0.104% | +0.024% | **PASS** |
