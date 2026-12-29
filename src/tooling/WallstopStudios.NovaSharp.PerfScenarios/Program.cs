@@ -21,6 +21,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
         private const int DefaultOneResultCallIterations = 4096;
         private const int DefaultCoroutineResumeIterations = 4096;
         private const int DefaultTableGetSetIterations = 256;
+        private const int DefaultTableIntFillIterations = 4;
         private const int DefaultNBodyIterations = 1;
         private const int DefaultSpectralNormIterations = 1;
         private const int DefaultFibonacciRecursiveIterations = 1;
@@ -31,6 +32,9 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
         private const long ExpectedTableChurnResult = 11888;
         private const int FibonacciInput = 22;
         private const long ExpectedFibonacciResult = 17711;
+        private const int TableIntFillEntries = 512;
+        private const int TableIntFillPasses = 12;
+        private const long ExpectedTableIntFillResult = 4727808;
 
         private const uint ScenarioStringHashSeed = 0x6D2B79F5u;
 
@@ -42,6 +46,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
             "OneResultCall",
             "CoroutineResume",
             "TableGetSet",
+            "TableIntFillIter",
             "NBody",
             "SpectralNorm",
             "FibonacciRecursive",
@@ -142,7 +147,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
             if (string.IsNullOrWhiteSpace(scenario))
             {
                 throw new ArgumentException(
-                    "Usage: WallstopStudios.NovaSharp.PerfScenarios --scenario <ExecIncr|OneResultCall|CoroutineResume|TableGetSet|NBody|SpectralNorm|FibonacciRecursive|TableChurn|ClrInterop> [--iterations N] [--out PATH] [--warmup]"
+                    "Usage: WallstopStudios.NovaSharp.PerfScenarios --scenario <ExecIncr|OneResultCall|CoroutineResume|TableGetSet|TableIntFillIter|NBody|SpectralNorm|FibonacciRecursive|TableChurn|ClrInterop> [--iterations N] [--out PATH] [--warmup]"
                 );
             }
 
@@ -209,6 +214,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 "OneResultCall" => DefaultOneResultCallIterations,
                 "CoroutineResume" => DefaultCoroutineResumeIterations,
                 "TableGetSet" => DefaultTableGetSetIterations,
+                "TableIntFillIter" => DefaultTableIntFillIterations,
                 "NBody" => DefaultNBodyIterations,
                 "SpectralNorm" => DefaultSpectralNormIterations,
                 "FibonacciRecursive" => DefaultFibonacciRecursiveIterations,
@@ -226,6 +232,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 "OneResultCall" => RunOneResultCall(iterations),
                 "CoroutineResume" => RunCoroutineResume(iterations),
                 "TableGetSet" => RunTableGetSet(iterations),
+                "TableIntFillIter" => RunTableIntFillIter(iterations),
                 "NBody" => RunNBody(iterations),
                 "SpectralNorm" => RunSpectralNorm(iterations),
                 "FibonacciRecursive" => RunFibonacciRecursive(iterations),
@@ -504,6 +511,34 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
             return CreateResult("FibonacciRecursive", iterations, total, stopwatch);
         }
 
+        private static ScenarioResult RunTableIntFillIter(int iterations)
+        {
+            using LuaEngine engine = CreateEngine();
+            LuaChunk chunk = engine.Compile(TableIntFillScript, "perf_table_int_fill");
+            if (WarmupScenarios)
+            {
+                _ = chunk.Run();
+            }
+
+            long total = 0;
+            Stopwatch stopwatch = Stopwatch.StartNew();
+            for (int i = 0; i < iterations; i++)
+            {
+                long result = chunk.Run().AsInteger();
+                if (result != ExpectedTableIntFillResult)
+                {
+                    throw new InvalidOperationException(
+                        "TableIntFillIter returned an unexpected value."
+                    );
+                }
+
+                total += result;
+            }
+
+            stopwatch.Stop();
+            return CreateResult("TableIntFillIter", iterations, total, stopwatch);
+        }
+
         private static ScenarioResult RunTableChurn(int iterations)
         {
             using LuaEngine engine = CreateEngine();
@@ -607,6 +642,22 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
             end
 
             return fib({{FibonacciInput}})
+            """;
+
+        private static string TableIntFillScript => $$"""
+            local values = {}
+            for i = 1, {{TableIntFillEntries}} do
+                values[i] = i * 3
+            end
+
+            local sum = 0
+            for pass = 1, {{TableIntFillPasses}} do
+                for i = 1, {{TableIntFillEntries}} do
+                    sum = sum + values[i]
+                end
+            end
+
+            return sum
             """;
 
         private static string TableChurnScript => $$"""

@@ -55,6 +55,20 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.Scopes
         }
 
         /// <summary>
+        /// Gets a readonly reference to a slot's current value without copying the LuaValue.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static ref readonly LuaValue GetValueReference(ref ValueSlot slot)
+        {
+            if (slot._capturedCell == null)
+            {
+                return ref slot._inlineValue;
+            }
+
+            return ref slot._capturedCell.ValueReference;
+        }
+
+        /// <summary>
         /// Activates the local and assigns its value.
         /// </summary>
         /// <remarks>
@@ -74,6 +88,40 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.Scopes
             {
                 _capturedCell.SetValue(in value);
             }
+        }
+
+        /// <summary>
+        /// Replaces the slot with a fresh inline value and drops any captured-cell link, matching
+        /// per-iteration loop variable semantics without a struct copy write barrier.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal void AssignFresh(in LuaValue value)
+        {
+            _capturedCell = null;
+            _isActive = true;
+            value.CopyTo(ref _inlineValue);
+        }
+
+        /// <summary>
+        /// Replaces the slot with a fresh integer value and drops any captured-cell link.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal void AssignFreshInteger(long value)
+        {
+            _capturedCell = null;
+            _isActive = true;
+            LuaValue.CopyIntegerTo(ref _inlineValue, value);
+        }
+
+        /// <summary>
+        /// Replaces the slot with a fresh floating-point value and drops any captured-cell link.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal void AssignFreshNumber(double value)
+        {
+            _capturedCell = null;
+            _isActive = true;
+            LuaValue.CopyFloatTo(ref _inlineValue, value);
         }
 
         /// <summary>
@@ -131,6 +179,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.Scopes
         {
             get { return _value; }
             set { _value = value; }
+        }
+
+        /// <summary>Gets a readonly reference to this cell's value.</summary>
+        internal ref readonly LuaValue ValueReference
+        {
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            get { return ref _value; }
         }
 
         /// <summary>

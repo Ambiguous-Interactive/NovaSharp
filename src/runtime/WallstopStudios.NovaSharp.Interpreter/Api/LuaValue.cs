@@ -79,6 +79,34 @@ namespace NovaSharp
         }
 
         /// <summary>
+        /// Writes an integer value into a destination slot without constructing a temporary wrapper
+        /// or testing a null object reference.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static void CopyIntegerTo(ref LuaValue destination, long value)
+        {
+            ref MutableLayout target = ref Unsafe.As<LuaValue, MutableLayout>(ref destination);
+            target.numberBits = value;
+            target.objectValue = null;
+            target.type = DataType.Number;
+            target.isInteger = true;
+        }
+
+        /// <summary>
+        /// Writes a float value into a destination slot without constructing a temporary wrapper
+        /// or testing a null object reference.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static void CopyFloatTo(ref LuaValue destination, double value)
+        {
+            ref MutableLayout target = ref Unsafe.As<LuaValue, MutableLayout>(ref destination);
+            target.numberBits = BitConverter.DoubleToInt64Bits(value);
+            target.objectValue = null;
+            target.type = DataType.Number;
+            target.isInteger = false;
+        }
+
+        /// <summary>
         /// Overwrites a known numeric slot with a float subtype payload.
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
