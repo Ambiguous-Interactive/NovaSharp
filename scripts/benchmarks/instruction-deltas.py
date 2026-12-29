@@ -39,6 +39,7 @@ SCENARIOS = (
     "TableGetSet",
     "NBody",
     "SpectralNorm",
+    "TableChurn",
     "ClrInterop",
 )
 DEFAULT_RUNS = 4

@@ -1,14 +1,14 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2079,
+  "total_snippets": 2081,
   "novasharp_only": 438,
-  "comparable": 1641,
+  "comparable": 1643,
   "by_version": {
-    "5.1": 1045,
-    "5.2": 787,
-    "5.3": 1042,
-    "5.4": 1161,
-    "5.5": 1211
+    "5.1": 1047,
+    "5.2": 789,
+    "5.3": 1044,
+    "5.4": 1163,
+    "5.5": 1213
   },
   "snippets": [
     {
@@ -23480,6 +23480,34 @@
       "path": "TableIteratorsModuleTUnitTests/NextTraversalRemainsStableAcrossNestedCalls.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/TableIteratorsModuleTUnitTests.cs:157",
       "test": "TableIteratorsModuleTUnitTests.NextTraversalRemainsStableAcrossNestedCalls",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "TableModuleTUnitTests/TableInsertRemoveChurnPreservesLengthsAndOrder.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/TableModuleTUnitTests.cs:795",
+      "test": "TableModuleTUnitTests.TableInsertRemoveChurnPreservesLengthsAndOrder",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "TableModuleTUnitTests/CachedLengthMaintainsBorderAcrossTailAndInteriorWrites.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/TableModuleTUnitTests.cs:909",
+      "test": "TableModuleTUnitTests.CachedLengthMaintainsBorderAcrossTailAndInteriorWrites",
       "lua_versions": [
         "5.1",
         "5.2",
