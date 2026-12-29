@@ -3990,6 +3990,92 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     }
                 }
             }
+            else if (symbols.Length == numargs && (numargs == 3 || numargs == 4))
+            {
+                ExecArgsFixedMany(frame, in instruction, numargs);
+                return;
+            }
+
+            ExecArgsGeneral(frame, in instruction, numargs);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void ExecArgsFixedMany(CallStackItem frame, in Instruction instruction, int numargs)
+        {
+            SymbolRef[] symbols = instruction.SymbolList;
+            if (!symbols[numargs - 1].IsVarArgs)
+            {
+                ref readonly LuaValue lastArgument = ref _valueStack.PeekReference();
+                if (numargs == 3)
+                {
+                    ref readonly LuaValue secondArgument = ref _valueStack.PeekReference(1);
+                    ref readonly LuaValue firstArgument = ref _valueStack.PeekReference(2);
+                    if (
+                        firstArgument.Type != DataType.Tuple
+                        && firstArgument.Type != DataType.Void
+                        && secondArgument.Type != DataType.Tuple
+                        && secondArgument.Type != DataType.Void
+                        && lastArgument.Type != DataType.Tuple
+                        && lastArgument.Type != DataType.Void
+                    )
+                    {
+#if DEBUG
+                        for (int assertIndex = 0; assertIndex < 3; assertIndex++)
+                        {
+                            System.Diagnostics.Debug.Assert(!symbols[assertIndex].IsToBeClosed);
+                            System.Diagnostics.Debug.Assert(
+                                frame.ToBeClosedIndices == null
+                                    || !frame.ToBeClosedIndices.Contains(
+                                        symbols[assertIndex].IndexValue
+                                    )
+                            );
+                        }
+#endif
+                        ValueSlot[] scope = frame.LocalScope;
+                        scope[symbols[0].IndexValue].Assign(in firstArgument);
+                        scope[symbols[1].IndexValue].Assign(in secondArgument);
+                        scope[symbols[2].IndexValue].Assign(in lastArgument);
+                        return;
+                    }
+
+                    ExecArgsGeneral(frame, in instruction, numargs: 3);
+                    return;
+                }
+
+                ref readonly LuaValue thirdArgument = ref _valueStack.PeekReference(1);
+                ref readonly LuaValue secondArgument4 = ref _valueStack.PeekReference(2);
+                ref readonly LuaValue firstArgument4 = ref _valueStack.PeekReference(3);
+                if (
+                    firstArgument4.Type != DataType.Tuple
+                    && firstArgument4.Type != DataType.Void
+                    && secondArgument4.Type != DataType.Tuple
+                    && secondArgument4.Type != DataType.Void
+                    && thirdArgument.Type != DataType.Tuple
+                    && thirdArgument.Type != DataType.Void
+                    && lastArgument.Type != DataType.Tuple
+                    && lastArgument.Type != DataType.Void
+                )
+                {
+#if DEBUG
+                    for (int assertIndex = 0; assertIndex < 4; assertIndex++)
+                    {
+                        System.Diagnostics.Debug.Assert(!symbols[assertIndex].IsToBeClosed);
+                        System.Diagnostics.Debug.Assert(
+                            frame.ToBeClosedIndices == null
+                                || !frame.ToBeClosedIndices.Contains(
+                                    symbols[assertIndex].IndexValue
+                                )
+                        );
+                    }
+#endif
+                    ValueSlot[] scope = frame.LocalScope;
+                    scope[symbols[0].IndexValue].Assign(in firstArgument4);
+                    scope[symbols[1].IndexValue].Assign(in secondArgument4);
+                    scope[symbols[2].IndexValue].Assign(in thirdArgument);
+                    scope[symbols[3].IndexValue].Assign(in lastArgument);
+                    return;
+                }
+            }
 
             ExecArgsGeneral(frame, in instruction, numargs);
         }
