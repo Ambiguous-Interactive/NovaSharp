@@ -47,6 +47,51 @@ namespace NovaSharp
         }
 
         /// <summary>
+        /// Overwrites the numeric payload of this value in place.
+        /// </summary>
+        /// <remarks>
+        /// The caller must already own a <see cref="DataType.Number"/> slot with a null reference
+        /// payload, as established by the arithmetic fast paths. Rewriting only the payload and
+        /// subtype avoids materializing a temporary <see cref="LuaValue"/> and re-clearing the
+        /// unchanged type and reference fields on every operator.
+        /// </remarks>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal void OverwriteNumber(LuaNumber number)
+        {
+            ref MutableLayout target = ref Unsafe.As<LuaValue, MutableLayout>(
+                ref Unsafe.AsRef(in this)
+            );
+            target.numberBits = number.RawBits;
+            target.isInteger = number.IsInteger;
+        }
+
+        /// <summary>
+        /// Overwrites a known numeric slot with an integer subtype payload.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal void OverwriteInteger(long value)
+        {
+            ref MutableLayout target = ref Unsafe.As<LuaValue, MutableLayout>(
+                ref Unsafe.AsRef(in this)
+            );
+            target.numberBits = value;
+            target.isInteger = true;
+        }
+
+        /// <summary>
+        /// Overwrites a known numeric slot with a float subtype payload.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal void OverwriteFloat(double value)
+        {
+            ref MutableLayout target = ref Unsafe.As<LuaValue, MutableLayout>(
+                ref Unsafe.AsRef(in this)
+            );
+            target.numberBits = BitConverter.DoubleToInt64Bits(value);
+            target.isInteger = false;
+        }
+
+        /// <summary>
         /// Copies this value into an existing slot, writing the scalar payload and type fields
         /// directly and emitting a GC write barrier only when the source carries a reference.
         /// </summary>
@@ -202,6 +247,7 @@ namespace NovaSharp
         /// </summary>
         internal double Number
         {
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             get
             {
                 return _isInteger
@@ -274,7 +320,18 @@ namespace NovaSharp
         /// </summary>
         internal Table Table
         {
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             get { return _object as Table; }
+        }
+
+        /// <summary>
+        /// Gets the table payload when the caller has already verified <see cref="Type"/> is
+        /// <see cref="DataType.Table"/>, avoiding a redundant runtime cast on hot paths.
+        /// </summary>
+        internal Table TableUnchecked
+        {
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            get { return Unsafe.As<Table>(_object); }
         }
 
         /// <summary>
@@ -333,6 +390,7 @@ namespace NovaSharp
         /// <summary>
         /// Gets the Lua number as a double.
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public double AsNumber()
         {
             if (_type != DataType.Number)
@@ -586,6 +644,7 @@ namespace NovaSharp
         /// </summary>
         /// <param name="value">The number value.</param>
         /// <returns>A <see cref="LuaValue"/> representing the number.</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static LuaValue FromNumber(double value)
         {
             return NewNumber(value);

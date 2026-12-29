@@ -130,6 +130,48 @@ return x, a, b"
 
         [Test]
         [AllLuaVersions]
+        public async Task NumericForAndNamedFieldWrites(LuaCompatibilityVersion version)
+        {
+            const string expected = "ok";
+            LuaFixtureHelper fixtures =
+                LuaFixtureHelper.ForCallingTest<CompilerDispatchFoldingTUnitTests>();
+
+            Script plain = new(version, CoreModulePresets.Complete);
+            List<string> plainOutput = new();
+            plain.Options.DebugPrint = plainOutput.Add;
+            LuaValue plainResult = fixtures.RunFixture(plain);
+
+            Script instrumented = new(version, CoreModulePresets.Complete);
+            List<string> instrumentedOutput = new();
+            instrumented.Options.DebugPrint = instrumentedOutput.Add;
+            instrumented.Options.Sandbox = new SandboxOptions { MaxInstructions = 1_000_000 };
+            LuaValue instrumentedResult = fixtures.RunFixture(instrumented);
+
+            Script debuggerInstrumented = new(version, CoreModulePresets.Complete);
+            List<string> debuggerOutput = new();
+            debuggerInstrumented.Options.DebugPrint = debuggerOutput.Add;
+            debuggerInstrumented.AttachDebugger(new SteppingDebugger());
+            LuaValue debuggerResult = fixtures.RunFixture(debuggerInstrumented);
+
+            await Assert.That(plainResult.String).IsEqualTo(expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", plainOutput))
+                .IsEqualTo(expected)
+                .ConfigureAwait(false);
+            await Assert.That(instrumentedResult.String).IsEqualTo(expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", instrumentedOutput))
+                .IsEqualTo(expected)
+                .ConfigureAwait(false);
+            await Assert.That(debuggerResult.String).IsEqualTo(expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", debuggerOutput))
+                .IsEqualTo(expected)
+                .ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
         public async Task IfWithoutElseHasNoFallthroughJump(LuaCompatibilityVersion version)
         {
             Script script = new(version, CoreModulePresets.Complete);

@@ -815,6 +815,40 @@ internal sealed class LuaNumberTUnitTests
         await Assert.That(success).IsFalse().ConfigureAwait(false);
     }
 
+    [Test]
+    public async Task TryConvertToIntegerHandlesBoundariesAndSpecialValues()
+    {
+        (double Value, bool ExpectedSuccess, long ExpectedValue)[] cases =
+        {
+            (0.0, true, 0L),
+            (-0.0, false, 0L),
+            (42.0, true, 42L),
+            (-42.0, true, -42L),
+            (42.5, false, 0L),
+            (double.NaN, false, 0L),
+            (double.PositiveInfinity, false, 0L),
+            (double.NegativeInfinity, false, 0L),
+            ((double)long.MinValue, true, long.MinValue),
+            (9223372036854775808.0, false, 0L),
+            (4611686018427387904.0, true, 4611686018427387904L),
+        };
+
+        foreach ((double value, bool expectedSuccess, long expectedValue) in cases)
+        {
+            bool success = LuaNumber.TryConvertToInteger(value, out long actual);
+            await Assert
+                .That(success)
+                .IsEqualTo(expectedSuccess)
+                .Because("TryConvertToInteger success")
+                .ConfigureAwait(false);
+            await Assert
+                .That(actual)
+                .IsEqualTo(expectedValue)
+                .Because("TryConvertToInteger value")
+                .ConfigureAwait(false);
+        }
+    }
+
     // Operators
 
     [Test]

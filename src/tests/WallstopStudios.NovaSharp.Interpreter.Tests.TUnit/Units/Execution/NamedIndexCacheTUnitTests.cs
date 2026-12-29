@@ -31,15 +31,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
             await Assert.That(hit.String).IsEqualTo("one").ConfigureAwait(false);
             await Assert.That(cache.TryGet(5, 1, first, out _)).IsFalse().ConfigureAwait(false);
 
-            // Choose a second table whose direct-mapped slot differs from first so the assertion
-            // does not depend on process-wide ReferenceId spacing.
-            int firstSlot = CacheSlot(5, 0, first);
+            // Choose a second table whose cache set differs from first so the assertion does
+            // not depend on process-wide ReferenceId spacing.
+            int firstSet = CacheSet(5, 0, first);
             Table second;
             do
             {
                 second = new Table(script);
                 second.Set("field", LuaValue.NewString("two"));
-            } while (CacheSlot(5, 0, second) == firstSlot);
+            } while (CacheSet(5, 0, second) == firstSet);
             int secondNode = NodeOf(second, "field");
             await Assert.That(cache.TryGet(5, 0, second, out _)).IsFalse().ConfigureAwait(false);
 
@@ -187,13 +187,47 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
             await Assert.That(cache.TryGetNode(9, 0, table, out _)).IsFalse().ConfigureAwait(false);
         }
 
-        private static int CacheSlot(int instructionIndex, int valueIndex, Table table)
+        [global::TUnit.Core.Test]
+        public async Task CacheRetainsTwoEntriesInTheSameTwoWaySet()
+        {
+            Script script = new(LuaCompatibilityVersion.Lua54, CoreModulePresets.Complete);
+            NamedIndexCache cache = new();
+            Table table = new(script);
+            table.Set("first", LuaValue.NewInteger(1));
+            table.Set("second", LuaValue.NewInteger(2));
+            int firstNode = NodeOf(table, "first");
+            int secondNode = NodeOf(table, "second");
+
+            const int firstInstruction = 5;
+            int firstSet = CacheSet(firstInstruction, 0, table);
+            int secondInstruction = firstInstruction + 1;
+            while (CacheSet(secondInstruction, 0, table) != firstSet)
+            {
+                secondInstruction++;
+            }
+
+            cache.Store(firstInstruction, 0, table, firstNode);
+            cache.Store(secondInstruction, 0, table, secondNode);
+
+            await Assert
+                .That(cache.TryGet(firstInstruction, 0, table, out LuaValue firstHit))
+                .IsTrue()
+                .ConfigureAwait(false);
+            await Assert.That(firstHit.Number).IsEqualTo(1d).ConfigureAwait(false);
+            await Assert
+                .That(cache.TryGet(secondInstruction, 0, table, out LuaValue secondHit))
+                .IsTrue()
+                .ConfigureAwait(false);
+            await Assert.That(secondHit.Number).IsEqualTo(2d).ConfigureAwait(false);
+        }
+
+        private static int CacheSet(int instructionIndex, int valueIndex, Table table)
         {
             uint hash =
                 ((uint)instructionIndex * 397u)
                 ^ ((uint)valueIndex * 17u)
                 ^ ((uint)table.ReferenceId * 31u);
-            return (int)(hash & 511u);
+            return (int)(hash & 255u);
         }
 
         private static int NodeOf(Table table, string key)
