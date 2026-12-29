@@ -296,6 +296,11 @@ python3 scripts/benchmarks/instruction-deltas.py \
 python3 scripts/benchmarks/instruction-deltas.py --self-test
 ```
 
+When arm A was built before a scenario was added to the runner, pass the shared
+set explicitly, for example
+`--scenarios ExecIncr OneResultCall CoroutineResume TableGetSet`; once both arms
+support all deterministic scenarios, keep the default full set.
+
 The `.github/workflows/instruction-count.yml` lane runs nightly and on manual
 dispatch, uploads `instruction-deltas.md` and pruned profile caches, and can
 build a supplied `baseline_ref` as arm A; an empty manual input runs a marked

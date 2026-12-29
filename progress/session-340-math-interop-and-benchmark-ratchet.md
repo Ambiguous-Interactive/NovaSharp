@@ -53,7 +53,9 @@ behavior and the netstandard2.1/Unity constraints.
   accepted baseline predates newly added scenarios, the workflow keeps shared
   scenarios regression-gated, runs new scenarios through a marked null-arm
   stability check, and advances the accepted baseline only after the passing
-  run; later runs gate the full set. Hosted Phase A0 timing remains
+  run; later runs gate the full set. A candidate that drops an accepted baseline
+  scenario fails before reporting, and partial/completed reports are written
+  and uploaded even when a gate fails. Hosted Phase A0 timing remains
   tolerance-gated because runner VMs vary, while the injected table-allocation
   baseline is refreshed from passing main-branch artifacts.
 - **Tests and fixture.** Added a boundary matrix for
@@ -114,7 +116,9 @@ chunks (`NBody Compile` 475,676 → 184,746 B/op, `SpectralNorm Execute`
   check, documentation/naming/spelling audit refreshes, fixture catalog,
   branding, namespace alignment, tooling consistency, PLAN hygiene, VM
   hot-path allocation and suppression checks, yamllint, actionlint, skill
-  metadata, Liquid syntax).
+  metadata, Liquid syntax). Review follow-up edits to the workflow and README
+  were revalidated with `bash ./scripts/dev/pre-commit.sh --lint-yaml-actions`
+  and Markdown format/link checks.
 - `not run`: Unity Mono/IL2CPP player measurements remain blocked on
   [#294](https://github.com/Ambiguous-Interactive/NovaSharp/issues/294).
 
@@ -127,3 +131,11 @@ chunks (`NBody Compile` 475,676 → 184,746 B/op, `SpectralNorm Execute`
 - Phase A0 baseline refresh remains a reviewed step from a passing hosted
   artifact rather than an automatic write-back to `main`; the deterministic
   instruction-count lane is the durable self-ratchet for hot-path instructions.
+- The Phase A0 refresh covers the 50 comparison compile/cached-compile/execute
+  and interop rows. The three Session 171 table-construction/fill chunk rows
+  (table constructor, 32-entry int fill, and 3-field table chunks) are not
+  Phase A0 scoreboard scenarios and remain unguarded in CI; deterministic
+  allocation budgets for them are tracked in
+  [#515](https://github.com/Ambiguous-Interactive/NovaSharp/issues/515).
+  `new Script()` is guarded by
+  `AllocationBaselineTUnitTests.ScriptConstructionRetainsLessThanTheA5Budget`.
