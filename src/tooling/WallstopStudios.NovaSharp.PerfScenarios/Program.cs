@@ -16,10 +16,14 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
     {
         private const int ExecIncrInnerIterations = 256;
         private const int TableEntries = 64;
+        private const int InteropLoopCount = 8;
         private const int DefaultExecIncrIterations = 64;
         private const int DefaultOneResultCallIterations = 4096;
         private const int DefaultCoroutineResumeIterations = 4096;
         private const int DefaultTableGetSetIterations = 256;
+        private const int DefaultNBodyIterations = 1;
+        private const int DefaultSpectralNormIterations = 1;
+        private const int DefaultClrInteropIterations = 1024;
 
         private const uint ScenarioStringHashSeed = 0x6D2B79F5u;
 
@@ -31,6 +35,9 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
             "OneResultCall",
             "CoroutineResume",
             "TableGetSet",
+            "NBody",
+            "SpectralNorm",
+            "ClrInterop",
         };
 
         private static readonly JsonSerializerOptions SerializerOptions = new()
@@ -126,7 +133,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
             if (string.IsNullOrWhiteSpace(scenario))
             {
                 throw new ArgumentException(
-                    "Usage: WallstopStudios.NovaSharp.PerfScenarios --scenario <ExecIncr|OneResultCall|CoroutineResume|TableGetSet> [--iterations N] [--out PATH] [--warmup]"
+                    "Usage: WallstopStudios.NovaSharp.PerfScenarios --scenario <ExecIncr|OneResultCall|CoroutineResume|TableGetSet|NBody|SpectralNorm|ClrInterop> [--iterations N] [--out PATH] [--warmup]"
                 );
             }
 
@@ -193,6 +200,9 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 "OneResultCall" => DefaultOneResultCallIterations,
                 "CoroutineResume" => DefaultCoroutineResumeIterations,
                 "TableGetSet" => DefaultTableGetSetIterations,
+                "NBody" => DefaultNBodyIterations,
+                "SpectralNorm" => DefaultSpectralNormIterations,
+                "ClrInterop" => DefaultClrInteropIterations,
                 _ => throw new ArgumentException($"Unknown scenario '{scenario}'."),
             };
         }
@@ -205,6 +215,9 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 "OneResultCall" => RunOneResultCall(iterations),
                 "CoroutineResume" => RunCoroutineResume(iterations),
                 "TableGetSet" => RunTableGetSet(iterations),
+                "NBody" => RunNBody(iterations),
+                "SpectralNorm" => RunSpectralNorm(iterations),
+                "ClrInterop" => RunClrInterop(iterations),
                 _ => throw new ArgumentException($"Unknown scenario '{scenario}'."),
             };
         }
@@ -393,6 +406,247 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
 
             return CreateResult("TableGetSet", iterations, total, stopwatch);
         }
+
+        private static ScenarioResult RunNBody(int iterations)
+        {
+            using LuaEngine engine = CreateEngine();
+            LuaChunk chunk = engine.Compile(NBodyScript, "perf_nbody");
+            const long ExpectedResult = -226357L;
+            if (WarmupScenarios)
+            {
+                _ = chunk.Run();
+            }
+
+            long total = 0;
+            Stopwatch stopwatch = Stopwatch.StartNew();
+            for (int i = 0; i < iterations; i++)
+            {
+                long value = (long)chunk.Run().AsNumber();
+                if (value != ExpectedResult)
+                {
+                    throw new InvalidOperationException("NBody returned an unexpected value.");
+                }
+
+                total += value;
+            }
+
+            stopwatch.Stop();
+            return CreateResult("NBody", iterations, total, stopwatch);
+        }
+
+        private static ScenarioResult RunSpectralNorm(int iterations)
+        {
+            using LuaEngine engine = CreateEngine();
+            LuaChunk chunk = engine.Compile(SpectralNormScript, "perf_spectral_norm");
+            const long ExpectedResult = 1274097380L;
+            if (WarmupScenarios)
+            {
+                _ = chunk.Run();
+            }
+
+            long total = 0;
+            Stopwatch stopwatch = Stopwatch.StartNew();
+            for (int i = 0; i < iterations; i++)
+            {
+                long value = (long)chunk.Run().AsNumber();
+                if (value != ExpectedResult)
+                {
+                    throw new InvalidOperationException(
+                        "SpectralNorm returned an unexpected value."
+                    );
+                }
+
+                total += value;
+            }
+
+            stopwatch.Stop();
+            return CreateResult("SpectralNorm", iterations, total, stopwatch);
+        }
+
+        private static ScenarioResult RunClrInterop(int iterations)
+        {
+            using LuaEngine engine = CreateEngine();
+            LuaFunction add = engine
+                .Compile("return function(a, b) return a + b end", "perf_clr_interop_add")
+                .Run()
+                .AsFunction();
+            engine.Globals["interop_add"] = engine.CreateCallback(
+                static (context, args) =>
+                {
+                    _ = context;
+                    return LuaValue.FromNumber(args[0].AsNumber() + args[1].AsNumber());
+                },
+                "interop_add"
+            );
+            LuaFunction callbackDriver = engine
+                .Compile(
+                    """
+                    return function(n)
+                        local total = 0
+                        for i = 1, n do
+                            total = total + interop_add(i, 1)
+                        end
+                        return total
+                    end
+                    """,
+                    "perf_clr_interop_driver"
+                )
+                .Run()
+                .AsFunction();
+            LuaValue one = LuaValue.FromNumber(1);
+            LuaValue two = LuaValue.FromNumber(2);
+            LuaValue count = LuaValue.FromInteger(InteropLoopCount);
+            const long ExpectedAddResult = 3L;
+            const long ExpectedCallbackTotal = (InteropLoopCount * (InteropLoopCount + 3L)) / 2L;
+            if (WarmupScenarios)
+            {
+                _ = add.Call(one, two);
+                _ = callbackDriver.Call(count);
+            }
+
+            long total = 0;
+            Stopwatch stopwatch = Stopwatch.StartNew();
+            for (int i = 0; i < iterations; i++)
+            {
+                long addResult = add.Call(one, two).AsInteger();
+                if (addResult != ExpectedAddResult)
+                {
+                    throw new InvalidOperationException(
+                        "ClrInterop CLR-to-Lua call returned an unexpected value."
+                    );
+                }
+
+                long callbackTotal = callbackDriver.Call(count).AsInteger();
+                if (callbackTotal != ExpectedCallbackTotal)
+                {
+                    throw new InvalidOperationException(
+                        "ClrInterop Lua-to-CLR callback returned an unexpected value."
+                    );
+                }
+
+                total += addResult + callbackTotal;
+            }
+
+            stopwatch.Stop();
+            return CreateResult("ClrInterop", iterations, total, stopwatch);
+        }
+
+        private const string NBodyScript = """
+            local bodies = {
+                { x = 0.0, y = 0.0, z = 0.0, vx = 0.0, vy = 0.0, vz = 0.0, mass = 1.0 },
+                { x = 4.84143144246472090, y = -1.16032004402742839, z = -0.10362204447112311, vx = 0.00166007664274404, vy = 0.00769901118419740, vz = -0.00006904600169721, mass = 0.00095479193842433 },
+                { x = 8.34336671824457987, y = 4.12479856412430479, z = -0.40352341711432138, vx = -0.00276742510726862, vy = 0.00499852801234917, vz = 0.00002304172975738, mass = 0.00028588598066613 },
+                { x = 12.8943695621391310, y = -15.1111514016986312, z = -0.22330757889265573, vx = 0.00296460137564762, vy = 0.00237847173959481, vz = -0.00002965895685402, mass = 0.00004366244043351 },
+                { x = 15.3796971148509165, y = -25.9193146099879641, z = 0.17925877295037118, vx = 0.00268067772490389, vy = 0.00162824170038242, vz = -0.00009515922545197, mass = 0.00005151389020466 }
+            }
+
+            local function advance(dt)
+                for i = 1, #bodies do
+                    local bi = bodies[i]
+                    for j = i + 1, #bodies do
+                        local bj = bodies[j]
+                        local dx = bi.x - bj.x
+                        local dy = bi.y - bj.y
+                        local dz = bi.z - bj.z
+                        local distance_squared = dx * dx + dy * dy + dz * dz
+                        local distance = math.sqrt(distance_squared)
+                        local magnitude = dt / (distance_squared * distance)
+
+                        bi.vx = bi.vx - dx * bj.mass * magnitude
+                        bi.vy = bi.vy - dy * bj.mass * magnitude
+                        bi.vz = bi.vz - dz * bj.mass * magnitude
+                        bj.vx = bj.vx + dx * bi.mass * magnitude
+                        bj.vy = bj.vy + dy * bi.mass * magnitude
+                        bj.vz = bj.vz + dz * bi.mass * magnitude
+                    end
+                end
+
+                for i = 1, #bodies do
+                    local body = bodies[i]
+                    body.x = body.x + dt * body.vx
+                    body.y = body.y + dt * body.vy
+                    body.z = body.z + dt * body.vz
+                end
+            end
+
+            local function energy()
+                local total = 0.0
+                for i = 1, #bodies do
+                    local bi = bodies[i]
+                    total = total + 0.5 * bi.mass * (bi.vx * bi.vx + bi.vy * bi.vy + bi.vz * bi.vz)
+                    for j = i + 1, #bodies do
+                        local bj = bodies[j]
+                        local dx = bi.x - bj.x
+                        local dy = bi.y - bj.y
+                        local dz = bi.z - bj.z
+                        total = total - (bi.mass * bj.mass) / math.sqrt(dx * dx + dy * dy + dz * dz)
+                    end
+                end
+                return total
+            end
+
+            for i = 1, 100 do
+                advance(0.01)
+            end
+
+            return math.floor(energy() * 1000000000 + 0.5)
+            """;
+
+        private const string SpectralNormScript = """
+            local n = 30
+
+            local function a(i, j)
+                local x = i - 1
+                local y = j - 1
+                local ij = x + y
+                return 1.0 / ((ij * (ij + 1) / 2) + x + 1)
+            end
+
+            local function multiply_av(source, target)
+                for i = 1, n do
+                    local sum = 0.0
+                    for j = 1, n do
+                        sum = sum + a(i, j) * source[j]
+                    end
+                    target[i] = sum
+                end
+            end
+
+            local function multiply_atv(source, target)
+                for i = 1, n do
+                    local sum = 0.0
+                    for j = 1, n do
+                        sum = sum + a(j, i) * source[j]
+                    end
+                    target[i] = sum
+                end
+            end
+
+            local u = {}
+            local v = {}
+            local tmp = {}
+            for i = 1, n do
+                u[i] = 1.0
+                v[i] = 0.0
+                tmp[i] = 0.0
+            end
+
+            for i = 1, 10 do
+                multiply_av(u, tmp)
+                multiply_atv(tmp, v)
+                multiply_av(v, tmp)
+                multiply_atv(tmp, u)
+            end
+
+            local v_bv = 0.0
+            local vv = 0.0
+            for i = 1, n do
+                v_bv = v_bv + u[i] * v[i]
+                vv = vv + v[i] * v[i]
+            end
+
+            return math.floor(math.sqrt(v_bv / vv) * 1000000000 + 0.5)
+            """;
 
         private static LuaTable CreateTable(LuaEngine engine)
         {

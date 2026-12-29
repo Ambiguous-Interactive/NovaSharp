@@ -27,9 +27,14 @@ Measured on 2026-12-14 and refreshed on 2026-12-20 after the excluded-noise gate
 - The decision metric is the quiet sum of JIT method self instructions, which
   drops methods whose count varies by more than 0.01% across the four baseline
   runs. Native runtime and JIT-compiler instructions are excluded from the quiet
-  sum; the per-method counts still attribute the four hot paths to
-  `RunPlainDispatchLoop`, `ExecAdd`, `ExecForLoop`, and the coroutine or table
-  helpers they call.
+  sum; the per-method counts still attribute each hot path to
+  `RunPlainDispatchLoop`, the arithmetic and frame helpers, and the workload
+  specific table, math, coroutine, or interop helpers they call. The
+  `NBody`, `SpectralNorm`, and `ClrInterop` scenarios extend the gate to the
+  comparison suite math workloads and the host boundary; when the accepted
+  baseline predates a scenario, the new scenarios run a marked null-arm
+  stability check while the shared scenarios remain gated, and the accepted
+  baseline advances after the passing run.
 - Excluded noisy methods are not silently ignored: excluded methods whose
   combined baseline instruction range exceeds 1% of baseline instructions fail
   the run as `NOISY`. Baseline total spread above the 0.5% regression-scale limit
@@ -65,9 +70,11 @@ python3 scripts/benchmarks/instruction-deltas.py \
 
 ## Measured spread and null arm
 
-The four-run quiet sum was identical across baseline runs for all four scenarios.
-The leave-one-out null-arm spread, which re-selects quiet methods without the
-held-out run, was at most 0.0014% everywhere.
+The four-run quiet sum was identical across baseline runs for the original four
+scenarios. The leave-one-out null-arm spread, which re-selects quiet methods
+without the held-out run, was at most 0.0014% everywhere. The later `NBody`,
+`SpectralNorm`, and `ClrInterop` scenarios use the same four-run gate; the
+table below records the original capture.
 
 | Scenario          | Baseline median | Null-arm candidate |   Delta | Total delta | Native delta | Baseline spread | Null-arm spread | Excluded noise | Outputs |
 | ----------------- | --------------: | -----------------: | ------: | ----------: | -----------: | --------------: | --------------: | -------------: | ------- |

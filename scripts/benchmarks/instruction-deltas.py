@@ -32,7 +32,15 @@ from typing import Any, Sequence
 HERE = pathlib.Path(__file__).resolve().parent
 COUNT_INSTRUCTIONS = HERE / "count-instructions.py"
 AB_ARMS = HERE / "ab-arms.py"
-SCENARIOS = ("ExecIncr", "OneResultCall", "CoroutineResume", "TableGetSet")
+SCENARIOS = (
+    "ExecIncr",
+    "OneResultCall",
+    "CoroutineResume",
+    "TableGetSet",
+    "NBody",
+    "SpectralNorm",
+    "ClrInterop",
+)
 DEFAULT_RUNS = 4
 DEFAULT_CANDIDATE_RUNS = 1
 DEFAULT_MAX_NOISE = 0.001
@@ -304,7 +312,7 @@ def format_report(
     lines = [
         "# Instruction-count deltas",
         "",
-        "Deterministic callgrind counts for the four NovaSharp hot-path scenarios.",
+        "Deterministic callgrind counts for the NovaSharp hot-path scenarios.",
         "Tiering, PGO, and optional JIT relocations are disabled; the JIT summary is",
         "checked for MinOpts fallback. Values are quiet sums of JIT method self",
         "instructions after dropping methods that vary across baseline runs. The",
@@ -472,7 +480,7 @@ def main(argv: Sequence[str]) -> int:
         "--scenarios",
         nargs="+",
         default=list(SCENARIOS),
-        help="scenario names to compare (defaults to all four)",
+        help="scenario names to compare (defaults to all deterministic scenarios)",
     )
     parser.add_argument(
         "--runs",
