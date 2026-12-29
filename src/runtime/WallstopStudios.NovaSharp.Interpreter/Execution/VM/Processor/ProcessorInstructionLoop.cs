@@ -4019,6 +4019,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                         && lastArgument.Type != DataType.Void
                     )
                     {
+#if DEBUG
+                        for (int assertIndex = 0; assertIndex < 3; assertIndex++)
+                        {
+                            System.Diagnostics.Debug.Assert(!symbols[assertIndex].IsToBeClosed);
+                            System.Diagnostics.Debug.Assert(
+                                frame.ToBeClosedIndices == null
+                                    || !frame.ToBeClosedIndices.Contains(
+                                        symbols[assertIndex].IndexValue
+                                    )
+                            );
+                        }
+#endif
                         ValueSlot[] scope = frame.LocalScope;
                         scope[symbols[0].IndexValue].Assign(in firstArgument);
                         scope[symbols[1].IndexValue].Assign(in secondArgument);
@@ -4044,6 +4056,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     && lastArgument.Type != DataType.Void
                 )
                 {
+#if DEBUG
+                    for (int assertIndex = 0; assertIndex < 4; assertIndex++)
+                    {
+                        System.Diagnostics.Debug.Assert(!symbols[assertIndex].IsToBeClosed);
+                        System.Diagnostics.Debug.Assert(
+                            frame.ToBeClosedIndices == null
+                                || !frame.ToBeClosedIndices.Contains(
+                                    symbols[assertIndex].IndexValue
+                                )
+                        );
+                    }
+#endif
                     ValueSlot[] scope = frame.LocalScope;
                     scope[symbols[0].IndexValue].Assign(in firstArgument4);
                     scope[symbols[1].IndexValue].Assign(in secondArgument4);
