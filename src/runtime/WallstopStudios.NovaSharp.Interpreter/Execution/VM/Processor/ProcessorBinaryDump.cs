@@ -37,8 +37,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         ///   and batch size in TblInitI
         /// - 0x154: Chunk header records the resolved Lua compatibility version
         /// - 0x155: Clean instructions carry the to-be-closed locals declared after the label
+        /// - 0x156: Index/IndexSetN instructions can carry a local base symbol; Index also carries
+        ///   a local index slot
         /// </summary>
-        private const int DumpChunkVersion = 0x155;
+        private const int DumpChunkVersion = 0x156;
 
         /// <summary>
         /// Determines whether the provided stream contains a NovaSharp chunk header.
@@ -660,6 +662,37 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                             throw new ArgumentException(
                                 "Invalid NovaSharp chunk: invalid local range"
                             );
+                        }
+
+                        break;
+                    case OpCode.Index:
+                        if (instruction.Symbol != null)
+                        {
+                            ValidateRequiredSymbol(instruction, SymbolRefType.Local);
+                            if (
+                                pending[i]._hasValue
+                                || instruction.NumVal <= 0
+                                || instruction.NumVal > ownerLocalCount
+                            )
+                            {
+                                throw new ArgumentException(
+                                    "Invalid NovaSharp chunk: invalid indexed local operand"
+                                );
+                            }
+                        }
+
+                        break;
+                    case OpCode.IndexN:
+                    case OpCode.IndexSetN:
+                        if (instruction.Symbol != null)
+                        {
+                            ValidateRequiredSymbol(instruction, SymbolRefType.Local);
+                            if (!pending[i]._hasValue || pending[i]._value.Type != DataType.String)
+                            {
+                                throw new ArgumentException(
+                                    "Invalid NovaSharp chunk: fused named operation requires a string field"
+                                );
+                            }
                         }
 
                         break;

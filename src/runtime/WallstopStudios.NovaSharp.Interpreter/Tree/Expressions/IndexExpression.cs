@@ -71,9 +71,26 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Expressions
         /// <param name="bc">Bytecode builder receiving the emitted opcodes.</param>
         public override void Compile(ByteCode bc)
         {
-            _baseExp.Compile(bc);
-
             string baseName = GetBaseVariableDescription();
+            if (TryGetDirectLocalSymbol(_baseExp, out SymbolRef baseLocal))
+            {
+                if (_name != null)
+                {
+                    bc.EmitIndexLocalNamed(baseLocal, LuaValue.NewString(_name), baseName);
+                    return;
+                }
+
+                if (
+                    _indexExp is SymbolRefExpression indexExpression
+                    && TryGetDirectLocalSymbol(indexExpression, out SymbolRef indexLocal)
+                )
+                {
+                    bc.EmitIndexLocalIndex(baseLocal, indexLocal, baseName);
+                    return;
+                }
+            }
+
+            _baseExp.Compile(bc);
 
             if (_name != null)
             {
@@ -88,6 +105,23 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Expressions
                 _indexExp.Compile(bc);
                 bc.EmitIndex(isExpList: (_indexExp is ExprListExpression), baseName: baseName);
             }
+        }
+
+        private static bool TryGetDirectLocalSymbol(Expression expression, out SymbolRef symbol)
+        {
+            if (
+                expression is SymbolRefExpression symbolExpression
+                && !symbolExpression.IsMultiValue
+                && symbolExpression.GetSymbolRef() is SymbolRef candidate
+                && candidate.Type == SymbolRefType.Local
+            )
+            {
+                symbol = candidate;
+                return true;
+            }
+
+            symbol = null;
+            return false;
         }
 
         /// <summary>

@@ -495,6 +495,50 @@ return b"
                 .ConfigureAwait(false);
         }
 
+        [Test]
+        [AllLuaVersions]
+        public async Task LocalBaseIndexFusionMatchesAcrossDispatchModes(
+            LuaCompatibilityVersion version
+        )
+        {
+            LuaFixtureHelper fixtures =
+                LuaFixtureHelper.ForCallingTest<CompilerDispatchFoldingTUnitTests>();
+            const string Expected = "1|10|1|2:11|1|3|5|7|8|9|21|21|22|true|31|41|6|0:7|10:2";
+
+            Script plain = new(version, CoreModulePresets.Complete);
+            List<string> plainOutput = new();
+            plain.Options.DebugPrint = plainOutput.Add;
+            LuaValue plainResult = fixtures.RunFixture(plain);
+
+            Script instrumented = new(version, CoreModulePresets.Complete);
+            List<string> instrumentedOutput = new();
+            instrumented.Options.DebugPrint = instrumentedOutput.Add;
+            instrumented.Options.Sandbox = new SandboxOptions { MaxInstructions = 1_000_000 };
+            LuaValue instrumentedResult = fixtures.RunFixture(instrumented);
+
+            Script debuggerInstrumented = new(version, CoreModulePresets.Complete);
+            List<string> debuggerOutput = new();
+            debuggerInstrumented.Options.DebugPrint = debuggerOutput.Add;
+            debuggerInstrumented.AttachDebugger(new SteppingDebugger());
+            LuaValue debuggerResult = fixtures.RunFixture(debuggerInstrumented);
+
+            await Assert.That(plainResult.String).IsEqualTo(Expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", plainOutput))
+                .IsEqualTo(Expected)
+                .ConfigureAwait(false);
+            await Assert.That(instrumentedResult.String).IsEqualTo(Expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", instrumentedOutput))
+                .IsEqualTo(Expected)
+                .ConfigureAwait(false);
+            await Assert.That(debuggerResult.String).IsEqualTo(Expected).ConfigureAwait(false);
+            await Assert
+                .That(string.Join("\n", debuggerOutput))
+                .IsEqualTo(Expected)
+                .ConfigureAwait(false);
+        }
+
         private const string ArithmeticAndIndexHelpersPrefix =
             "7|true|true|1|true|true|sub|mul|div|mod|pow|unm|sub,mul,div,mod,pow,unm|false|false|false|false|false|false|false|true|true|true|false|true|true|true|true|true|false|false|1|1|2|2|3|3|5:7:9|21|22|true|31|32|3|10,20,30,40|10,40|3,2,1|true";
 

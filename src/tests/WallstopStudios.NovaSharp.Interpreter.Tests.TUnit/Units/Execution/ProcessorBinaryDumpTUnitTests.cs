@@ -16,10 +16,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
     {
         private const ulong DumpChunkMagic = 0x1A0D234E4F4F4D1D;
 
-        // Version 0x155: Clean instructions carry to-be-closed locals after the label;
+        // Version 0x156: Index instructions can carry a local base symbol and local index slot;
         // 0x154 Lua compatibility version header; 0x153 table-constructor batches;
         // 0x152 fused loop instructions (ForLoop; IterCall and IterLoop)
-        private const int DumpChunkVersion = 0x155;
+        private const int DumpChunkVersion = 0x156;
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]
@@ -97,6 +97,40 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
                 processor.Dump(stream, invalidBase, hasUpValues: false)
             );
             await Assert.That(exception.Message).Contains("baseAddress").ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task DumpLoadRoundTripPreservesFusedLocalIndexOperations(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version);
+            LuaValue chunk = script.LoadString(
+                """
+                local values = { named = 1, [1] = 2 }
+                local index = 1
+                local key = "other"
+                values.named = 4
+                values[key] = 5
+                return values.named + values[index] + values[key]
+                """
+            );
+            LuaValue expected = script.Call(chunk);
+
+            using MemoryStream stream = new();
+            script.Dump(chunk, stream);
+
+            stream.Position = 0;
+            Script script2 = new(version);
+            LuaValue loadedChunk = script2.LoadStream(stream);
+            LuaValue actual = script2.Call(loadedChunk);
+
+            await Assert
+                .That(actual.AsInteger())
+                .IsEqualTo(expected.AsInteger())
+                .ConfigureAwait(false);
+            await Assert.That(actual.AsInteger()).IsEqualTo(11L).ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]
