@@ -271,7 +271,9 @@ def run_canary(dll: pathlib.Path, out_dir: pathlib.Path) -> int:
             {
                 "ExecIncr": {
                     "workloadHash": normal_workload,
-                                "totalInstructions": 1,
+                    "excludedMethods": [],
+                    "quietInstructions": 0,
+                    "totalInstructions": 1,
                     "nativeInstructions": 1,
                     "allocatedBytes": int(normal_bytes),
                 }
@@ -362,13 +364,20 @@ def self_test() -> int:
         "processArchitecture": "X64",
         "runtimeIdentifier": "linux-x64",
     }
-    budget = BUDGET.empty_budget(provenance)
-    budget["scenarios"]["ExecIncr"] = {
-        "workloadHash": "work",
-        "totalInstructions": 1500,
-        "nativeInstructions": 500,
-        "allocatedBytes": 128,
-    }
+    budget, _ = BUDGET.advance_budget(
+        BUDGET.empty_budget(),
+        {
+            "ExecIncr": {
+                "workloadHash": "work",
+                "excludedMethods": [],
+                "quietInstructions": 1500,
+                "totalInstructions": 1500,
+                "nativeInstructions": 500,
+                "allocatedBytes": 128,
+            }
+        },
+        provenance,
+    )
     payload = {
         "workloadHash": "work",
         "allocatedBytes": 128,

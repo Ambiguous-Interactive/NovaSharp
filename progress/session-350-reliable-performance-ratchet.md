@@ -9,9 +9,10 @@ actually resolve are gated statistically.
 - **Monotonic budgets with provenance.** Added
   `scripts/benchmarks/performance-budget.py` and a durable
   `performance-budget-baseline` branch. The budget file records per-scenario
-  total/native instruction caps and allocation caps together with the
-  protocol, runtime version/framework/architecture/RID, and each scenario's
-  `workloadHash`. A passing main run may tighten a cap but never raises one;
+  quiet/total/native instruction caps and allocation caps together with the
+  protocol, per-scenario runtime version/framework/architecture/RID, fixed
+  noise-method exclusion set, and `workloadHash`. A passing main run may tighten
+  a cap but never raises one;
   repeated sub-tolerance drift accumulates against the same accepted cap until
   the gate fails. Runtime or workload changes fail closed and require a reviewed
   manual refresh; `accept_regression=true` is the audited explicit path for

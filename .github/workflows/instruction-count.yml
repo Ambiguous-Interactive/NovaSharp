@@ -380,6 +380,23 @@ jobs:
             --confidence 0.99 \
             --timing-iterations \
             "${extra[@]}" || timing_status=$?
+          if [[ $timing_status -ne 0 && "${ACCEPT_REGRESSION_FLAG}" == "true" ]]; then
+            timing_errors="$(python3 - <<'PY'
+          import json
+          import pathlib
+          report = pathlib.Path("artifacts/timing-ratchet.json")
+          if not report.exists():
+              print(1)
+          else:
+              data = json.loads(report.read_text(encoding="utf-8"))
+              print(sum(1 for row in data.get("scenarios", []) if row.get("verdict") == "error"))
+          PY
+          )"
+            if [[ "$timing_errors" == "0" ]]; then
+              echo "::warning::Reviewed regression refresh accepted incompatible timing comparisons; the next scheduled run gates against the refreshed baseline."
+              timing_status=0
+            fi
+          fi
           python3 - <<'PY'
           import json
           import pathlib

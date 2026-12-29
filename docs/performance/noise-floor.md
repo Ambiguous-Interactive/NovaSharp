@@ -66,13 +66,15 @@ Measured on 2026-12-14 and refreshed on 2026-12-20 after the excluded-noise gate
   baseline predates the field report `n/a` until the baseline advances. This
   allocation ratchet is independent of hosted-runner VM speed and load.
 - The durable `performance-budget-baseline` branch stores monotonic per-scenario
-  total/native instruction caps and allocation caps together with protocol
-  and runtime provenance plus each scenario's workload hash. A passing main run
-  may tighten a cap, but never raise it: repeated sub-tolerance increases keep
-  accumulating against the same accepted cap until the gate fails. A changed
-  runtime or workload hash fails closed and requires a reviewed manual refresh;
-  `accept_regression=true` on a manual main dispatch is the only audited path
-  that can replace a cap with a higher value.
+  quiet/total/native instruction caps and allocation caps together with
+  protocol, per-scenario runtime provenance, workload hash, and the fixed
+  excluded-method set used for the quiet sum. The fixed exclusion set keeps the
+  quiet cap comparable when a later run's noise mask changes; startup-noisy
+  methods never silently move the cap. A passing main run may tighten a cap, but
+  never raise it: repeated sub-tolerance increases keep accumulating against the
+  same accepted cap until the gate fails. A changed runtime or workload hash
+  fails closed and requires a reviewed manual refresh, and raising a cap during
+  that refresh requires `accept_regression=true` on a manual main dispatch.
 
 ```bash
 dotnet build src/tooling/WallstopStudios.NovaSharp.PerfScenarios/WallstopStudios.NovaSharp.PerfScenarios.csproj -c Release

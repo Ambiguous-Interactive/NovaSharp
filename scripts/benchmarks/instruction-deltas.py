@@ -96,6 +96,8 @@ class ScenarioOutcome:
     allocation_checked: bool
     baseline_allocated: int | None
     candidate_allocated: int | None
+    excluded_methods: tuple[str, ...]
+    candidate_runs: tuple[dict[str, int], ...]
     null_spread: float
     excluded_noise: float
     noisy_methods: int
@@ -275,6 +277,8 @@ def evaluate_scenario(
         allocation_checked=allocation_checked,
         baseline_allocated=baseline_alloc,
         candidate_allocated=candidate_alloc,
+        excluded_methods=tuple(sorted(noisy)),
+        candidate_runs=tuple(dict(counts) for counts in candidate_counters),
         null_spread=null_spread,
         excluded_noise=excluded_noise,
         noisy_methods=len(noisy),
@@ -811,6 +815,8 @@ def main(argv: Sequence[str]) -> int:
             )
             observation = {
                 "workloadHash": workload_hash,
+                "excludedMethods": list(outcome.excluded_methods),
+                "candidateRuns": [dict(counts) for counts in outcome.candidate_runs],
                 "totalInstructions": outcome.candidate_total_median,
                 "nativeInstructions": outcome.candidate_native_median,
                 "allocatedBytes": outcome.candidate_allocated,
@@ -845,16 +851,31 @@ def main(argv: Sequence[str]) -> int:
                 native_tolerance=args.max_regression + DEFAULT_NATIVE_NOISE,
             )
             budget_statuses[outcome.scenario] = status
-            if args.null_arm:
-                budget_statuses[outcome.scenario] = "SKIPPED (null arm)"
-                continue
             if args.accept_regression:
                 budget_statuses[outcome.scenario] = "ACCEPTED (reviewed refresh)"
                 continue
-            if status == "PROVENANCE-MISMATCH" and args.allow_provenance_change:
-                budget_statuses[outcome.scenario] = "REFRESHED"
+            if status == "PROVENANCE-MISMATCH":
+                if args.allow_provenance_change:
+                    metric_status, metric_reason = BUDGET.evaluate_budget(
+                        budget,
+                        outcome.scenario,
+                        observation,
+                        candidate_provenance,
+                        instruction_tolerance=args.max_regression,
+                        native_tolerance=args.max_regression + DEFAULT_NATIVE_NOISE,
+                        check_provenance=False,
+                    )
+                    if metric_status == "REGRESSION":
+                        failures.append(
+                            f"{outcome.scenario}: budget refresh would raise a cap: {metric_reason}; use accept_regression=true to accept it"
+                        )
+                        budget_statuses[outcome.scenario] = "REFRESH-REJECTED"
+                    else:
+                        budget_statuses[outcome.scenario] = "REFRESHED"
+                    continue
+                failures.append(f"{outcome.scenario}: budget: {reason}")
                 continue
-            if status in ("REGRESSION", "PROVENANCE-MISMATCH"):
+            if status == "REGRESSION":
                 failures.append(f"{outcome.scenario}: budget: {reason}")
 
     budget_changes: list[str] = []

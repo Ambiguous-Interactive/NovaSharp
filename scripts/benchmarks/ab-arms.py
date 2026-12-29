@@ -902,20 +902,11 @@ def run_series(
         tag = f"{scenario}-s{scenario_seed}"
         verb = ["--scenario", scenario, *extra_verb]
         if timing_iterations:
-            if scenario not in TIMING_ITERATIONS:
-                lines.append(
-                    f"| `{scenario}` | 0 | n/a | n/a | n/a | **ERROR**: no timing iteration profile |"
-                )
-                rows.append(
-                    {
-                        "scenario": scenario,
-                        "error": "no timing iteration profile",
-                        "verdict": "error",
-                    }
-                )
-                worst_exit = max(worst_exit, 1)
-                continue
-            verb.extend(["--iterations", str(TIMING_ITERATIONS[scenario])])
+            overview = TIMING_ITERATIONS.get(scenario)
+            if overview is not None:
+                verb.extend(["--iterations", str(overview)])
+            # New scenarios fall back to the runner's own default iterations so
+            # adding a scenario cannot break the first timing run.
         try:
             round_ = run_round(arms, order, tag, out_dir, verb, lock, keys)
         except Exception as error:  # noqa: BLE001 - surface the failed scenario clearly
