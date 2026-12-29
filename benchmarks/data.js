@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798569649276,
+  "lastUpdate": 1798577595922,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -19294,6 +19294,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 165.795,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "4a258b28125ef699a9245eed23f7fcc63795f2dd",
+          "message": "perf: inline arithmetic fast paths and add deterministic allocation ratchet (#528)\n\n## Summary\n\nContinues the Phase A5 math/table/CLR-boundary work in #108 and hardens\nthe self-ratchet against hosted GitHub runner VM variance.\n\n- **Inline arithmetic fast paths.** `ExecMul`, `AddLiteral`, and\n`SubLiteral` use compact `AggressiveInlining` number fast paths while\ntheir coercion/metamethod slow paths remain `NoInlining`. Each fast path\nchecks `DataType.Number` once and folds the integer/float and float-only\ndecisions into one branch, removing duplicated checks and the\nout-of-line call prologue/epilogue on the highest-volume numeric\noperations. `ExecAdd`, `ExecSub`, `ExecDiv`, `MulLiteral`, and\n`DivLiteral` keep the same combined check out of line; the full\ndeterministic gate showed inlining six handlers pushed native\nJIT-compile delta to +1.0–1.8%, so only `ExecMul` and `AddLiteral`\nremain inline while `SubLiteral` moves back out of line (dispatch-loop\ncode growth 482 bytes, native deltas below 0.9%).\n- **Leaner named-field cache hits.** `NamedIndexCache` no longer stores\nor compares the per-instruction literal index; instruction indices are\nunique in a script's append-only instruction store, so the literal tag\nonly mixes the set hash while the entry shrinks to 24 bytes. Cached node\nreads and writes use validated `TableStorage` helpers that rely on the\nalready-checked `StructureVersion` for node bounds/liveness and only\nre-check the stored value and nil bookkeeping.\n`Table.TrySetExistingStringNode` is inlined into its VM write callers.\nThe direct-copy read variant rejected in session 347 was not\nreintroduced.\n- **CLR boundary math/callback trims.** `LuaNumber.TryConvertToInteger`\ninlines into facade `FromNumber`/callback conversion, and `LuaEngine`\ncallback result validation short-circuits scalar results\n(nil/boolean/number/string) before the script-owner scan while still\nchecking engine disposal.\n- **Deterministic allocation ratchet.** `PerfScenarios` records\n`allocatedBytes` from `GC.GetAllocatedBytesForCurrentThread()` around\neach timed loop (including `EightQueens`). `instruction-deltas.py`\nhashes results with timing and allocation keys stripped, reports the\nallocation delta, and gates candidate growth above `max(64 B, 0.1%)`;\nmissing baseline allocation fields (older accepted baselines) report\n`n/a` and activate once the durable baseline advances. Hosted-runner\nbenchmark artifacts from three consecutive main runs showed\nNovaSharp/NLua wall-clock ratios moving up to 37% relative on identical\ncode, so the deterministic instruction+allocation pair is the durable\nself-ratchet (#526).\n- **Tests and fixture.** Added `ProcessorArithmeticFastPathTUnitTests`\nwith a cross-version fixture covering variable/literal integer, float,\nand mixed arithmetic, integer overflow wrapping, infinity/NaN, and\nmetamethod slow paths across plain, sandboxed, and debugger dispatch\nmodes. Extended `NamedIndexCacheTUnitTests` for table-clear\nstructure-version invalidation and updated its key/hash helper for the\nsimplified cache contract.\n\n## Deterministic instruction-count A/B\n\nAgainst `b1b1579c` (12 scenarios, same saved scenario runner, equal\noutput digests, A=4 runs, B=1 run):\n\n| Scenario | Baseline median | Candidate median | Quiet delta | Total\ndelta | Native delta | Gate |\n| --- | ---: | ---: | ---: | ---: | ---: | --- |\n| `ExecIncr` | 6,150,179 | 6,150,303 | +0.002% | +0.015% | +0.029% |\n**PASS** |\n| `OneResultCall` | 8,740,298 | 8,650,538 | **−1.027%** | −1.008% |\n+0.366% | **IMPROVEMENT** |\n| `CoroutineResume` | 7,966,499 | 7,913,362 | **−0.667%** | −0.637% |\n+0.466% | **IMPROVEMENT** |\n| `TableGetSet` | 17,115,322 | 16,853,379 | **−1.530%** | −1.537% |\n+0.344% | **IMPROVEMENT** |\n| `TableIntFillIter` | 12,124,275 | 12,122,651 | −0.013% | −0.020% |\n+0.745% | **PASS** |\n| `EightQueens` | 7,103,488 | 7,092,774 | −0.151% | −0.105% | +0.854% |\n**PASS** |\n| `TowerOfHanoi` | 50,938,215 | 50,464,104 | **−0.931%** | −0.921% |\n+0.831% | **IMPROVEMENT** |\n| `NBody` | 12,091,494 | 11,397,765 | **−5.737%** | −5.724% | +0.219% |\n**IMPROVEMENT** |\n| `SpectralNorm` | 96,825,419 | 94,049,004 | **−2.867%** | −2.860% |\n+0.571% | **IMPROVEMENT** |\n| `FibonacciRecursive` | 53,472,603 | 53,472,569 | −0.000% | +0.006% |\n+0.804% | **PASS** |\n| `TableChurn` | 26,065,811 | 25,957,309 | −0.416% | −0.411% | +0.591% |\n**PASS** |\n| `ClrInterop` | 12,774,195 | 12,544,850 | **−1.795%** | −1.785% |\n+0.505% | **IMPROVEMENT** |\n\nThe deterministic allocation column reports `n/a` for this first run\nbecause the accepted baseline runner predates `allocatedBytes`;\naccepted-baseline advancement activates the per-scenario allocation gate\non the next scheduled run. Candidate evidence: `ExecIncr` 216 B,\n`OneResultCall` 13,376 B, `CoroutineResume` 0 B, `TableGetSet` 624 B,\n`TableIntFillIter` 112,168 B, `EightQueens` 34,752 B, `TowerOfHanoi`\n30,656 B, `NBody` 51,752 B, `SpectralNorm` 42,600 B,\n`FibonacciRecursive` 32,456 B, `TableChurn` 75,808 B, `ClrInterop`\n13,120 B. Repeated local runs produced identical allocation bytes.\n\n## Validation\n\n- New fixture matched `lua5.1`–`lua5.5` and NovaSharp CLI `-v 5.1`–`5.5`\nbyte-for-byte.\n- `./scripts/test/quick.sh --full` — 16,558 passed, 0 failed, 0 skipped.\n- `./scripts/build/quick.sh --all` — full solution Release build passed\n(0 warnings, 0 errors).\n- `python3 tools/test_lua_fixture_metadata.py` — 3 passed.\n- `python3 scripts/benchmarks/instruction-deltas.py --self-test`,\n`count-instructions.py --self-test`, and `ab-arms.py --self-test` —\npassed.\n- `bash ./scripts/dev/pre-commit.sh` — passed.\n- `bash scripts/packaging/build-unity-package.sh` — passed (four-DLL\npayload unchanged).\n- Full deterministic instruction gate: all 12 scenarios passed.\n- `not run`: full Lua comparison corpus was delegated to PR CI; the new\nfixture was verified directly against all five reference interpreters.",
+          "timestamp": "2026-12-29T12:47:52-08:00",
+          "tree_id": "5910997e45bedc7c58fbbac0e238b66bf6e3794e",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/4a258b28125ef699a9245eed23f7fcc63795f2dd"
+        },
+        "date": 1798577595449,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 127.256,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 105.446,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 104.013,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 104.72,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 114.164,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 112.23,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 116.498,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 123.553,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 122.889,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 139.12,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 144.248,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 143.949,
             "unit": "ns",
             "extra": ""
           }
