@@ -435,13 +435,14 @@ jobs:
             echo "::warning::Paired timing skipped because the pinned timing reference requires a different SDK; rerun with an explicit reviewed baseline refresh to advance it."
             exit 0
           fi
-          scenarios=(ExecIncr OneResultCall CoroutineResume TableGetSet TableIntFillIter EightQueens TowerOfHanoi NBody SpectralNorm FibonacciRecursive TableChurn ClrInterop)
+          scenarios=()
           extra=()
           if [[ "${ACCEPT_REGRESSION_FLAG}" == "true" ]]; then
             extra+=(--accept-regression --changing)
           fi
           if [[ -f "$arms/NULL" ]]; then
             extra+=(--null-arm)
+            mapfile -t scenarios < <(dotnet "$arms/B/$dll_name" --list | LC_ALL=C sort -u)
           else
             baseline_list="artifacts/instruction-count/timing-baseline-scenarios.txt"
             candidate_list="artifacts/instruction-count/timing-candidate-scenarios.txt"
@@ -449,7 +450,7 @@ jobs:
             dotnet "$arms/B/$dll_name" --list | LC_ALL=C sort -u > "$candidate_list"
             mapfile -t scenarios < <(LC_ALL=C comm -12 "$baseline_list" "$candidate_list")
             if [[ ${#scenarios[@]} -eq 0 ]]; then
-              echo "::warning::No shared scenarios exist between the saved timing arms; skipping the paired timing gate until the accepted baseline advances."
+              echo "::warning::No shared scenarios exist between the saved timing arms; skipping the paired timing gate until an explicit baseline refresh."
               exit 0
             fi
             timing_probe="artifacts/instruction-count/timing-baseline-probe.json"
@@ -461,7 +462,7 @@ jobs:
           PY
           )"
             if [[ "$baseline_schema" != "2" ]]; then
-              echo "::warning::Accepted timing baseline predates provenance schema 2; skipping the paired timing gate until the baseline advances."
+              echo "::warning::Accepted timing reference predates provenance schema 2; skipping the paired timing gate until an explicit baseline refresh."
               exit 0
             fi
           fi

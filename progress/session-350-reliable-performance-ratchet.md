@@ -44,6 +44,14 @@ actually resolve are gated statistically.
   `--canary instructions|time` support in `PerfScenarios`; the instruction
   workflow runs the allocation canary end to end, and all three harness modules
   have negative-control self-tests.
+- **Review hardening.** Kept functional output digests compatible with legacy
+  result schemas while checking metadata separately; fixed tab-safe remote ref
+  parsing; recorded fixed quiet-method exclusion sets and per-scenario
+  provenance; enforced budgets even in null-arm runs; required
+  `accept_regression` to raise caps or accept timing regressions; added exact
+  distribution-free median timing bounds, dynamic allocation scenario discovery,
+  NLua shape gates, reviewed output-change handling, and read-only PR checkout
+  credentials.
 
 ## Measurements and validation
 
