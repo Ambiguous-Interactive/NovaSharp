@@ -347,10 +347,13 @@ the `performance-budget-baseline` branch, enforces its monotonic budgets
 (provenance and workload hashes included), and publishes the tightened budget
 only from a passing main run.
 
-The same job runs the paired timing ratchet over the scenarios shared by the
-saved arms with twelve randomized AB/BA pairs, a 10% non-inferiority margin, and
-exact 99% one-sided distribution-free median bounds; only a proven regression
-fails, while an inconclusive interval maps to a warning. It also runs a null arm in the same environment to
+The same job builds a pinned timing reference from the durable
+`performance-timing-baseline` branch (advanced only on bootstrap or an explicit
+reviewed `accept_baseline` refresh, never on every passing main run) and runs the
+paired timing ratchet over the shared scenarios with twelve randomized AB/BA
+pairs, a 10% non-inferiority margin, and exact 99% one-sided distribution-free
+median bounds; only a proven regression fails, while an inconclusive interval
+maps to a warning. It also runs a null arm in the same environment to
 measure the host's resolvable MDE. When the baseline requires a different SDK or
 predates result schema 2 (the one-time transition from the old result format),
 the timing comparison is skipped with a warning rather than comparing

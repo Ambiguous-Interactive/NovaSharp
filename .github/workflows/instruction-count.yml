@@ -76,6 +76,27 @@ jobs:
             echo "::error::Unable to query durable ${budget_branch} branch (git ls-remote exit ${budget_rc})."
             exit 1
           fi
+          timing_branch="performance-timing-baseline"
+          set +e
+          timing_line="$(git ls-remote --exit-code --heads origin "$timing_branch" 2>/dev/null)"
+          timing_rc=$?
+          set -e
+          if [[ $timing_rc -eq 0 && -n "$timing_line" ]]; then
+            timing_sha="${timing_line%%[[:space:]]*}"
+            git fetch origin "$timing_branch" --quiet
+            if ! git cat-file -e "${timing_sha}:${project_rel}" 2>/dev/null; then
+              echo "::error::Timing reference ${timing_sha} has no scenario runner; cannot compare."
+              exit 1
+            fi
+            echo "timing_sha=${timing_sha}" >> "$GITHUB_OUTPUT"
+            echo "Loaded pinned timing reference ${timing_sha}."
+          elif [[ $timing_rc -eq 2 ]]; then
+            echo "timing_sha=" >> "$GITHUB_OUTPUT"
+            echo "No pinned timing reference branch yet; timing bootstraps with a candidate null arm."
+          else
+            echo "::error::Unable to query durable ${timing_branch} branch (git ls-remote exit ${timing_rc})."
+            exit 1
+          fi
           emit_null_arm() {
             echo "mode=null-arm" >> "$GITHUB_OUTPUT"
             echo "baseline_sha=" >> "$GITHUB_OUTPUT"
@@ -235,6 +256,77 @@ jobs:
           cp -R "$baseline_dir/src/tooling/WallstopStudios.NovaSharp.PerfScenarios/bin/Release/net8.0/." "$arms/A/"
           pin_runtime_version "$arms/A" "$baseline_runtime_version"
 
+      - name: Prepare paired timing arms
+        shell: bash
+        env:
+          TIMING_SHA: ${{ steps.resolve_baseline.outputs.timing_sha }}
+          MODE: ${{ steps.resolve_baseline.outputs.mode }}
+        run: |
+          set -euo pipefail
+          source_arms="artifacts/instruction-count/arms"
+          timing_arms="artifacts/instruction-count/timing-arms"
+          project_rel="src/tooling/WallstopStudios.NovaSharp.PerfScenarios/WallstopStudios.NovaSharp.PerfScenarios.csproj"
+          rm -rf "$timing_arms"
+          mkdir -p "$timing_arms/A" "$timing_arms/B"
+          cp -R "$source_arms/B/." "$timing_arms/B/"
+          if [[ "${MODE}" == "null-arm" || -z "${TIMING_SHA}" || "${TIMING_SHA}" == "$(git rev-parse HEAD)" ]]; then
+            cp -R "$source_arms/B/." "$timing_arms/A/"
+            touch "$timing_arms/NULL"
+            exit 0
+          fi
+          sdk_runtime_version() {
+            local workdir="$1"
+            local sdk_version dotnet_root runtimeconfig
+            sdk_version="$(cd "$workdir" && dotnet --version)"
+            dotnet_root="$(dirname "$(readlink -f "$(command -v dotnet)")")"
+            runtimeconfig="${dotnet_root}/sdk/${sdk_version}/dotnet.runtimeconfig.json"
+            python3 - "$runtimeconfig" <<'PY'
+          import json
+          import sys
+
+          data = json.loads(open(sys.argv[1], encoding="utf-8").read())
+          print(data["runtimeOptions"]["framework"]["version"])
+          PY
+          }
+          pin_runtime_version() {
+            python3 - "$1" "$2" <<'PY'
+          import json
+          import pathlib
+          import sys
+
+          arm = pathlib.Path(sys.argv[1])
+          runtime_version = sys.argv[2]
+          runtimeconfig = arm / "WallstopStudios.NovaSharp.PerfScenarios.runtimeconfig.json"
+          data = json.loads(runtimeconfig.read_text(encoding="utf-8"))
+          runtime_options = data.setdefault("runtimeOptions", {})
+          framework = runtime_options.setdefault("framework", {})
+          framework["version"] = runtime_version
+          runtime_options["rollForward"] = "Disable"
+          runtimeconfig.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+          PY
+          }
+          if git cat-file -e "${TIMING_SHA}:global.json" 2>/dev/null; then
+            if ! cmp -s global.json <(git show "${TIMING_SHA}:global.json"); then
+              echo "::warning::Pinned timing reference ${TIMING_SHA} requires a different SDK; skipping paired timing until explicit refresh."
+              touch "$timing_arms/SKIP"
+              exit 0
+            fi
+          fi
+          timing_dir="$(mktemp -d /tmp/novasharp-timing-reference.XXXXXX)"
+          cleanup() {
+            git worktree remove --force "$timing_dir" >/dev/null 2>&1 || rm -rf "$timing_dir"
+          }
+          trap cleanup EXIT
+          git worktree add --detach "$timing_dir" "$TIMING_SHA"
+          (
+            cd "$timing_dir"
+            dotnet restore "$project_rel" --locked-mode
+            dotnet build "$project_rel" -c Release --no-restore
+          )
+          cp -R "$timing_dir/src/tooling/WallstopStudios.NovaSharp.PerfScenarios/bin/Release/net8.0/." "$timing_arms/A/"
+          timing_runtime_version="$(sdk_runtime_version "$timing_dir")"
+          pin_runtime_version "$timing_arms/A" "$timing_runtime_version"
+
       - name: Verify allocation ratchet positive control
         shell: bash
         run: |
@@ -329,21 +421,26 @@ jobs:
           exit "$gate_status"
 
       - name: Run paired timing ratchet
-        if: success() && steps.resolve_baseline.outputs.needs_baseline_sdk != '1'
+        if: success()
         shell: bash
         env:
           MODE: ${{ steps.resolve_baseline.outputs.mode }}
+          ACCEPT_PROVENANCE_FLAG: ${{ github.event_name == 'workflow_dispatch' && inputs.accept_baseline || false }}
           ACCEPT_REGRESSION_FLAG: ${{ github.event_name == 'workflow_dispatch' && inputs.accept_baseline && inputs.accept_regression || false }}
         run: |
           set -euo pipefail
-          arms="artifacts/instruction-count/arms"
+          arms="artifacts/instruction-count/timing-arms"
           dll_name="WallstopStudios.NovaSharp.PerfScenarios.dll"
+          if [[ -f "$arms/SKIP" ]]; then
+            echo "::warning::Paired timing skipped because the pinned timing reference requires a different SDK; rerun with an explicit reviewed baseline refresh to advance it."
+            exit 0
+          fi
           scenarios=(ExecIncr OneResultCall CoroutineResume TableGetSet TableIntFillIter EightQueens TowerOfHanoi NBody SpectralNorm FibonacciRecursive TableChurn ClrInterop)
           extra=()
           if [[ "${ACCEPT_REGRESSION_FLAG}" == "true" ]]; then
             extra+=(--accept-regression --changing)
           fi
-          if [[ "${MODE}" == "null-arm" ]]; then
+          if [[ -f "$arms/NULL" ]]; then
             extra+=(--null-arm)
           else
             baseline_list="artifacts/instruction-count/timing-baseline-scenarios.txt"
@@ -380,7 +477,7 @@ jobs:
             --confidence 0.99 \
             --timing-iterations \
             "${extra[@]}" || timing_status=$?
-          if [[ $timing_status -ne 0 && "${ACCEPT_REGRESSION_FLAG}" == "true" ]]; then
+          if [[ $timing_status -ne 0 && ( "${ACCEPT_PROVENANCE_FLAG}" == "true" || "${ACCEPT_REGRESSION_FLAG}" == "true" ) ]]; then
             disallowed_timing="$(python3 - <<'PY'
           import json
           import pathlib
@@ -421,7 +518,7 @@ jobs:
           exit "$timing_status"
 
       - name: Calibrate timing noise floor with a null arm
-        if: success() && steps.resolve_baseline.outputs.needs_baseline_sdk != '1' && steps.resolve_baseline.outputs.mode != 'null-arm'
+        if: success() && steps.resolve_baseline.outputs.mode != 'null-arm'
         shell: bash
         run: |
           set -euo pipefail
@@ -468,6 +565,19 @@ jobs:
         run: |
           set -euo pipefail
           git push origin HEAD:refs/heads/instruction-count-baseline
+
+      - name: Record accepted timing reference
+        if: >-
+          success() && github.ref == 'refs/heads/main' &&
+          (
+            (github.event_name == 'schedule' && steps.resolve_baseline.outputs.timing_sha == '') ||
+            (github.event_name == 'workflow_dispatch' && inputs.accept_baseline &&
+            steps.resolve_baseline.outputs.mode == 'baseline')
+          )
+        shell: bash
+        run: |
+          set -euo pipefail
+          git push origin HEAD:refs/heads/performance-timing-baseline
 
       - name: Publish accepted monotonic performance budget
         if: >-

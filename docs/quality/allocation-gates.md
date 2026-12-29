@@ -97,8 +97,8 @@ explicit audited path for intentionally accepting a higher value.
 
 The `Benchmarks` workflow runs `scripts/benchmarks/check-allocation-budget.py`
 on pull requests and pushes. It builds the saved scenario runner, compares the
-deterministic `allocatedBytes` for all twelve scenarios against the accepted
-budget using the same `max(64 B, 0.1%)` tolerance, and fails on a regression
+deterministic `allocatedBytes` for every scenario discovered from the runner
+against the accepted budget using the same `max(64 B, 0.1%)` tolerance, and fails on a regression
 without paying the callgrind cost. The same job's canary run injects real
 +1 KiB-per-iteration allocations through the same GC counter and budget
 evaluator and asserts the gate rejects it. The scheduled `Instruction Count`

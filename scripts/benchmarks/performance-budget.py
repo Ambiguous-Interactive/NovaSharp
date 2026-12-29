@@ -195,13 +195,13 @@ def evaluate_budget(
     check_provenance: bool = True,
 ) -> tuple[str, str | None]:
     """Compare one scenario observation against the accepted monotonic budget."""
-    protocol_issues = protocol_mismatches(budget)
-    if protocol_issues:
-        return "PROVENANCE-MISMATCH", "; ".join(protocol_issues)
     entry = (budget.get("scenarios") or {}).get(scenario)
     if entry is None:
         return "NEW", None
     if check_provenance:
+        protocol_issues = protocol_mismatches(budget)
+        if protocol_issues:
+            return "PROVENANCE-MISMATCH", "; ".join(protocol_issues)
         mismatches = provenance_mismatches(entry, provenance)
         if mismatches:
             return "PROVENANCE-MISMATCH", "; ".join(mismatches)
@@ -460,6 +460,23 @@ def self_test() -> int:
     )
     if status != "PASS":
         failures.append("check_provenance=False must skip provenance but keep caps")
+
+    protocol_changed_budget = copy.deepcopy(budget)
+    protocol_changed_budget["protocol"]["id"] = "changed-protocol"
+    status, _ = evaluate_budget(
+        protocol_changed_budget, "ExecIncr", observation, provenance
+    )
+    if status != "PROVENANCE-MISMATCH":
+        failures.append("a changed protocol must fail provenance")
+    status, _ = evaluate_budget(
+        protocol_changed_budget,
+        "ExecIncr",
+        regressed,
+        provenance,
+        check_provenance=False,
+    )
+    if status != "REGRESSION":
+        failures.append("protocol refresh must still enforce accepted caps")
 
     allocation_regressed = dict(observation, allocatedBytes=256)
     status, reason = evaluate_budget(budget, "ExecIncr", allocation_regressed, provenance)

@@ -175,8 +175,12 @@ With a worst observed quiet spread of 0.0014%, the deterministic lane gates at:
 
 ## Paired timing lane
 
-The scheduled instruction workflow reuses the same saved arm builds for a
-paired wall-clock comparison on one runner. Each scenario runs twelve adjacent
+The scheduled instruction workflow builds the candidate and a pinned timing
+reference from the durable `performance-timing-baseline` branch for a paired
+wall-clock comparison on one runner. Passing scheduled runs do not advance that
+reference; only bootstrap of a missing branch or an explicit reviewed
+`accept_baseline` refresh moves it, so successive sub-margin slowdowns cannot
+accumulate into a large hidden regression. Each shared scenario runs twelve adjacent
 AB/BA pairs with shuffled balanced orientation; the harness holds an advisory
 heavy lock, disables tiering/PGO, warms the runner, checks `FullOpts` JIT
 summaries, verifies matching output digests, workload hashes, and runtime
