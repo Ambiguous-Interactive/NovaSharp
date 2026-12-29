@@ -333,12 +333,16 @@ jobs:
         shell: bash
         env:
           MODE: ${{ steps.resolve_baseline.outputs.mode }}
+          ACCEPT_REGRESSION_FLAG: ${{ github.event_name == 'workflow_dispatch' && inputs.accept_baseline && inputs.accept_regression || false }}
         run: |
           set -euo pipefail
           arms="artifacts/instruction-count/arms"
           dll_name="WallstopStudios.NovaSharp.PerfScenarios.dll"
           scenarios=(ExecIncr OneResultCall CoroutineResume TableGetSet TableIntFillIter EightQueens TowerOfHanoi NBody SpectralNorm FibonacciRecursive TableChurn ClrInterop)
           extra=()
+          if [[ "${ACCEPT_REGRESSION_FLAG}" == "true" ]]; then
+            extra+=(--accept-regression)
+          fi
           if [[ "${MODE}" == "null-arm" ]]; then
             extra+=(--null-arm)
           else

@@ -739,18 +739,7 @@ class RenderBenchmarkDeltasTests(unittest.TestCase):
             ],
         )
 
-        default_result = self.run_script(
-            phase_baseline=phase_baseline, enforce_phase_gates=True
-        )
-        self.assertEqual(0, default_result.returncode)
-        self.assertIn("phase_gate_failures=0", default_result.stdout)
-        self.assertIn("phase_timing_signals=1", default_result.stdout)
-
-        result = self.run_script(
-            phase_baseline=phase_baseline,
-            enforce_phase_gates=True,
-            enforce_phase_timing_gates=True,
-        )
+        result = self.run_script(phase_baseline=phase_baseline, enforce_phase_gates=True)
 
         self.assertEqual(1, result.returncode)
         self.assertIn("phase_gate_failures=1", result.stdout)
@@ -758,6 +747,35 @@ class RenderBenchmarkDeltasTests(unittest.TestCase):
             "Current comparison row is missing NLua",
             self.output.read_text(encoding="utf-8"),
         )
+
+    def test_phase_timing_flag_alone_enforces_timing(self) -> None:
+        phase_baseline = self.work_dir / "phase-a0-baseline.json"
+        self.write_report(
+            self.comparison_root,
+            "LuaPerformanceBenchmarks",
+            [
+                self.comparison_benchmark("NovaSharp Execute", 100, 100, 80),
+                self.comparison_benchmark("NLua Execute", 50, 50, 24),
+            ],
+        )
+        self.assertEqual(0, self.run_script(write_phase_baseline=phase_baseline).returncode)
+        self.write_report(
+            self.comparison_root,
+            "LuaPerformanceBenchmarks",
+            [
+                self.comparison_benchmark("NovaSharp Execute", 250, 100, 80),
+                self.comparison_benchmark("NLua Execute", 50, 50, 24),
+            ],
+        )
+
+        result = self.run_script(
+            phase_baseline=phase_baseline,
+            enforce_phase_timing_gates=True,
+        )
+
+        self.assertEqual(1, result.returncode)
+        self.assertIn("phase_gate_failures=1", result.stdout)
+        self.assertIn("error=phase gate failures: 1", result.stderr)
 
 
 if __name__ == "__main__":

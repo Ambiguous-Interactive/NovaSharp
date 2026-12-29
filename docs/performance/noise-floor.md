@@ -66,7 +66,7 @@ Measured on 2026-12-14 and refreshed on 2026-12-20 after the excluded-noise gate
   baseline predates the field report `n/a` until the baseline advances. This
   allocation ratchet is independent of hosted-runner VM speed and load.
 - The durable `performance-budget-baseline` branch stores monotonic per-scenario
-  quiet/total/native instruction caps and allocation caps together with protocol
+  total/native instruction caps and allocation caps together with protocol
   and runtime provenance plus each scenario's workload hash. A passing main run
   may tighten a cap, but never raise it: repeated sub-tolerance increases keep
   accumulating against the same accepted cap until the gate fails. A changed

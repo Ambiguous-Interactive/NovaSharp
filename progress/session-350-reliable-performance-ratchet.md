@@ -9,7 +9,7 @@ actually resolve are gated statistically.
 - **Monotonic budgets with provenance.** Added
   `scripts/benchmarks/performance-budget.py` and a durable
   `performance-budget-baseline` branch. The budget file records per-scenario
-  quiet/total/native instruction caps and allocation caps together with the
+  total/native instruction caps and allocation caps together with the
   protocol, runtime version/framework/architecture/RID, and each scenario's
   `workloadHash`. A passing main run may tighten a cap but never raises one;
   repeated sub-tolerance drift accumulates against the same accepted cap until
@@ -46,7 +46,7 @@ actually resolve are gated statistically.
 
 - `python3 scripts/benchmarks/performance-budget.py --self-test` — 0 failures.
 - `python3 scripts/benchmarks/check-allocation-budget.py --self-test` — 0 failures.
-- `python3 scripts/benchmarks/ab-arms.py --self-test` — 35 of 35 rule cases pass.
+- `python3 scripts/benchmarks/ab-arms.py --self-test` — 36 of 36 rule cases pass.
 - `python3 scripts/benchmarks/instruction-deltas.py --self-test` — passed.
 - `python3 scripts/benchmarks/count-instructions.py --self-test` — passed.
 - Live allocation canary against the built runner: normal 216 B, injected
@@ -57,8 +57,9 @@ actually resolve are gated statistically.
 - Saved-binary callgrind bootstrap for `ExecIncr`: quiet sum 6,154,846,
   allocation 216 B, wrote the initial occupied budget JSON; a second run against
   that budget passed and tightened only the noisy total/native values.
-- `python3 tools/test_render_benchmark_deltas.py` — 18 passed (includes
-  informational Phase A0 timing signal behavior and explicit opt-in gating).
+- `python3 tools/test_render_benchmark_deltas.py` — 19 passed (includes
+  informational phase timing signals, missing-NLua shape failure, explicit
+  opt-in timing gating, and timing-only enforcement).
 - `bash ./scripts/build/quick.sh --all` — Release solution build passed, 0
   warnings, 0 errors.
 - `bash ./scripts/test/quick.sh` — 16,558 passed, 0 failed, 0 skipped.

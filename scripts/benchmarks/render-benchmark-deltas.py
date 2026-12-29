@@ -271,8 +271,15 @@ def main(argv: list[str]) -> int:
         if phase_baseline_path.exists()
         else []
     )
+    enforced_phase_failures: list[PhaseGateFailure] = []
+    if args.enforce_phase_gates:
+        enforced_phase_failures.extend(phase_gate_failures)
     if args.enforce_phase_timing_gates:
-        phase_gate_failures.extend(phase_timing_signals)
+        enforced_phase_failures.extend(phase_timing_signals)
+    if args.enforce_phase_gates or args.enforce_phase_timing_gates:
+        # The report always shows allocation/shape failures; only tolerated
+        # timing-ratio signals are shown separately below.
+        pass
     missing_expected_runtime_cells = build_missing_expected_runtime_cells(
         comparison,
         expect_lua_cli=args.expect_lua_cli,
@@ -321,12 +328,17 @@ def main(argv: list[str]) -> int:
     print(f"missing_lua_cli_rows={len(missing_lua_cli_rows)}")
     print(f"self_rows={len(self_rows)}")
     print(f"phase_baseline_rows={len(phase_baseline)}")
-    print(f"phase_gate_failures={len(phase_gate_failures)}")
+    enforced_failure_count = (
+        len(enforced_phase_failures)
+        if (args.enforce_phase_gates or args.enforce_phase_timing_gates)
+        else len(phase_gate_failures)
+    )
+    print(f"phase_gate_failures={enforced_failure_count}")
     print(f"phase_timing_signals={len(phase_timing_signals)}")
     if write_phase_baseline_path is not None:
         print(f"phase_baseline_output={repo_relative(write_phase_baseline_path)}")
     print(f"output={repo_relative(output)}")
-    if args.enforce_phase_gates:
+    if args.enforce_phase_gates or args.enforce_phase_timing_gates:
         if not phase_baseline_path.exists():
             print(
                 "error=phase baseline missing: "
@@ -334,9 +346,9 @@ def main(argv: list[str]) -> int:
                 file=sys.stderr,
             )
             return 1
-        if phase_gate_failures:
+        if enforced_phase_failures:
             print(
-                f"error=phase gate failures: {len(phase_gate_failures)}",
+                f"error=phase gate failures: {len(enforced_phase_failures)}",
                 file=sys.stderr,
             )
             return 1
@@ -784,6 +796,25 @@ def build_phase_gate_failures(
         if allocation_failure:
             failures.append(PhaseGateFailure(key, "NovaSharp B/op", allocation_failure))
 
+        current_nlua = current_runtimes.get("NLua")
+        baseline_nlua = baseline_runtimes.get("NLua")
+        if current_nlua is None and baseline_nlua is not None:
+            failures.append(
+                PhaseGateFailure(
+                    key,
+                    "shape",
+                    "Current comparison row is missing NLua, so the checked-in scoreboard row is incomplete.",
+                )
+            )
+        elif baseline_nlua is None and current_nlua is not None:
+            failures.append(
+                PhaseGateFailure(
+                    key,
+                    "shape",
+                    "Phase baseline row is missing NLua, so the checked-in scoreboard row is incomplete.",
+                )
+            )
+
     return failures
 
 
@@ -805,23 +836,7 @@ def build_phase_timing_signals(
         baseline_nlua = baseline_runtimes.get("NLua")
         if current_nova is None or baseline_nova is None:
             continue
-        if current_nlua is None:
-            signals.append(
-                PhaseGateFailure(
-                    key,
-                    "NLua ratio",
-                    "Current comparison row is missing NLua, so NovaSharp/NLua ratios cannot be checked.",
-                )
-            )
-            continue
-        if baseline_nlua is None:
-            signals.append(
-                PhaseGateFailure(
-                    key,
-                    "NLua ratio",
-                    "Phase baseline row is missing NLua, so NovaSharp/NLua ratios cannot be checked.",
-                )
-            )
+        if current_nlua is None or baseline_nlua is None:
             continue
 
         append_ratio_gate_failure(

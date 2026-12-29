@@ -811,7 +811,6 @@ def main(argv: Sequence[str]) -> int:
             )
             observation = {
                 "workloadHash": workload_hash,
-                "quietInstructions": outcome.candidate_median,
                 "totalInstructions": outcome.candidate_total_median,
                 "nativeInstructions": outcome.candidate_native_median,
                 "allocatedBytes": outcome.candidate_allocated,

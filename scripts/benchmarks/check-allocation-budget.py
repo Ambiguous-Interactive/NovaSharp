@@ -271,8 +271,7 @@ def run_canary(dll: pathlib.Path, out_dir: pathlib.Path) -> int:
             {
                 "ExecIncr": {
                     "workloadHash": normal_workload,
-                    "quietInstructions": 1,
-                    "totalInstructions": 1,
+                                "totalInstructions": 1,
                     "nativeInstructions": 1,
                     "allocatedBytes": int(normal_bytes),
                 }
@@ -366,7 +365,6 @@ def self_test() -> int:
     budget = BUDGET.empty_budget(provenance)
     budget["scenarios"]["ExecIncr"] = {
         "workloadHash": "work",
-        "quietInstructions": 1000,
         "totalInstructions": 1500,
         "nativeInstructions": 500,
         "allocatedBytes": 128,

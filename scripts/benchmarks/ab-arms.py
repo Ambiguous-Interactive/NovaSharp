@@ -282,11 +282,6 @@ def _verdict(
     reading = read_round(
         combined, confidence=confidence, resamples=resamples, seed=seed
     )
-    if reading.pairs < min_pairs:
-        return (
-            f"inconclusive: {reading.pairs} valid pair(s) is below the {min_pairs}-pair minimum",
-            reading,
-        )
     if changing:
         if any(
             len({run.digest for run in runs if run.arm == arm}) != 1
@@ -299,6 +294,11 @@ def _verdict(
         return "refused: workload hashes differ or are missing", reading
     if not reading.runtimes_present or not reading.runtime_equal:
         return "refused: runtime versions differ or are missing", reading
+    if reading.pairs < min_pairs:
+        return (
+            f"inconclusive: {reading.pairs} valid pair(s) is below the {min_pairs}-pair minimum",
+            reading,
+        )
     flagged = []
     for index, round_ in enumerate(rounds):
         round_reading = read_round(
@@ -775,6 +775,20 @@ def self_test() -> int:
             "improvement",
         ),
         (
+            "low pairs still refuse mismatched workloads before timing",
+            lambda: verdict(
+                [
+                    fixture(
+                        "ABAB",
+                        [10, 10, 10, 10],
+                        workloads=["old", "new", "old", "new"],
+                    )
+                ],
+                min_pairs=6,
+            ).split(":")[0],
+            "refused",
+        ),
+        (
             "a changed workload hash refuses",
             lambda: verdict(
                 [fixture("ABABABABABAB", [10] * 12, workloads=["old"] * 6 + ["new"] * 6)]
@@ -835,6 +849,7 @@ def run_series(
     changing: bool,
     null_arm: bool,
     strict: bool,
+    accept_regression: bool,
     timing_iterations: bool,
     keys: Sequence[str],
     extra_verb: Sequence[str],
@@ -902,6 +917,7 @@ def run_series(
                 "upper": reading.upper,
                 "mde": resolution(reading),
                 "verdict": text.split(":", 1)[0],
+                "accepted": bool(accept_regression and text.startswith("regression")),
                 "detail": text,
             }
         )
@@ -911,8 +927,11 @@ def run_series(
             f"{resolution(reading):.2%} | **{text}** |"
         )
         print(f"{scenario}: {text}")
-        if text.startswith(("regression", "refused")):
+        if text.startswith("refused"):
             worst_exit = 1
+        elif text.startswith("regression"):
+            if not accept_regression:
+                worst_exit = 1
         elif strict and text.startswith("inconclusive"):
             worst_exit = 1
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -960,6 +979,11 @@ def main(argv: Sequence[str]) -> int:
     series.add_argument("--changing", action="store_true")
     series.add_argument("--null-arm", action="store_true")
     series.add_argument("--fail-inconclusive", action="store_true")
+    series.add_argument(
+        "--accept-regression",
+        action="store_true",
+        help="treat a proven regression as an accepted reviewed refresh",
+    )
     series.add_argument("--ignore-key", action="append", default=[])
     series.add_argument(
         "--timing-iterations",
@@ -1023,6 +1047,7 @@ def main(argv: Sequence[str]) -> int:
             arguments.changing,
             arguments.null_arm,
             arguments.fail_inconclusive,
+            arguments.accept_regression,
             arguments.timing_iterations,
             (*TIMING_KEYS, *(key.lower() for key in arguments.ignore_key)),
             (),

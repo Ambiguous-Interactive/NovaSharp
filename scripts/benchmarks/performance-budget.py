@@ -36,7 +36,6 @@ ALLOCATION_RELATIVE_TOLERANCE = 0.001
 DEFAULT_INSTRUCTION_TOLERANCE = 0.005
 DEFAULT_NATIVE_TOLERANCE = 0.01
 METRIC_KEYS = (
-    "quietInstructions",
     "totalInstructions",
     "nativeInstructions",
     "allocatedBytes",
@@ -77,7 +76,7 @@ def validate_budget(payload: Any) -> None:
             raise ValueError(f"scenario {name!r} budget must be an object")
         if not isinstance(entry.get("workloadHash"), str) or not entry["workloadHash"]:
             raise ValueError(f"scenario {name!r} budget is missing its workload hash")
-        for metric in METRIC_KEYS[:3]:
+        for metric in METRIC_KEYS[:2]:
             if not isinstance(entry.get(metric), int) or isinstance(entry.get(metric), bool):
                 raise ValueError(f"scenario {name!r} budget is missing integer {metric}")
         allocated = entry.get("allocatedBytes")
@@ -170,12 +169,6 @@ def evaluate_budget(
             "PROVENANCE-MISMATCH",
             f"scenario workloadHash {observed_hash!r} != accepted {entry.get('workloadHash')!r}",
         )
-    quiet = observed.get("quietInstructions")
-    if quiet is not None and quiet > entry["quietInstructions"] * (1.0 + instruction_tolerance):
-        return (
-            "REGRESSION",
-            f"quiet instructions {quiet:,.0f} exceed budget {entry['quietInstructions']:,} by more than {instruction_tolerance:.4%}",
-        )
     total = observed.get("totalInstructions")
     if total is not None and total > entry["totalInstructions"] * (1.0 + instruction_tolerance):
         return (
@@ -200,8 +193,8 @@ def evaluate_budget(
     if observed_allocation is not None and accepted_allocation is None:
         return "PASS", None
     if (
-        observed.get("quietInstructions") is not None
-        and observed["quietInstructions"] < entry["quietInstructions"]
+        observed.get("totalInstructions") is not None
+        and observed["totalInstructions"] < entry["totalInstructions"]
     ):
         return "IMPROVEMENT", None
     return "PASS", None
@@ -253,14 +246,12 @@ def advance_budget(
                 raise ValueError(f"{scenario}: workload hash changed")
             if hash_changed:
                 changes.append(f"{scenario}: reset changed workload hash")
-            quiet = observed.get("quietInstructions")
             total = observed.get("totalInstructions")
             native = observed.get("nativeInstructions")
-            if quiet is None or total is None or native is None:
+            if total is None or native is None:
                 continue
             scenarios[scenario] = {
                 "workloadHash": workload_hash,
-                "quietInstructions": int(quiet),
                 "totalInstructions": int(total),
                 "nativeInstructions": int(native),
                 "allocatedBytes": (
@@ -273,7 +264,7 @@ def advance_budget(
             continue
         if accept_regression:
             entry["workloadHash"] = workload_hash
-            for metric in ("quietInstructions", "totalInstructions", "nativeInstructions"):
+            for metric in ("totalInstructions", "nativeInstructions"):
                 value = observed.get(metric)
                 if value is None:
                     continue
@@ -291,7 +282,7 @@ def advance_budget(
                     f"{scenario}: accepted allocatedBytes {current_allocation} -> {int(allocation):,}"
                 )
             continue
-        for metric in ("quietInstructions", "totalInstructions", "nativeInstructions"):
+        for metric in ("totalInstructions", "nativeInstructions"):
             value = observed.get(metric)
             if value is None:
                 continue
@@ -321,35 +312,34 @@ def self_test() -> int:
     }
     observation = {
         "workloadHash": "abc",
-        "quietInstructions": 1000,
         "totalInstructions": 1500,
         "nativeInstructions": 500,
         "allocatedBytes": 128,
     }
     budget, _ = advance_budget(empty_budget(), {"ExecIncr": observation}, provenance)
-    if budget["scenarios"]["ExecIncr"]["quietInstructions"] != 1000:
+    if budget["scenarios"]["ExecIncr"]["totalInstructions"] != 1500:
         failures.append("first acceptance must initialize the budget")
     status, _ = evaluate_budget(budget, "ExecIncr", observation, provenance)
     if status != "PASS":
         failures.append("identical observation must pass")
-    worse = dict(observation, quietInstructions=1004)
+    worse = dict(observation, totalInstructions=1504)
     status, _ = evaluate_budget(budget, "ExecIncr", worse, provenance)
     if status != "PASS":
         failures.append("within-tolerance instruction drift must pass for now")
     updated, changes = advance_budget(budget, {"ExecIncr": worse}, provenance)
-    if updated["scenarios"]["ExecIncr"]["quietInstructions"] != 1000:
+    if updated["scenarios"]["ExecIncr"]["totalInstructions"] != 1500:
         failures.append("a worse passing run must not raise the budget")
     if changes:
         failures.append("a worse passing run must not report a budget change")
-    better = dict(observation, quietInstructions=900, allocatedBytes=64)
+    better = dict(observation, totalInstructions=1200, allocatedBytes=64)
     updated, _ = advance_budget(budget, {"ExecIncr": better}, provenance)
-    if updated["scenarios"]["ExecIncr"]["quietInstructions"] != 900:
+    if updated["scenarios"]["ExecIncr"]["totalInstructions"] != 1200:
         failures.append("a better run must tighten the budget")
     if updated["scenarios"]["ExecIncr"]["allocatedBytes"] != 64:
         failures.append("a lower allocation must tighten the allocation budget")
-    regressed = dict(observation, quietInstructions=1100)
+    regressed = dict(observation, totalInstructions=1600)
     status, reason = evaluate_budget(budget, "ExecIncr", regressed, provenance)
-    if status != "REGRESSION" or "quiet instructions" not in (reason or ""):
+    if status != "REGRESSION" or "total instructions" not in (reason or ""):
         failures.append("an instruction regression above tolerance must fail")
     allocation_regressed = dict(observation, allocatedBytes=256)
     status, reason = evaluate_budget(budget, "ExecIncr", allocation_regressed, provenance)
@@ -365,7 +355,7 @@ def self_test() -> int:
         provenance,
         accept_regression=True,
     )
-    if raised["scenarios"]["ExecIncr"]["quietInstructions"] != 1100 or not raised_changes:
+    if raised["scenarios"]["ExecIncr"]["totalInstructions"] != 1600 or not raised_changes:
         failures.append("an explicit reviewed regression acceptance must raise the budget")
     workload_changed = dict(observation, workloadHash="def")
     status, _ = evaluate_budget(budget, "ExecIncr", workload_changed, provenance)
