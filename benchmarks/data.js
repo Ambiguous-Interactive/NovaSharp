@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798514330623,
+  "lastUpdate": 1798518133685,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -18334,6 +18334,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 153.098,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "7c82017171b31281ac68b652732d8e05254dfd86",
+          "message": "perf: bound JIT compile growth from arithmetic handler inlining (#516)\n\n## Summary\n\n- Follow-up to #514. The first hosted bootstrap `Instruction Count` dispatch on main (run `52439380242`) passed all three new-scenario null-arm checks (`NBody`, `SpectralNorm`, `ClrInterop`) and the shared-scenario quiet-instruction gates, but failed the shared-scenario native gate at +1.28% to +1.77% against the 1.00% limit.\n- Cause: `AggressiveInlining` on `ExecBinaryLiteralAdd/Sub/Mul/Div` and `ExecSub/ExecMul/ExecDiv` expanded `RunPlainDispatchLoop` by 2,304 machine-code bytes (+0.58% total JIT code), increasing hosted .NET 10 `libclrjit` compilation instructions by 16–22M per process.\n- Restore `NoInlining` on the four literal arithmetic handlers and remove forced inlining from `ExecSub`/`ExecMul`/`ExecDiv`. All in-place numeric writes, table/cache fast paths, `ExecLoadUpvalue` inlining, and other #514 optimizations remain.\n- Local JIT dump: total compiled code size 187,853 bytes vs 188,931 baseline (−0.57%), `RunPlainDispatchLoop` 7,864 bytes vs 7,672 baseline (was 9,976).\n- Local single-run callgrind checks against `b214399b` remain improvements: `ExecIncr` −1.65%, `OneResultCall` −0.63%, `CoroutineResume` −0.77%, `TableGetSet` −1.47%, `NBody` −8.76%, `SpectralNorm` −3.53%, `ClrInterop` −3.61%.\n- Progress note records the hosted native-gate diagnosis and remediation.\n\n## Testing\n\n- `dotnet build src/NovaSharp.sln -c Release -nologo` — 0 warnings, 0 errors.\n- `./scripts/test/quick.sh -n` — 16,501 passed, 0 failed, 0 skipped.\n- `dotnet tool run csharpier check` on the edited runtime file — passed; Markdown format/link check on the progress note — passed.\n- PerfScenarios rebuilt and profiled with callgrind for `ExecIncr`, `OneResultCall`, `CoroutineResume`, `TableGetSet`, `NBody`, `SpectralNorm`, and `ClrInterop`; JIT summary/code-size comparison and native totals verified.\n- PR CI will verify the full matrix and Lua comparison lanes; the post-merge `Instruction Count` dispatch will re-run the bootstrap path and advance the accepted baseline on pass.\n\n## Analyzer Coverage\n\n- [x] Ran `dotnet build src/NovaSharp.sln -c Release -nologo`\n- Additional:\n  - `./scripts/test/quick.sh -n`\n\n## Checklist\n\n- [x] Updated relevant docs (`progress/session-340-math-interop-and-benchmark-ratchet.md`).\n- [x] Listed exact local verification commands and results.\n- [ ] PR CI is green.\n- [ ] Benchmark/Lua comparison PR comments reviewed when those workflows ran.",
+          "timestamp": "2026-12-28T20:16:37-08:00",
+          "tree_id": "6e7e4fa8176f3839c2fe91211fabbdbc1a1771fa",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/7c82017171b31281ac68b652732d8e05254dfd86"
+        },
+        "date": 1798518133289,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 84.92,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 99.453,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 90.048,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 97.233,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 99.285,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 99.634,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 102.992,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 110.429,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 107.487,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 132.026,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 127.877,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 123.709,
             "unit": "ns",
             "extra": ""
           }
