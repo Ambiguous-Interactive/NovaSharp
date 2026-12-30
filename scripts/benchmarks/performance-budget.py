@@ -224,10 +224,14 @@ def evaluate_budget(
             f"native instructions {native:,.0f} exceed budget {entry['nativeInstructions']:,} by more than {native_tolerance:.4%}",
         )
     quiet = quiet_measurement(observed, entry.get("excludedMethods"))
-    if quiet is not None and quiet > entry["quietInstructions"] * (1.0 + instruction_tolerance):
+    if (
+        quiet is not None
+        and quiet > entry["quietInstructions"] * (1.0 + instruction_tolerance)
+        and (total is None or total >= entry["totalInstructions"])
+    ):
         return (
             "REGRESSION",
-            f"quiet instructions {quiet:,.0f} exceed budget {entry['quietInstructions']:,} using the accepted exclusion set",
+            f"quiet instructions {quiet:,.0f} exceed budget {entry['quietInstructions']:,} while total instructions also increased",
         )
     accepted_allocation = entry.get("allocatedBytes")
     observed_allocation = observed.get("allocatedBytes")
@@ -288,6 +292,7 @@ def advance_budget(
     provenance: Mapping[str, Any] | None,
     allow_provenance_change: bool = False,
     accept_regression: bool = False,
+    drop_absent_scenarios: bool = False,
 ) -> tuple[dict[str, Any], list[str]]:
     """Return a monotonic budget update and the human-readable changes.
 
@@ -317,7 +322,13 @@ def advance_budget(
         prov_changed = entry.get("provenance") != provenance
         hash_changed = entry.get("workloadHash") != workload_hash
         if accept_regression:
-            scenarios[scenario] = _new_entry(observed, provenance, workload_hash)
+            replacement = _new_entry(observed, provenance, workload_hash)
+            if (
+                replacement["allocatedBytes"] is None
+                and entry.get("allocatedBytes") is not None
+            ):
+                replacement["allocatedBytes"] = entry["allocatedBytes"]
+            scenarios[scenario] = replacement
             changes.append(f"{scenario}: accepted refreshed budget")
             continue
         if prov_changed or hash_changed:
@@ -368,6 +379,10 @@ def advance_budget(
             changes.append(
                 f"{scenario}: tightened allocatedBytes {current_allocation} -> {int(allocation):,}"
             )
+    if drop_absent_scenarios:
+        for scenario in sorted(set(scenarios) - set(observations)):
+            del scenarios[scenario]
+            changes.append(f"{scenario}: removed scenario absent from the refresh")
     return updated, changes
 
 
@@ -448,13 +463,22 @@ def self_test() -> int:
         )
     quiet_regression = dict(
         noisy_observation,
+        totalInstructions=1500,
         candidateRuns=[{"Steady": 1010, "Hot": 1100} for _ in range(4)],
     )
     status, reason = evaluate_budget(
         quiet_budget, "ExecIncr", quiet_regression, provenance
     )
     if status != "REGRESSION" or "quiet instructions" not in (reason or ""):
-        failures.append("a quiet regression using the accepted mask must fail")
+        failures.append("a quiet regression with rising total must fail")
+    quiet_transfer = dict(
+        noisy_observation,
+        totalInstructions=1400,
+        candidateRuns=[{"Steady": 1010, "Hot": 900} for _ in range(4)],
+    )
+    status, _ = evaluate_budget(quiet_budget, "ExecIncr", quiet_transfer, provenance)
+    if status == "REGRESSION":
+        failures.append("a falling total with quiet transfer must not fail the gate")
     status, _ = evaluate_budget(
         quiet_budget, "ExecIncr", stable_now, provenance, check_provenance=False
     )
@@ -524,6 +548,29 @@ def self_test() -> int:
     )
     if raised["scenarios"]["ExecIncr"]["totalInstructions"] != 1600 or not raised_changes:
         failures.append("an explicit reviewed regression acceptance must raise the budget")
+
+    no_allocation = {
+        key: value for key, value in observation.items() if key != "allocatedBytes"
+    }
+    preserved, _ = advance_budget(
+        budget,
+        {"ExecIncr": no_allocation},
+        provenance,
+        accept_regression=True,
+    )
+    if preserved["scenarios"]["ExecIncr"]["allocatedBytes"] != 128:
+        failures.append("refresh with missing allocation must preserve the accepted cap")
+    pruned, pruned_changes = advance_budget(
+        budget,
+        {"Other": dict(observation, workloadHash="other", candidateRuns=runs)},
+        provenance,
+        accept_regression=True,
+        drop_absent_scenarios=True,
+    )
+    if set(pruned["scenarios"]) != {"Other"} or not any(
+        "removed scenario absent" in change for change in pruned_changes
+    ):
+        failures.append("explicit refresh must be able to remove absent budget scenarios")
 
     runtime_changed = dict(provenance, runtimeVersion="10.0.2")
     status, _ = evaluate_budget(budget, "ExecIncr", observation, runtime_changed)

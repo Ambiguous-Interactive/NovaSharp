@@ -260,7 +260,6 @@ jobs:
         shell: bash
         env:
           TIMING_SHA: ${{ steps.resolve_baseline.outputs.timing_sha }}
-          MODE: ${{ steps.resolve_baseline.outputs.mode }}
         run: |
           set -euo pipefail
           source_arms="artifacts/instruction-count/arms"
@@ -269,7 +268,7 @@ jobs:
           rm -rf "$timing_arms"
           mkdir -p "$timing_arms/A" "$timing_arms/B"
           cp -R "$source_arms/B/." "$timing_arms/B/"
-          if [[ "${MODE}" == "null-arm" || -z "${TIMING_SHA}" || "${TIMING_SHA}" == "$(git rev-parse HEAD)" ]]; then
+          if [[ -z "${TIMING_SHA}" || "${TIMING_SHA}" == "$(git rev-parse HEAD)" ]]; then
             cp -R "$source_arms/B/." "$timing_arms/A/"
             touch "$timing_arms/NULL"
             exit 0
@@ -368,9 +367,13 @@ jobs:
           mapfile -t missing_scenarios < <(LC_ALL=C comm -23 "$baseline_list" "$candidate_list")
           if [[ ${#missing_scenarios[@]} -gt 0 ]]; then
             message="Candidate scenario runner is missing accepted baseline scenarios: ${missing_scenarios[*]}"
-            echo "::error::${message}"
-            printf '# Instruction-count deltas\n\n%s\n' "$message" > artifacts/instruction-deltas.md
-            exit 1
+            if [[ "${ACCEPT_REGRESSION_FLAG}" == "true" ]]; then
+              echo "::warning::Reviewed refresh accepted scenario removal: ${missing_scenarios[*]}"
+            else
+              echo "::error::${message}"
+              printf '# Instruction-count deltas\n\n%s\n' "$message" > artifacts/instruction-deltas.md
+              exit 1
+            fi
           fi
           run_report() {
             local output="$1"

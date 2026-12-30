@@ -57,7 +57,7 @@ actually resolve are gated statistically.
 
 - `python3 scripts/benchmarks/performance-budget.py --self-test` — 0 failures.
 - `python3 scripts/benchmarks/check-allocation-budget.py --self-test` — 0 failures.
-- `python3 scripts/benchmarks/ab-arms.py --self-test` — 39 of 39 rule cases pass, including exact median-bound coverage on a variable timing distribution.
+- `python3 scripts/benchmarks/ab-arms.py --self-test` — 40 of 40 rule cases pass, including exact median-bound coverage on a variable timing distribution and family-wise confidence adjustment.
 - `python3 scripts/benchmarks/instruction-deltas.py --self-test` — passed.
 - `python3 scripts/benchmarks/count-instructions.py --self-test` — passed.
 - Live allocation canary against the built runner: normal 216 B, injected

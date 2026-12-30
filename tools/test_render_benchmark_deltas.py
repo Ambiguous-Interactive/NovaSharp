@@ -541,6 +541,8 @@ class RenderBenchmarkDeltasTests(unittest.TestCase):
         self.assertEqual(1, result.returncode)
         self.assertIn("phase_gate_failures=1", result.stdout)
         self.assertIn("error=phase gate failures: 1", result.stderr)
+        report = self.output.read_text(encoding="utf-8")
+        self.assertIn("Phase A0 enforced gate failures: 1", report)
         self.assertIn(
             "NovaSharp allocation increased from 80 B to 81 B (+1 B; allowed 0 B).",
             self.output.read_text(encoding="utf-8"),
@@ -797,6 +799,9 @@ class RenderBenchmarkDeltasTests(unittest.TestCase):
         self.assertEqual(1, result.returncode)
         self.assertIn("phase_gate_failures=1", result.stdout)
         self.assertIn("error=phase gate failures: 1", result.stderr)
+        report = self.output.read_text(encoding="utf-8")
+        self.assertIn("Phase A0 enforced gate failures: 1", report)
+        self.assertIn("Cross-run timing ratio regressions (enforced", report)
 
 
 if __name__ == "__main__":

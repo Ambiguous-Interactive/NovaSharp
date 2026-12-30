@@ -93,7 +93,11 @@ allocation and instruction caps on the durable `performance-budget-baseline`
 branch with runtime/protocol provenance. Passing main runs may tighten those
 caps but never raise them; changed runtime or workload provenance fails until a
 reviewed `workflow_dispatch` refresh, and `accept_regression=true` is the
-explicit audited path for intentionally accepting a higher value.
+explicit audited path for intentionally accepting a higher value or removing a
+budgeted scenario. An intentional PR allocation budget change can bypass the PR
+gate only with the reviewed `performance-budget-refresh` label; the report
+still lists every override as a warning, and the post-merge manual refresh
+updates the durable budget.
 
 The `Benchmarks` workflow runs `scripts/benchmarks/check-allocation-budget.py`
 on pull requests and pushes. It builds the saved scenario runner, compares the

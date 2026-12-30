@@ -272,8 +272,9 @@ separately.
 It refuses comparisons when output digests, workload hashes, or runtime versions
 differ (unless `--changing` is declared for output changes). It computes paired
 B/A ratio median, computes exact distribution-free sign-order confidence bounds
-(95% one-sided by default; CI uses 99% for the scenario family and twelve pairs),
-and reports `regression` only when the lower bound proves a slowdown
+(95% one-sided by default; `series` applies 99% family-wise confidence across
+its scenario list with a Šidák adjustment and twelve pairs in CI), and reports
+`regression` only when the lower bound proves a slowdown
 above `--max-regression` (default 10%), `pass` when the upper bound proves
 non-inferiority inside that margin, `improvement` when the upper bound is below
 parity, and `inconclusive` when the host cannot resolve the margin. A null arm
@@ -351,13 +352,13 @@ The same job builds a pinned timing reference from the durable
 `performance-timing-baseline` branch (advanced only on bootstrap or an explicit
 reviewed `accept_baseline` refresh, never on every passing main run) and runs the
 paired timing ratchet over the shared scenarios with twelve randomized AB/BA
-pairs, a 10% non-inferiority margin, and exact 99% one-sided distribution-free
-median bounds; only a proven regression fails, while an inconclusive interval
-maps to a warning. It also runs a null arm in the same environment to
-measure the host's resolvable MDE. When the baseline requires a different SDK or
-predates result schema 2 (the one-time transition from the old result format),
-the timing comparison is skipped with a warning rather than comparing
-incompatible runtimes/results.
+pairs, a 10% non-inferiority margin, and exact 99% family-wise one-sided
+distribution-free median bounds (Šidák-adjusted per scenario); only a proven
+regression fails, while an inconclusive interval maps to a warning. It also runs
+a null arm in the same environment to measure the host's resolvable MDE. When
+the pinned timing reference requires a different SDK or predates result schema 2,
+the timing comparison is skipped with a warning until an explicit reviewed
+baseline refresh.
 
 A manual dispatch on `main` may advance the accepted baseline and budget with an
 explicit `baseline_ref` and `accept_baseline=true` after reviewing the uploaded

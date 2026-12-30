@@ -724,6 +724,11 @@ def self_test() -> int:
             ("inconclusive", 0, 0, True),
         ),
         (
+            "family confidence is conservatively adjusted",
+            lambda: family_confidence(0.99, 12) > 0.99 and family_confidence(0.99, 1) == 0.99,
+            True,
+        ),
+        (
             "explicit acceptance excuses only proven regressions",
             lambda: (
                 series_exit_status("regression: slower", True, False),
@@ -873,6 +878,15 @@ def _verdict_exit(text: str, strict: bool) -> int:
     return 0
 
 
+def family_confidence(confidence: float, scenario_count: int) -> float:
+    """Šidák-adjust one-sided confidence across a family of scenario comparisons."""
+    if not 0.0 < confidence < 1.0:
+        raise ValueError("confidence must be between 0 and 1")
+    if scenario_count <= 1:
+        return confidence
+    return confidence ** (1.0 / scenario_count)
+
+
 def series_exit_status(text: str, accept_regression: bool, strict: bool) -> int:
     """Exit status for one series verdict; acceptance never excuses refusals."""
     if text.startswith("refused"):
@@ -906,11 +920,13 @@ def run_series(
     out_dir = out_dir.resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
     rows: list[dict[str, Any]] = []
+    scenario_confidence = family_confidence(confidence, len(scenarios))
     lines = [
         "# Paired timing ratchet",
         "",
         f"Arms: `{arms}`; pairs per scenario: {pairs_count}; margin: {margin:.2%}; "
-        f"confidence: {confidence:.0%} one-sided distribution-free median bounds.",
+        f"family-wise confidence: {confidence:.0%} one-sided "
+        f"(per-scenario {scenario_confidence:.3%}) distribution-free median bounds.",
         "A passing deterministic instruction/allocation gate is authoritative; "
         "this lane gates only proven slowdowns beyond its measured resolution.",
         "",
@@ -943,7 +959,7 @@ def run_series(
             min_pairs,
             changing,
             null_arm,
-            confidence,
+            scenario_confidence,
         )
         rows.append(
             {
@@ -971,7 +987,15 @@ def run_series(
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text("\n".join(lines) + "\n", encoding="utf-8")
     output.with_suffix(".json").write_text(
-        json.dumps({"margin": margin, "confidence": confidence, "scenarios": rows}, indent=2)
+        json.dumps(
+            {
+                "margin": margin,
+                "confidence": confidence,
+                "scenarioConfidence": scenario_confidence,
+                "scenarios": rows,
+            },
+            indent=2,
+        )
         + "\n",
         encoding="utf-8",
     )

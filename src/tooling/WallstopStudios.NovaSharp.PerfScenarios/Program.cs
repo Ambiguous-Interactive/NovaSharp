@@ -1,9 +1,11 @@
 namespace WallstopStudios.NovaSharp.PerfScenarios
 {
     using System;
+    using System.Collections.Generic;
     using System.Diagnostics;
     using System.Globalization;
     using System.IO;
+    using System.Reflection;
     using System.Runtime.CompilerServices;
     using System.Runtime.InteropServices;
     using System.Security.Cryptography;
@@ -331,6 +333,42 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
             return value;
         }
 
+        private static string DriverIlHash()
+        {
+            List<MethodInfo> methods = new(
+                typeof(Program).GetMethods(
+                    BindingFlags.Static
+                        | BindingFlags.Instance
+                        | BindingFlags.Public
+                        | BindingFlags.NonPublic
+                        | BindingFlags.DeclaredOnly
+                )
+            );
+            methods.Sort(
+                static (left, right) =>
+                {
+                    int comparison = string.CompareOrdinal(left.Name, right.Name);
+                    return comparison != 0
+                        ? comparison
+                        : left.MetadataToken.CompareTo(right.MetadataToken);
+                }
+            );
+            using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            foreach (MethodInfo method in methods)
+            {
+                byte[] body = method.GetMethodBody()?.GetILAsByteArray();
+                if (body == null)
+                {
+                    continue;
+                }
+
+                hash.AppendData(Encoding.UTF8.GetBytes(method.Name));
+                hash.AppendData(body);
+            }
+
+            return Convert.ToHexString(hash.GetHashAndReset());
+        }
+
         private static string ComputeWorkloadHash(string scenario, int iterations)
         {
             string definition = scenario switch
@@ -376,6 +414,8 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                         + ScenarioStringHashSeed.ToString(CultureInfo.InvariantCulture)
                         + "\n"
                         + "lua54-cacheoff"
+                        + "\n"
+                        + DriverIlHash()
                         + "\n"
                         + definition
                 )

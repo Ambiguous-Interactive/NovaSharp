@@ -73,8 +73,12 @@ Measured on 2026-12-14 and refreshed on 2026-12-20 after the excluded-noise gate
   methods never silently move the cap. A passing main run may tighten a cap, but
   never raise it: repeated sub-tolerance increases keep accumulating against the
   same accepted cap until the gate fails. A changed runtime or workload hash
-  fails closed and requires a reviewed manual refresh, and raising a cap during
-  that refresh requires `accept_regression=true` on a manual main dispatch.
+  fails closed and requires a reviewed manual refresh, and raising a cap or
+  removing a budgeted scenario during that refresh requires
+  `accept_regression=true` on a manual main dispatch. An intentional PR
+  allocation regression or scenario removal can pass the PR allocation job only
+  with the reviewed `performance-budget-refresh` label; it is reported as an
+  override warning and still requires the post-merge manual budget refresh.
 
 ```bash
 dotnet build src/tooling/WallstopStudios.NovaSharp.PerfScenarios/WallstopStudios.NovaSharp.PerfScenarios.csproj -c Release
@@ -166,7 +170,7 @@ With a worst observed quiet spread of 0.0014%, the deterministic lane gates at:
   by up to 37% across identical-code captures from different runners, so
   cross-run Phase A0 timing ratios are informational. The scheduled lane instead
   measures saved base/candidate binaries on the same VM with balanced randomized
-  AB/BA pairs, scores scenario time, and gates only when the 99% one-sided exact
+  AB/BA pairs, scores scenario time, and gates only when the 99% family-wise one-sided exact
   distribution-free median lower bound proves a slowdown above the 10% margin.
   It reports the interval and prints an inconclusive warning when the host
   cannot resolve the margin; it also runs a null arm in the same job to
@@ -186,7 +190,7 @@ heavy lock, disables tiering/PGO, warms the runner, checks `FullOpts` JIT
 summaries, verifies matching output digests, workload hashes, and runtime
 versions, and records scenario time separately from process startup. It reports
 the median B/A pair ratio and exact distribution-free sign-order confidence
-bounds (99% one-sided in CI, with 95% available for local use); the bounds are
+bounds (99% family-wise across scenarios in CI, with 95% available for local use); the bounds are
 derived from the binomial sign distribution rather than a bootstrap assumption.
 A result is `regression` only when the lower bound exceeds a 10% slowdown,
 `pass` when the upper bound is inside that margin, `improvement` when the upper

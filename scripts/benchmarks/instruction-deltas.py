@@ -916,6 +916,7 @@ def main(argv: Sequence[str]) -> int:
                         args.allow_provenance_change or args.accept_regression
                     ),
                     accept_regression=args.accept_regression,
+                    drop_absent_scenarios=args.accept_regression,
                 )
                 BUDGET.write_budget(proposal_path, proposal)
                 print(f"Wrote budget proposal {proposal_path}")

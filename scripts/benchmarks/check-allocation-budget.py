@@ -224,6 +224,7 @@ def write_report(
     results: dict[str, dict[str, Any]],
     statuses: dict[str, tuple[str, str | None]],
     failures: Sequence[str],
+    overrides: Sequence[str] = (),
 ) -> None:
     budget_report = {
         scenario: entry.get("allocatedBytes")
@@ -258,6 +259,9 @@ def write_report(
     if failures:
         lines.extend(["", "## Gate failures", ""])
         lines.extend(f"- {failure}" for failure in failures)
+    if overrides:
+        lines.extend(["", "## Approved refresh overrides (warnings)", ""])
+        lines.extend(f"- {failure}" for failure in overrides)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
@@ -341,6 +345,11 @@ def main(argv: Sequence[str]) -> int:
         action="store_true",
         help="run the deliberate allocation canary and return nonzero if the gate misses it",
     )
+    parser.add_argument(
+        "--approved-refresh",
+        action="store_true",
+        help="reviewed PR override: report regressions/missing scenarios as escalating warnings",
+    )
     args = parser.parse_args(argv)
     if args.canary_test:
         return run_canary(args.dll, args.out_dir)
@@ -366,7 +375,22 @@ def main(argv: Sequence[str]) -> int:
     except Exception as error:  # noqa: BLE001 - surface runner failures clearly
         print(f"allocation measurement failed: {error}", file=sys.stderr)
         return 1
-    write_report(args.output, args.budget_file, results, statuses, failures)
+    overrides: list[str] = []
+    if args.approved_refresh and failures:
+        overrides = list(failures)
+        for failure in overrides:
+            print(
+                f"::warning::Approved performance-budget refresh override: {failure}"
+            )
+        failures = []
+    write_report(
+        args.output,
+        args.budget_file,
+        results,
+        statuses,
+        failures,
+        overrides,
+    )
     print(args.output.read_text(encoding="utf-8"), end="")
     if warnings:
         print(

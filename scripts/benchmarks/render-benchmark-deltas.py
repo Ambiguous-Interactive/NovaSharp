@@ -317,6 +317,9 @@ def main(argv: list[str]) -> int:
             phase_timing_signals,
             current_without_baseline,
             baseline_without_current,
+            phase_gate_enforced=args.enforce_phase_gates,
+            phase_timing_enforced=args.enforce_phase_timing_gates,
+            phase_enforced_failure_count=len(enforced_phase_failures),
         ),
         encoding="utf-8",
     )
@@ -1029,6 +1032,9 @@ def render_markdown(
     phase_timing_signals: list[PhaseGateFailure],
     current_without_baseline: list[BenchmarkKey],
     baseline_without_current: list[BenchmarkKey],
+    phase_gate_enforced: bool = False,
+    phase_timing_enforced: bool = False,
+    phase_enforced_failure_count: int = 0,
 ) -> str:
     lines = [
         "## Benchmark Comparison Deltas",
@@ -1050,8 +1056,10 @@ def render_markdown(
         f"- Expected external runtime cells missing: {len(missing_expected_runtime_cells)}",
         f"- Expected reference lua CLI rows missing: {len(missing_lua_cli_rows)}",
         f"- Phase A0 scoreboard baseline rows: {len(phase_baseline)}",
-        f"- Phase A0 gate failures: {len(phase_gate_failures)}",
-        f"- Phase A0 cross-run timing signals (informational): {len(phase_timing_signals)}",
+        f"- Phase A0 detected allocation/shape failures: {len(phase_gate_failures)}",
+        f"- Phase A0 cross-run timing ratio signals: {len(phase_timing_signals)} "
+        f"({'enforced' if phase_timing_enforced else 'informational'})",
+        f"- Phase A0 enforced gate failures: {phase_enforced_failure_count}",
         f"- Self baseline matches: {len(self_rows)} of {current_count} current rows and {self_baseline_count} baseline rows",
         "",
     ]
@@ -1074,6 +1082,8 @@ def render_markdown(
         phase_baseline_path,
         phase_gate_failures,
         phase_timing_signals,
+        phase_gate_enforced,
+        phase_timing_enforced,
     )
     render_external_section(lines, runtime_matrix_rows)
     render_self_section(
@@ -1094,6 +1104,8 @@ def render_phase_scoreboard_section(
     phase_baseline_path: Path,
     phase_gate_failures: list[PhaseGateFailure],
     phase_timing_signals: list[PhaseGateFailure],
+    phase_gate_enforced: bool,
+    phase_timing_enforced: bool,
 ) -> None:
     lines.extend(
         [
@@ -1103,9 +1115,13 @@ def render_phase_scoreboard_section(
             "and columns show NovaSharp current, NovaSharp baseline, MoonSharp, NLua, Lua-CSharp, "
             "and reference `lua` CLI wall-time context when present.",
             "The phase gate, when enabled, checks NovaSharp allocated B/op regressions with a small "
-            "runner-noise tolerance. Cross-run NovaSharp/NLua timing ratio changes are informational: "
-            "hosted runner VM jitter makes them unsuitable for gating, and the paired same-runner "
-            "timing ratchet owns timing regression gates.",
+            "runner-noise tolerance. Cross-run NovaSharp/NLua timing ratio changes are "
+            + (
+                "enforced because --enforce-phase-timing-gates was supplied."
+                if phase_timing_enforced
+                else "informational because hosted runner VM jitter makes them unsuitable for "
+                "gating; the paired same-runner timing ratchet owns timing regression gates."
+            ),
             "",
             f"- Phase baseline JSON: `{repo_relative(phase_baseline_path)}`",
             "",
@@ -1121,8 +1137,12 @@ def render_phase_scoreboard_section(
             ]
         )
 
-    append_phase_gate_failure_preview(lines, phase_gate_failures)
-    append_phase_timing_signal_preview(lines, phase_timing_signals)
+    append_phase_gate_failure_preview(
+        lines, phase_gate_failures, phase_gate_enforced
+    )
+    append_phase_timing_signal_preview(
+        lines, phase_timing_signals, phase_timing_enforced
+    )
 
     if not rows:
         lines.extend(
@@ -1679,17 +1699,18 @@ def append_missing_runtime_cell_preview(
 
 
 def append_phase_timing_signal_preview(
-    lines: list[str], signals: list[PhaseGateFailure]
+    lines: list[str],
+    signals: list[PhaseGateFailure],
+    enforced: bool = False,
 ) -> None:
     if not signals:
         return
-    lines.extend(
-        [
-            "",
-            "Cross-run timing ratio signals (informational, not gate failures):",
-            "",
-        ]
+    label = (
+        "Cross-run timing ratio regressions (enforced by --enforce-phase-timing-gates):"
+        if enforced
+        else "Cross-run timing ratio signals (informational, not gate failures):"
     )
+    lines.extend(["", label, ""])
     for signal in signals[:20]:
         lines.append(
             f"- {signal.key.summary} / {signal.key.operation} / {signal.key.parameters or '-'}: "
@@ -1702,13 +1723,18 @@ def append_phase_timing_signal_preview(
 def append_phase_gate_failure_preview(
     lines: list[str],
     failures: list[PhaseGateFailure],
+    enforced: bool = False,
 ) -> None:
     if not failures:
         return
 
     lines.extend(
         [
-            "#### Phase A0 Gate Failures",
+            (
+                "#### Phase A0 Allocation/Shape Gate Failures (enforced)"
+                if enforced
+                else "#### Phase A0 Allocation/Shape Failures (report only; gate disabled)"
+            ),
             "",
             render_markdown_row(["Scenario", "Operation", "Metric", "Failure"]),
             render_markdown_row(["---", "---", "---", "---"]),

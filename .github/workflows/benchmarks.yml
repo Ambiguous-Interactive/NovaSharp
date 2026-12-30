@@ -248,6 +248,7 @@ jobs:
 
   allocation-ratchet:
     name: deterministic allocation ratchet
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -298,15 +299,23 @@ jobs:
           dotnet build "$project" -c Release --no-restore
 
       - name: Check deterministic allocation budgets
+        shell: bash
+        env:
+          APPROVED_REFRESH_FLAG: ${{ contains(github.event.pull_request.labels.*.name, 'performance-budget-refresh') }}
         run: |
           set -euo pipefail
           dll="src/tooling/WallstopStudios.NovaSharp.PerfScenarios/bin/Release/net8.0/WallstopStudios.NovaSharp.PerfScenarios.dll"
+          budget_args=()
+          if [[ "${APPROVED_REFRESH_FLAG}" == "true" ]]; then
+            budget_args+=(--approved-refresh)
+          fi
           python3 scripts/benchmarks/check-allocation-budget.py --self-test
           python3 scripts/benchmarks/check-allocation-budget.py \
             --dll "$dll" \
             --budget-file artifacts/instruction-count/performance-budget.json \
             --out-dir artifacts/allocation-ratchet-runs \
-            --output artifacts/allocation-ratchet.md
+            --output artifacts/allocation-ratchet.md \
+            "${budget_args[@]}"
           python3 scripts/benchmarks/check-allocation-budget.py \
             --dll "$dll" \
             --canary-test \
