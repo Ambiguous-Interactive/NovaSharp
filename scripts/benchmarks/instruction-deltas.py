@@ -354,6 +354,11 @@ def gate_status(
                 "null-arm candidate differs from baseline beyond the allowed stable measurement spread",
             )
         return "PASS", None
+    if outcome.allocation_checked and outcome.candidate_allocated is None:
+        return (
+            "REGRESSION",
+            "candidate allocation measurement is missing or invalid",
+        )
     if accept_regression:
         return "PASS", None
     if outcome.delta > max_regression and outcome.total_delta > max_regression:
@@ -375,11 +380,6 @@ def gate_status(
         DEFAULT_ALLOCATION_TOLERANCE_BYTES,
         int((outcome.baseline_allocated or 0) * 0.001),
     )
-    if outcome.allocation_checked and outcome.candidate_allocated is None:
-        return (
-            "REGRESSION",
-            "candidate allocation measurement is missing or invalid",
-        )
     if (
         outcome.baseline_allocated is not None
         and outcome.candidate_allocated is not None
@@ -978,6 +978,13 @@ def main(argv: Sequence[str]) -> int:
                 failures.append(
                     "budget: cannot write a proposal without a workload hash for every scenario"
                 )
+            elif any(
+                observation.get("allocatedBytes") is None
+                for observation in observations.values()
+            ):
+                failures.append(
+                    "budget: cannot write a proposal without a candidate allocation measurement for every scenario"
+                )
             else:
                 allowed: list[str] | None = None
                 prune_changes: list[str] = []
@@ -1146,6 +1153,11 @@ def self_test() -> int:
     )
     if gate_status(candidate_missing, 0.001, 0.005)[0] != "REGRESSION":
         failures.append("a missing candidate allocation must fail when the baseline reports one")
+    if (
+        gate_status(candidate_missing, 0.001, 0.005, accept_regression=True)[0]
+        != "REGRESSION"
+    ):
+        failures.append("regression acceptance must not waive a missing allocation measurement")
     candidate_missing_bootstrap = evaluate_scenario(
         "ExecIncr",
         unchanged,

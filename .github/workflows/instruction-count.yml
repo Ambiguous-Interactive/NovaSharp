@@ -450,6 +450,7 @@ jobs:
           arms="artifacts/instruction-count/timing-arms"
           dll_name="WallstopStudios.NovaSharp.PerfScenarios.dll"
           if [[ -f "$arms/SKIP" ]]; then
+            echo "timing_new_ok=true" >> "$GITHUB_OUTPUT"
             echo "::warning::Paired timing skipped because the pinned timing reference requires a different SDK; rerun with an explicit reviewed baseline refresh to advance it."
             exit 0
           fi
@@ -473,6 +474,7 @@ jobs:
             mapfile -t scenarios < <(LC_ALL=C comm -12 "$baseline_list" "$candidate_list")
             mapfile -t new_scenarios < <(LC_ALL=C comm -13 "$baseline_list" "$candidate_list")
             if [[ ${#scenarios[@]} -eq 0 ]]; then
+              echo "timing_new_ok=true" >> "$GITHUB_OUTPUT"
               echo "::warning::No shared scenarios exist between the saved timing arms; skipping the paired timing gate until an explicit baseline refresh."
               exit 0
             fi
@@ -485,6 +487,7 @@ jobs:
           PY
           )"
             if [[ "$baseline_schema" != "2" ]]; then
+              echo "timing_new_ok=true" >> "$GITHUB_OUTPUT"
               echo "::warning::Accepted timing reference predates provenance schema 2; skipping the paired timing gate until an explicit baseline refresh."
               exit 0
             fi
@@ -600,7 +603,12 @@ jobs:
             if [[ "$new_timing_ok" != "true" ]]; then
               echo "::warning::New timing scenarios did not pass the candidate null-arm resolution check; the timing reference will not advance automatically."
             fi
+            if [[ $new_status -ne 0 ]]; then
+              echo "::error::New-scenario null-arm calibration failed with exit status ${new_status}; inspect artifacts/timing-new-scenarios.md."
+              exit "$new_status"
+            fi
           fi
+          echo "timing_new_ok=${new_timing_ok}" >> "$GITHUB_OUTPUT"
           if [[ $timing_status -eq 0 && ! -f "$arms/NULL" ]]; then
             advance_reference="$(python3 - "$new_timing_ok" "${new_scenarios[@]}" <<'PY'
           import json
@@ -694,7 +702,8 @@ jobs:
             (github.event_name == 'workflow_dispatch' && inputs.accept_baseline &&
             steps.resolve_baseline.outputs.mode == 'baseline' &&
             (steps.resolve_baseline.outputs.timing_sha != '' ||
-             steps.timing_ratchet.outputs.timing_bootstrap_ok == 'true'))
+             steps.timing_ratchet.outputs.timing_bootstrap_ok == 'true') &&
+            steps.timing_ratchet.outputs.timing_new_ok == 'true')
           )
         shell: bash
         run: |

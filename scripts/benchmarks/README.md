@@ -313,9 +313,10 @@ when the median delta crosses the threshold but baseline variation prevents a
 confident regression decision. A separate native-instruction gate covers
 coreclr/JIT/libc code while refusing native baselines with more than 1% spread. A
 deterministic allocation gate fails when candidate `allocatedBytes` exceeds the
-baseline by more than `max(64 B, 0.1%)`; when the accepted baseline runner predates
-the allocation field, the report shows `n/a` and the gate activates after the
-baseline advances. Null-arm runs keep stability gates and reject unstable
+baseline by more than `max(64 B, 0.1%)`, and missing or invalid candidate
+allocations fail even under reviewed regression acceptance; when the accepted
+baseline runner predates the allocation field, the report shows `n/a` and the
+gate activates after the baseline advances. Null-arm runs keep stability gates and reject unstable
 candidates. Scenario names are validated before any profile path is touched. A
 runner that supports `--print-workload-hash` has its fingerprint computed once
 outside callgrind and passed back through `--workload-hash`, so reflection, IL

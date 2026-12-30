@@ -61,7 +61,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
         private static long CanarySink;
         private static byte[] CanaryBuffer;
 
-        private static readonly Dictionary<ushort, OpCode> OpCodesByValue = BuildOpCodeMap();
+        private static Dictionary<ushort, OpCode> OpCodesByValue;
 
         private static readonly string[] ScenarioNames =
         {
@@ -433,6 +433,18 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
             return map;
         }
 
+        private static Dictionary<ushort, OpCode> GetOpCodeMap()
+        {
+            Dictionary<ushort, OpCode> map = OpCodesByValue;
+            if (map == null)
+            {
+                map = BuildOpCodeMap();
+                OpCodesByValue = map;
+            }
+
+            return map;
+        }
+
         private static bool IsMetaDriverMethod(MethodInfo method)
         {
             if (method.DeclaringType != typeof(Program))
@@ -562,7 +574,8 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 return string.Empty;
             }
 
-            string typeName = NormalizeGeneratedName(type.FullName ?? type.Name);
+            string fullName = type.FullName;
+            string typeName = NormalizeGeneratedName(fullName != null ? fullName : type.Name);
             if (type.IsGenericType)
             {
                 StringBuilder builder = new(typeName);
@@ -594,9 +607,13 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
             Module module = context.Module;
             try
             {
+                Type[] declaringTypeArguments =
+                    context.DeclaringType != null
+                        ? context.DeclaringType.GetGenericArguments()
+                        : Type.EmptyTypes;
                 MemberInfo member = module.ResolveMember(
                     token,
-                    context.DeclaringType?.GetGenericArguments() ?? Type.EmptyTypes,
+                    declaringTypeArguments,
                     context.IsGenericMethod ? context.GetGenericArguments() : Type.EmptyTypes
                 );
                 if (member is MethodBase called && called.Module == module)
@@ -706,6 +723,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
             Queue<MethodBase> pending
         )
         {
+            Dictionary<ushort, OpCode> opCodes = GetOpCodeMap();
             int index = 0;
             while (index < il.Length)
             {
@@ -716,7 +734,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                     value = (ushort)(0xFE00 | il[index++]);
                 }
 
-                if (!OpCodesByValue.TryGetValue(value, out OpCode opCode))
+                if (!opCodes.TryGetValue(value, out OpCode opCode))
                 {
                     hash.AppendData(il, instructionStart, il.Length - instructionStart);
                     return;
@@ -804,7 +822,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                     )
                 );
                 MethodBody body = method.GetMethodBody();
-                byte[] il = body?.GetILAsByteArray();
+                byte[] il = body != null ? body.GetILAsByteArray() : null;
                 if (il == null)
                 {
                     continue;
@@ -1615,7 +1633,10 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 AllocatedBytes = allocatedBytes,
                 ElapsedMilliseconds = Math.Round(stopwatch.Elapsed.TotalMilliseconds, 3),
                 ResultSchema = ResultSchemaVersion,
-                WorkloadHash = PrecomputedWorkloadHash ?? ComputeWorkloadHash(scenario, iterations),
+                WorkloadHash =
+                    PrecomputedWorkloadHash != null
+                        ? PrecomputedWorkloadHash
+                        : ComputeWorkloadHash(scenario, iterations),
                 RuntimeVersion = Environment.Version.ToString(),
                 FrameworkDescription = RuntimeInformation.FrameworkDescription,
                 ProcessArchitecture = RuntimeInformation.ProcessArchitecture.ToString(),

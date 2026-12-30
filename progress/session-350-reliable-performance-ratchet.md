@@ -59,9 +59,12 @@ actually resolve are gated statistically.
   margin), per-scenario normalized driver-IL hashing with stable compiler
   ordinal normalization, distinct metadata-refusal handling, allocation-required
   initialization for new scenarios, protocol-refresh observation completeness,
-  non-waivable measurement failures, outside-callgrind workload fingerprinting
-  for instruction profiles, simultaneous interval coverage, explicit
-  output-change approval, and read-only PR checkout credentials.
+  non-waivable measurement failures including proposal writes, bootstrap
+  validation and canary validation, lazy opcode-map construction,
+  outside-callgrind workload fingerprinting for instruction profiles,
+  new-scenario null-arm failure propagation and reviewed-refresh validation,
+  simultaneous interval coverage, explicit output-change approval, and
+  read-only PR checkout credentials.
 
 ## Measurements and validation
 

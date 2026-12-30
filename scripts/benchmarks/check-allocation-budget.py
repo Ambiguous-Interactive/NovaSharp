@@ -163,26 +163,33 @@ def evaluate(
             "allocatedBytes": allocated,
         }
         if not budget_exists:
-            statuses[scenario] = ("BOOTSTRAP", "accepted budget branch is not available")
-            continue
-        accepted_entry = (budget.get("scenarios") or {}).get(scenario)
+            accepted_entry = None
+        else:
+            accepted_entry = (budget.get("scenarios") or {}).get(scenario)
         if allocated is None:
-            message = (
-                "candidate allocation is missing"
-                if accepted_entry is not None
-                else "new scenario lacks a valid allocation measurement"
-            )
-            statuses[scenario] = (
-                "REGRESSION" if accepted_entry is not None else "MISSING-ALLOCATION",
-                message,
-            )
+            if accepted_entry is not None:
+                status, message = "REGRESSION", "candidate allocation is missing"
+            elif budget_exists:
+                status, message = (
+                    "MISSING-ALLOCATION",
+                    "new scenario lacks a valid allocation measurement",
+                )
+            else:
+                status, message = (
+                    "MISSING-ALLOCATION",
+                    "candidate allocation is missing during budget bootstrap",
+                )
+            statuses[scenario] = (status, message)
             failures.append(f"{scenario}: {message}")
             continue
         if result_provenance is None or workload_hash is None:
             warnings += 1
-            fallback_status, fallback_reason = allocation_only_result(
-                budget, scenario, allocated
-            )
+            if budget_exists:
+                fallback_status, fallback_reason = allocation_only_result(
+                    budget, scenario, allocated
+                )
+            else:
+                fallback_status, fallback_reason = "NEW", None
             if fallback_status == "REGRESSION":
                 message = (
                     f"{fallback_reason}; result also lacks runtime provenance or workload hash"
@@ -193,6 +200,9 @@ def evaluate(
                 message = "result lacks runtime provenance or workload hash"
                 failures.append(f"{scenario}: {message}")
                 statuses[scenario] = ("PROVENANCE-MISMATCH", message)
+            continue
+        if not budget_exists:
+            statuses[scenario] = ("BOOTSTRAP", "accepted budget branch is not available")
             continue
         status, reason = BUDGET.evaluate_budget(
             budget, scenario, observation, result_provenance
@@ -308,6 +318,15 @@ def write_report(
     output.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
+def valid_allocation_measurement(value: Any) -> bool:
+    return (
+        isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        and math.isfinite(value)
+        and value >= 0
+    )
+
+
 def run_canary(dll: pathlib.Path, out_dir: pathlib.Path) -> int:
     import tempfile
 
@@ -318,7 +337,7 @@ def run_canary(dll: pathlib.Path, out_dir: pathlib.Path) -> int:
         normal_provenance = BUDGET.result_provenance(normal)
         normal_workload = BUDGET.result_workload_hash(normal)
         if (
-            not isinstance(normal_bytes, (int, float))
+            not valid_allocation_measurement(normal_bytes)
             or normal_provenance is None
             or normal_workload is None
         ):
@@ -353,8 +372,26 @@ def run_canary(dll: pathlib.Path, out_dir: pathlib.Path) -> int:
             return 1
         canary = measure(dll, "ExecIncr", out_dir, canary="allocations")
         canary_bytes = canary.get("allocatedBytes")
+        canary_provenance = BUDGET.result_provenance(canary)
+        canary_workload = BUDGET.result_workload_hash(canary)
+        if (
+            not valid_allocation_measurement(canary_bytes)
+            or canary_provenance is None
+            or canary_workload is None
+            or canary_provenance != normal_provenance
+            or canary_workload != normal_workload
+        ):
+            print(
+                "canary check FAILED: deliberate run lacks valid matching allocations or provenance",
+                file=sys.stderr,
+            )
+            return 1
         failures, statuses, _ = evaluate(budget_path, {"ExecIncr": canary})
-        detected = statuses["ExecIncr"][0] == "REGRESSION" and bool(failures)
+        detected = (
+            statuses["ExecIncr"][0] == "REGRESSION"
+            and bool(failures)
+            and int(canary_bytes) > int(normal_bytes)
+        )
         tolerance = BUDGET.allocation_tolerance(int(normal_bytes))
         print(
             f"allocation canary: normal {normal_bytes} B, canary {canary_bytes} B, "
@@ -570,6 +607,39 @@ def self_test() -> int:
         failures_list, statuses, _ = evaluate(missing, {"ExecIncr": payload})
         if failures_list or statuses["ExecIncr"][0] != "BOOTSTRAP":
             failures.append("missing budget branch must bootstrap")
+        bootstrap_missing = {
+            key: value
+            for key, value in payload.items()
+            if key != "allocatedBytes"
+        }
+        failures_list, statuses, _ = evaluate(
+            missing, {"ExecIncr": bootstrap_missing}
+        )
+        if (
+            not failures_list
+            or statuses["ExecIncr"][0] != "MISSING-ALLOCATION"
+        ):
+            failures.append("bootstrap measurements must validate allocations first")
+        bootstrap_no_provenance = {
+            key: value
+            for key, value in payload.items()
+            if key
+            not in (
+                "runtimeVersion",
+                "frameworkDescription",
+                "processArchitecture",
+                "runtimeIdentifier",
+                "resultSchema",
+            )
+        }
+        failures_list, statuses, _ = evaluate(
+            missing, {"ExecIncr": bootstrap_no_provenance}
+        )
+        if (
+            not failures_list
+            or statuses["ExecIncr"][0] != "PROVENANCE-MISMATCH"
+        ):
+            failures.append("bootstrap measurements must validate provenance first")
     for failure in failures:
         print(f"FAIL {failure}", file=sys.stderr)
     print(f"allocation-ratchet self-test: {len(failures)} failures")
