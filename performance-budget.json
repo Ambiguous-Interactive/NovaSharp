@@ -1,0 +1,325 @@
+{
+  "protocol": {
+    "id": "callgrind-quiet-v1",
+    "jit": "tiering-off,pgo-off,optional-relocs-off",
+    "scenarioResultSchema": 2
+  },
+  "scenarios": {
+    "ClrInterop": {
+      "allocatedBytes": 13120,
+      "excludedMethods": [
+        "bool [System.Collections.Concurrent] System.Collections.Concurrent.ConcurrentDictionary`2[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon],System.__Canon]::TryGetValueInternal(class System.Collections.Concurrent.ConcurrentDictionary`2/Tables<!0,!1>,!0,int32,!1&)[Optimized]",
+        "instance bool [System.Collections.Concurrent] System.Collections.Concurrent.ConcurrentDictionary`2+Enumerator[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon],System.__Canon]::MoveNext()[Optimized]",
+        "instance bool [System.Collections.Concurrent] System.Collections.Concurrent.ConcurrentDictionary`2[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon],System.__Canon]::TryAddInternal(class System.Collections.Concurrent.ConcurrentDictionary`2/Tables<!0,!1>,!0,valuetype [System.Private.CoreLib]System.Nullable`1<int32>,!1,bool,bool,!1&)[Optimized]",
+        "stub ReportStubBlock<MethodCallThunk>"
+      ],
+      "nativeInstructions": 1453107703,
+      "protocol": {
+        "id": "callgrind-quiet-v1",
+        "jit": "tiering-off,pgo-off,optional-relocs-off",
+        "scenarioResultSchema": 2
+      },
+      "provenance": {
+        "frameworkDescription": ".NET 10.0.16",
+        "processArchitecture": "X64",
+        "runtimeIdentifier": "linux-x64",
+        "runtimeVersion": "10.0.16"
+      },
+      "quietInstructions": 13037051,
+      "totalInstructions": 13131149,
+      "workloadHash": "5C2266707A2764820879C23B79580706D544CAC143BC06F9576872F057440FC2"
+    },
+    "CoroutineResume": {
+      "allocatedBytes": 0,
+      "excludedMethods": [
+        "bool [System.Collections.Concurrent] System.Collections.Concurrent.ConcurrentDictionary`2[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon],System.__Canon]::TryGetValueInternal(class System.Collections.Concurrent.ConcurrentDictionary`2/Tables<!0,!1>,!0,int32,!1&)[Optimized]",
+        "instance bool [System.Collections.Concurrent] System.Collections.Concurrent.ConcurrentDictionary`2[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon],System.__Canon]::TryAddInternal(class System.Collections.Concurrent.ConcurrentDictionary`2/Tables<!0,!1>,!0,valuetype [System.Private.CoreLib]System.Nullable`1<int32>,!1,bool,bool,!1&)[Optimized]"
+      ],
+      "nativeInstructions": 1412444578,
+      "protocol": {
+        "id": "callgrind-quiet-v1",
+        "jit": "tiering-off,pgo-off,optional-relocs-off",
+        "scenarioResultSchema": 2
+      },
+      "provenance": {
+        "frameworkDescription": ".NET 10.0.16",
+        "processArchitecture": "X64",
+        "runtimeIdentifier": "linux-x64",
+        "runtimeVersion": "10.0.16"
+      },
+      "quietInstructions": 8434047,
+      "totalInstructions": 8439146,
+      "workloadHash": "C5591EF38A75650329DDB092C8605533F364CFD1B410CF606AF5C33054D8B4DA"
+    },
+    "EightQueens": {
+      "allocatedBytes": 34760,
+      "excludedMethods": [
+        "bool [System.Collections.Concurrent] System.Collections.Concurrent.ConcurrentDictionary`2[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon],System.__Canon]::TryGetValueInternal(class System.Collections.Concurrent.ConcurrentDictionary`2/Tables<!0,!1>,!0,int32,!1&)[Optimized]",
+        "instance bool [System.Collections.Concurrent] System.Collections.Concurrent.ConcurrentDictionary`2[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon],System.__Canon]::TryAddInternal(class System.Collections.Concurrent.ConcurrentDictionary`2/Tables<!0,!1>,!0,valuetype [System.Private.CoreLib]System.Nullable`1<int32>,!1,bool,bool,!1&)[Optimized]",
+        "stub ReportStubBlock<MethodCallThunk>"
+      ],
+      "nativeInstructions": 1515375005,
+      "protocol": {
+        "id": "callgrind-quiet-v1",
+        "jit": "tiering-off,pgo-off,optional-relocs-off",
+        "scenarioResultSchema": 2
+      },
+      "provenance": {
+        "frameworkDescription": ".NET 10.0.16",
+        "processArchitecture": "X64",
+        "runtimeIdentifier": "linux-x64",
+        "runtimeVersion": "10.0.16"
+      },
+      "quietInstructions": 7379953,
+      "totalInstructions": 7452764,
+      "workloadHash": "3BE2203BC8DCEAE8C8D59926B85E718A282580B8BF2D1E80D06C4059750EEDC8"
+    },
+    "ExecIncr": {
+      "allocatedBytes": 216,
+      "excludedMethods": [
+        "bool [System.Collections.Concurrent] System.Collections.Concurrent.ConcurrentDictionary`2[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon],System.__Canon]::TryGetValueInternal(class System.Collections.Concurrent.ConcurrentDictionary`2/Tables<!0,!1>,!0,int32,!1&)[Optimized]",
+        "instance !!0 [System.Text.Json] System.Text.Json.Serialization.Metadata.ReflectionEmitCachingMemberAccessor+Cache`1[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon]]::GetOrAdd(!0,class [System.Runtime]System.Func`2<!0,!!0>)[Optimized]",
+        "instance bool [System.Collections.Concurrent] System.Collections.Concurrent.ConcurrentDictionary`2+Enumerator[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon],System.__Canon]::MoveNext()[Optimized]",
+        "instance bool [System.Collections.Concurrent] System.Collections.Concurrent.ConcurrentDictionary`2[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon],System.__Canon]::TryAddInternal(class System.Collections.Concurrent.ConcurrentDictionary`2/Tables<!0,!1>,!0,valuetype [System.Private.CoreLib]System.Nullable`1<int32>,!1,bool,bool,!1&)[Optimized]",
+        "instance valuetype [System.Private.CoreLib]System.Collections.Generic.KeyValuePair`2<!0,!1> [System.Collections.Concurrent] System.Collections.Concurrent.ConcurrentDictionary`2+Enumerator[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon],System.__Canon]::get_Current()[Optimized]",
+        "instance void [System.Text.Json] System.Text.Json.Serialization.Metadata.ReflectionEmitCachingMemberAccessor+Cache`1[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon]]::EvictStaleCacheEntries(int64)[Optimized]",
+        "stub InitThreadManagerPerfMapData<JIT_CopiedWriteBarriers>",
+        "stub ReportStubBlock<MethodCallThunk>",
+        "stub ReportStubBlock<VSD_DispatchStub>"
+      ],
+      "nativeInstructions": 1396478708,
+      "protocol": {
+        "id": "callgrind-quiet-v1",
+        "jit": "tiering-off,pgo-off,optional-relocs-off",
+        "scenarioResultSchema": 2
+      },
+      "provenance": {
+        "frameworkDescription": ".NET 10.0.16",
+        "processArchitecture": "X64",
+        "runtimeIdentifier": "linux-x64",
+        "runtimeVersion": "10.0.16"
+      },
+      "quietInstructions": 6183837,
+      "totalInstructions": 6369123,
+      "workloadHash": "B329D018C8AC03677E0BAF7918ADC17DBB54C967D608348C8D57E07CBF3B5DE0"
+    },
+    "FibonacciRecursive": {
+      "allocatedBytes": 32464,
+      "excludedMethods": [
+        "bool [System.Collections.Concurrent] System.Collections.Concurrent.ConcurrentDictionary`2[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon],System.__Canon]::TryGetValueInternal(class System.Collections.Concurrent.ConcurrentDictionary`2/Tables<!0,!1>,!0,int32,!1&)[Optimized]",
+        "instance !!0 [System.Text.Json] System.Text.Json.Serialization.Metadata.ReflectionEmitCachingMemberAccessor+Cache`1[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon]]::GetOrAdd(!0,class [System.Runtime]System.Func`2<!0,!!0>)[Optimized]",
+        "instance bool [System.Collections.Concurrent] System.Collections.Concurrent.ConcurrentDictionary`2+Enumerator[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon],System.__Canon]::MoveNext()[Optimized]",
+        "instance bool [System.Collections.Concurrent] System.Collections.Concurrent.ConcurrentDictionary`2[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon],System.__Canon]::TryAddInternal(class System.Collections.Concurrent.ConcurrentDictionary`2/Tables<!0,!1>,!0,valuetype [System.Private.CoreLib]System.Nullable`1<int32>,!1,bool,bool,!1&)[Optimized]",
+        "instance valuetype [System.Private.CoreLib]System.Collections.Generic.KeyValuePair`2<!0,!1> [System.Collections.Concurrent] System.Collections.Concurrent.ConcurrentDictionary`2+Enumerator[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon],System.__Canon]::get_Current()[Optimized]",
+        "instance void [System.Text.Json] System.Text.Json.Serialization.Metadata.ReflectionEmitCachingMemberAccessor+Cache`1[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon]]::EvictStaleCacheEntries(int64)[Optimized]",
+        "stub InitThreadManagerPerfMapData<JIT_CopiedWriteBarriers>",
+        "stub ReportStubBlock<MethodCallThunk>",
+        "stub ReportStubBlock<VSD_DispatchStub>"
+      ],
+      "nativeInstructions": 1332072399,
+      "protocol": {
+        "id": "callgrind-quiet-v1",
+        "jit": "tiering-off,pgo-off,optional-relocs-off",
+        "scenarioResultSchema": 2
+      },
+      "provenance": {
+        "frameworkDescription": ".NET 10.0.16",
+        "processArchitecture": "X64",
+        "runtimeIdentifier": "linux-x64",
+        "runtimeVersion": "10.0.16"
+      },
+      "quietInstructions": 53033966,
+      "totalInstructions": 56023557,
+      "workloadHash": "FDCC5C400D4C26282834B121B26ECB792D86293C628DC56C5D003A10AD883444"
+    },
+    "NBody": {
+      "allocatedBytes": 51760,
+      "excludedMethods": [
+        "bool [System.Collections.Concurrent] System.Collections.Concurrent.ConcurrentDictionary`2[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon],System.__Canon]::TryGetValueInternal(class System.Collections.Concurrent.ConcurrentDictionary`2/Tables<!0,!1>,!0,int32,!1&)[Optimized]",
+        "instance !!0 [System.Text.Json] System.Text.Json.Serialization.Metadata.ReflectionEmitCachingMemberAccessor+Cache`1[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon]]::GetOrAdd(!0,class [System.Runtime]System.Func`2<!0,!!0>)[Optimized]",
+        "instance bool [System.Collections.Concurrent] System.Collections.Concurrent.ConcurrentDictionary`2+Enumerator[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon],System.__Canon]::MoveNext()[Optimized]",
+        "instance bool [System.Collections.Concurrent] System.Collections.Concurrent.ConcurrentDictionary`2[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon],System.__Canon]::TryAddInternal(class System.Collections.Concurrent.ConcurrentDictionary`2/Tables<!0,!1>,!0,valuetype [System.Private.CoreLib]System.Nullable`1<int32>,!1,bool,bool,!1&)[Optimized]",
+        "instance valuetype [System.Private.CoreLib]System.Collections.Generic.KeyValuePair`2<!0,!1> [System.Collections.Concurrent] System.Collections.Concurrent.ConcurrentDictionary`2+Enumerator[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon],System.__Canon]::get_Current()[Optimized]",
+        "instance void [System.Text.Json] System.Text.Json.Serialization.Metadata.ReflectionEmitCachingMemberAccessor+Cache`1[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon]]::EvictStaleCacheEntries(int64)[Optimized]",
+        "stub InitThreadManagerPerfMapData<JIT_CopiedWriteBarriers>",
+        "stub ReportStubBlock<MethodCallThunk>",
+        "stub ReportStubBlock<VSD_DispatchStub>"
+      ],
+      "nativeInstructions": 1482292463,
+      "protocol": {
+        "id": "callgrind-quiet-v1",
+        "jit": "tiering-off,pgo-off,optional-relocs-off",
+        "scenarioResultSchema": 2
+      },
+      "provenance": {
+        "frameworkDescription": ".NET 10.0.16",
+        "processArchitecture": "X64",
+        "runtimeIdentifier": "linux-x64",
+        "runtimeVersion": "10.0.16"
+      },
+      "quietInstructions": 11433421,
+      "totalInstructions": 11727824,
+      "workloadHash": "CC826F82ED2F40D291F8B877E99D7F8D4A9466BD6550A1670DF073D92054FA5C"
+    },
+    "OneResultCall": {
+      "allocatedBytes": 13376,
+      "excludedMethods": [
+        "bool [System.Collections.Concurrent] System.Collections.Concurrent.ConcurrentDictionary`2[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon],System.__Canon]::TryGetValueInternal(class System.Collections.Concurrent.ConcurrentDictionary`2/Tables<!0,!1>,!0,int32,!1&)[Optimized]",
+        "instance bool [System.Collections.Concurrent] System.Collections.Concurrent.ConcurrentDictionary`2[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon],System.__Canon]::TryAddInternal(class System.Collections.Concurrent.ConcurrentDictionary`2/Tables<!0,!1>,!0,valuetype [System.Private.CoreLib]System.Nullable`1<int32>,!1,bool,bool,!1&)[Optimized]",
+        "stub ReportStubBlock<MethodCallThunk>"
+      ],
+      "nativeInstructions": 1383621483,
+      "protocol": {
+        "id": "callgrind-quiet-v1",
+        "jit": "tiering-off,pgo-off,optional-relocs-off",
+        "scenarioResultSchema": 2
+      },
+      "provenance": {
+        "frameworkDescription": ".NET 10.0.16",
+        "processArchitecture": "X64",
+        "runtimeIdentifier": "linux-x64",
+        "runtimeVersion": "10.0.16"
+      },
+      "quietInstructions": 9044940,
+      "totalInstructions": 9119880,
+      "workloadHash": "D9229369C59F7EB9BDCFEDCDEB1564F1F1C53EAE8B71B779DE38ABCAEAF148CA"
+    },
+    "SpectralNorm": {
+      "allocatedBytes": 42608,
+      "excludedMethods": [
+        "bool [System.Collections.Concurrent] System.Collections.Concurrent.ConcurrentDictionary`2[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon],System.__Canon]::TryGetValueInternal(class System.Collections.Concurrent.ConcurrentDictionary`2/Tables<!0,!1>,!0,int32,!1&)[Optimized]",
+        "instance !!0 [System.Text.Json] System.Text.Json.Serialization.Metadata.ReflectionEmitCachingMemberAccessor+Cache`1[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon]]::GetOrAdd(!0,class [System.Runtime]System.Func`2<!0,!!0>)[Optimized]",
+        "instance bool [System.Collections.Concurrent] System.Collections.Concurrent.ConcurrentDictionary`2+Enumerator[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon],System.__Canon]::MoveNext()[Optimized]",
+        "instance bool [System.Collections.Concurrent] System.Collections.Concurrent.ConcurrentDictionary`2[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon],System.__Canon]::TryAddInternal(class System.Collections.Concurrent.ConcurrentDictionary`2/Tables<!0,!1>,!0,valuetype [System.Private.CoreLib]System.Nullable`1<int32>,!1,bool,bool,!1&)[Optimized]",
+        "instance valuetype [System.Private.CoreLib]System.Collections.Generic.KeyValuePair`2<!0,!1> [System.Collections.Concurrent] System.Collections.Concurrent.ConcurrentDictionary`2+Enumerator[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon],System.__Canon]::get_Current()[Optimized]",
+        "instance void [System.Text.Json] System.Text.Json.Serialization.Metadata.ReflectionEmitCachingMemberAccessor+Cache`1[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon]]::EvictStaleCacheEntries(int64)[Optimized]",
+        "stub InitThreadManagerPerfMapData<JIT_CopiedWriteBarriers>",
+        "stub ReportStubBlock<MethodCallThunk>",
+        "stub ReportStubBlock<VSD_DispatchStub>"
+      ],
+      "nativeInstructions": 1455835895,
+      "protocol": {
+        "id": "callgrind-quiet-v1",
+        "jit": "tiering-off,pgo-off,optional-relocs-off",
+        "scenarioResultSchema": 2
+      },
+      "provenance": {
+        "frameworkDescription": ".NET 10.0.16",
+        "processArchitecture": "X64",
+        "runtimeIdentifier": "linux-x64",
+        "runtimeVersion": "10.0.16"
+      },
+      "quietInstructions": 93660363,
+      "totalInstructions": 95642387,
+      "workloadHash": "C25764A6A20047ED5311ABA0530018A1D74408022CCF62CDC19D19FABB487B51"
+    },
+    "TableChurn": {
+      "allocatedBytes": 75808,
+      "excludedMethods": [
+        "bool [System.Collections.Concurrent] System.Collections.Concurrent.ConcurrentDictionary`2[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon],System.__Canon]::TryGetValueInternal(class System.Collections.Concurrent.ConcurrentDictionary`2/Tables<!0,!1>,!0,int32,!1&)[Optimized]",
+        "instance !!0 [System.Text.Json] System.Text.Json.Serialization.Metadata.ReflectionEmitCachingMemberAccessor+Cache`1[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon]]::GetOrAdd(!0,class [System.Runtime]System.Func`2<!0,!!0>)[Optimized]",
+        "instance bool [System.Collections.Concurrent] System.Collections.Concurrent.ConcurrentDictionary`2+Enumerator[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon],System.__Canon]::MoveNext()[Optimized]",
+        "instance bool [System.Collections.Concurrent] System.Collections.Concurrent.ConcurrentDictionary`2[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon],System.__Canon]::TryAddInternal(class System.Collections.Concurrent.ConcurrentDictionary`2/Tables<!0,!1>,!0,valuetype [System.Private.CoreLib]System.Nullable`1<int32>,!1,bool,bool,!1&)[Optimized]",
+        "instance valuetype [System.Private.CoreLib]System.Collections.Generic.KeyValuePair`2<!0,!1> [System.Collections.Concurrent] System.Collections.Concurrent.ConcurrentDictionary`2+Enumerator[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon],System.__Canon]::get_Current()[Optimized]",
+        "instance void [System.Text.Json] System.Text.Json.Serialization.Metadata.ReflectionEmitCachingMemberAccessor+Cache`1[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon]]::EvictStaleCacheEntries(int64)[Optimized]",
+        "stub InitThreadManagerPerfMapData<JIT_CopiedWriteBarriers>",
+        "stub ReportStubBlock<VSD_DispatchStub>"
+      ],
+      "nativeInstructions": 1439555170,
+      "protocol": {
+        "id": "callgrind-quiet-v1",
+        "jit": "tiering-off,pgo-off,optional-relocs-off",
+        "scenarioResultSchema": 2
+      },
+      "provenance": {
+        "frameworkDescription": ".NET 10.0.16",
+        "processArchitecture": "X64",
+        "runtimeIdentifier": "linux-x64",
+        "runtimeVersion": "10.0.16"
+      },
+      "quietInstructions": 26066876,
+      "totalInstructions": 26290159,
+      "workloadHash": "96FF9462FE1AE7D0C2D25D37598C0492F5A9BAF135B4BA44356CC6A3B06C1CF6"
+    },
+    "TableGetSet": {
+      "allocatedBytes": 624,
+      "excludedMethods": [
+        "bool [System.Collections.Concurrent] System.Collections.Concurrent.ConcurrentDictionary`2[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon],System.__Canon]::TryGetValueInternal(class System.Collections.Concurrent.ConcurrentDictionary`2/Tables<!0,!1>,!0,int32,!1&)[Optimized]",
+        "instance !!0 [System.Text.Json] System.Text.Json.Serialization.Metadata.ReflectionEmitCachingMemberAccessor+Cache`1[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon]]::GetOrAdd(!0,class [System.Runtime]System.Func`2<!0,!!0>)[Optimized]",
+        "instance bool [System.Collections.Concurrent] System.Collections.Concurrent.ConcurrentDictionary`2+Enumerator[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon],System.__Canon]::MoveNext()[Optimized]",
+        "instance bool [System.Collections.Concurrent] System.Collections.Concurrent.ConcurrentDictionary`2[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon],System.__Canon]::TryAddInternal(class System.Collections.Concurrent.ConcurrentDictionary`2/Tables<!0,!1>,!0,valuetype [System.Private.CoreLib]System.Nullable`1<int32>,!1,bool,bool,!1&)[Optimized]",
+        "instance valuetype [System.Private.CoreLib]System.Collections.Generic.KeyValuePair`2<!0,!1> [System.Collections.Concurrent] System.Collections.Concurrent.ConcurrentDictionary`2+Enumerator[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon],System.__Canon]::get_Current()[Optimized]",
+        "instance void [System.Text.Json] System.Text.Json.Serialization.Metadata.ReflectionEmitCachingMemberAccessor+Cache`1[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon]]::EvictStaleCacheEntries(int64)[Optimized]",
+        "stub InitThreadManagerPerfMapData<JIT_CopiedWriteBarriers>",
+        "stub ReportStubBlock<MethodCallThunk>",
+        "stub ReportStubBlock<VSD_DispatchStub>"
+      ],
+      "nativeInstructions": 1431750793,
+      "protocol": {
+        "id": "callgrind-quiet-v1",
+        "jit": "tiering-off,pgo-off,optional-relocs-off",
+        "scenarioResultSchema": 2
+      },
+      "provenance": {
+        "frameworkDescription": ".NET 10.0.16",
+        "processArchitecture": "X64",
+        "runtimeIdentifier": "linux-x64",
+        "runtimeVersion": "10.0.16"
+      },
+      "quietInstructions": 16806336,
+      "totalInstructions": 17117041,
+      "workloadHash": "BB3F72AB6F46A9A147175D2FE97319AFB2B3F85DDF72B05EDB80D2CF6DC62D74"
+    },
+    "TableIntFillIter": {
+      "allocatedBytes": 112168,
+      "excludedMethods": [
+        "bool [System.Collections.Concurrent] System.Collections.Concurrent.ConcurrentDictionary`2[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon],System.__Canon]::TryGetValueInternal(class System.Collections.Concurrent.ConcurrentDictionary`2/Tables<!0,!1>,!0,int32,!1&)[Optimized]",
+        "instance bool [System.Collections.Concurrent] System.Collections.Concurrent.ConcurrentDictionary`2+Enumerator[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon],System.__Canon]::MoveNext()[Optimized]",
+        "instance bool [System.Collections.Concurrent] System.Collections.Concurrent.ConcurrentDictionary`2[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon],System.__Canon]::TryAddInternal(class System.Collections.Concurrent.ConcurrentDictionary`2/Tables<!0,!1>,!0,valuetype [System.Private.CoreLib]System.Nullable`1<int32>,!1,bool,bool,!1&)[Optimized]",
+        "instance valuetype [System.Private.CoreLib]System.Collections.Generic.KeyValuePair`2<!0,!1> [System.Collections.Concurrent] System.Collections.Concurrent.ConcurrentDictionary`2+Enumerator[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon],System.__Canon]::get_Current()[Optimized]",
+        "instance void [System.Text.Json] System.Text.Json.Serialization.Metadata.ReflectionEmitCachingMemberAccessor+Cache`1[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon]]::EvictStaleCacheEntries(int64)[Optimized]",
+        "stub InitThreadManagerPerfMapData<JIT_CopiedWriteBarriers>",
+        "stub ReportStubBlock<VSD_DispatchStub>"
+      ],
+      "nativeInstructions": 1329233761,
+      "protocol": {
+        "id": "callgrind-quiet-v1",
+        "jit": "tiering-off,pgo-off,optional-relocs-off",
+        "scenarioResultSchema": 2
+      },
+      "provenance": {
+        "frameworkDescription": ".NET 10.0.16",
+        "processArchitecture": "X64",
+        "runtimeIdentifier": "linux-x64",
+        "runtimeVersion": "10.0.16"
+      },
+      "quietInstructions": 12090945,
+      "totalInstructions": 12221788,
+      "workloadHash": "6CDCFBD4D7A9F4B0238042E1053FE0E083689D24853C7F9CBC54E4907534E365"
+    },
+    "TowerOfHanoi": {
+      "allocatedBytes": 30664,
+      "excludedMethods": [
+        "bool [System.Collections.Concurrent] System.Collections.Concurrent.ConcurrentDictionary`2[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon],System.__Canon]::TryGetValueInternal(class System.Collections.Concurrent.ConcurrentDictionary`2/Tables<!0,!1>,!0,int32,!1&)[Optimized]",
+        "instance bool [System.Collections.Concurrent] System.Collections.Concurrent.ConcurrentDictionary`2[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon],System.__Canon]::TryAddInternal(class System.Collections.Concurrent.ConcurrentDictionary`2/Tables<!0,!1>,!0,valuetype [System.Private.CoreLib]System.Nullable`1<int32>,!1,bool,bool,!1&)[Optimized]",
+        "stub ReportStubBlock<MethodCallThunk>"
+      ],
+      "nativeInstructions": 1444912080,
+      "protocol": {
+        "id": "callgrind-quiet-v1",
+        "jit": "tiering-off,pgo-off,optional-relocs-off",
+        "scenarioResultSchema": 2
+      },
+      "provenance": {
+        "frameworkDescription": ".NET 10.0.16",
+        "processArchitecture": "X64",
+        "runtimeIdentifier": "linux-x64",
+        "runtimeVersion": "10.0.16"
+      },
+      "quietInstructions": 52303349,
+      "totalInstructions": 52374602,
+      "workloadHash": "238FA3E78450503501A0193A9FE7F96EEBE9860898AD485CBEF212ED29F9F396"
+    }
+  },
+  "schema": "novasharp.performance-budget.v1"
+}
