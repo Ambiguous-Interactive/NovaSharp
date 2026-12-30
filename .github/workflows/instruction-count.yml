@@ -649,10 +649,25 @@ jobs:
           mkdir -p "$null_arms/A" "$null_arms/B"
           cp -R "$source_arms/B/." "$null_arms/A/"
           cp -R "$source_arms/B/." "$null_arms/B/"
+          dll_name="WallstopStudios.NovaSharp.PerfScenarios.dll"
+          mapfile -t available_scenarios < <(dotnet "$source_arms/B/$dll_name" --list | LC_ALL=C sort -u)
+          null_scenarios=()
+          for name in ExecIncr OneResultCall NBody TableIntFillIter; do
+            if printf '%s\n' "${available_scenarios[@]}" | grep -Fx "$name" >/dev/null; then
+              null_scenarios+=("$name")
+            fi
+          done
+          if [[ ${#null_scenarios[@]} -eq 0 ]]; then
+            null_scenarios=("${available_scenarios[@]:0:4}")
+          fi
+          if [[ ${#null_scenarios[@]} -eq 0 ]]; then
+            echo "::error::Candidate runner reported no scenarios for timing calibration."
+            exit 1
+          fi
           null_status=0
           python3 scripts/benchmarks/ab-arms.py series \
             --arms "$null_arms" \
-            --scenarios ExecIncr OneResultCall NBody TableIntFillIter \
+            --scenarios "${null_scenarios[@]}" \
             --pairs 12 \
             --seed "${GITHUB_RUN_ID:-1}" \
             --out-dir artifacts/timing-null-arm \

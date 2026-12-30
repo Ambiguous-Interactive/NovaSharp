@@ -829,9 +829,39 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 }
 
                 AppendNormalizedIl(hash, method, il, pending);
+                AppendExceptionHandlers(hash, body);
             }
 
             return Convert.ToHexString(hash.GetHashAndReset());
+        }
+
+        private static void AppendExceptionHandlers(IncrementalHash hash, MethodBody body)
+        {
+            foreach (ExceptionHandlingClause clause in body.ExceptionHandlingClauses)
+            {
+                string catchType =
+                    clause.Flags == ExceptionHandlingClauseOptions.Clause
+                    && clause.CatchType != null
+                        ? FormatTypeName(clause.CatchType)
+                        : string.Empty;
+                string descriptor =
+                    "EH:"
+                    + ((int)clause.Flags).ToString(CultureInfo.InvariantCulture)
+                    + ":"
+                    + clause.TryOffset.ToString(CultureInfo.InvariantCulture)
+                    + ":"
+                    + clause.TryLength.ToString(CultureInfo.InvariantCulture)
+                    + ":"
+                    + clause.HandlerOffset.ToString(CultureInfo.InvariantCulture)
+                    + ":"
+                    + clause.HandlerLength.ToString(CultureInfo.InvariantCulture)
+                    + ":"
+                    + clause.FilterOffset.ToString(CultureInfo.InvariantCulture)
+                    + ":"
+                    + catchType
+                    + "\n";
+                hash.AppendData(Encoding.UTF8.GetBytes(descriptor));
+            }
         }
 
         private static string ComputeWorkloadHash(string scenario, int iterations)

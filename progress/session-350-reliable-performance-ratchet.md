@@ -63,6 +63,7 @@ actually resolve are gated statistically.
   validation and canary validation, lazy opcode-map construction,
   outside-callgrind workload fingerprinting for instruction profiles,
   new-scenario null-arm failure propagation and reviewed-refresh validation,
+  discovered calibration scenarios, exception-handler driver hashing,
   simultaneous interval coverage, explicit output-change approval, and
   read-only PR checkout credentials.
 
