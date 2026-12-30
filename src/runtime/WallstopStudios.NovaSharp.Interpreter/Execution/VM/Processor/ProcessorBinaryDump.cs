@@ -701,7 +701,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                                     );
                                 }
                             }
-                            else if (!pending[i]._hasValue)
+                            else if (
+                                !pending[i]._hasValue
+                                || instruction.Symbol.Type != SymbolRefType.Global
+                            )
                             {
                                 throw new ArgumentException(
                                     "Invalid NovaSharp chunk: invalid fused local index write"

@@ -256,6 +256,23 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Scri
             await Assert.That(ex.Message).Contains("local 'x'");
         }
 
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task IndexedWriteNilWithLuaCompatibleErrorsReturnsLocalVariableName(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version);
+            script.Options.LuaCompatibleErrors = true;
+
+            ScriptRuntimeException ex = Assert.Throws<ScriptRuntimeException>(() =>
+                script.DoString("local values = nil; local index = 1; values[index] = 1")
+            );
+
+            await Assert.That(ex.Message).Contains("attempt to index a nil value");
+            await Assert.That(ex.Message).Contains("local 'values'");
+        }
+
         private static TException ExpectException<TException>(Func<ScriptOptions> factory)
             where TException : Exception
         {

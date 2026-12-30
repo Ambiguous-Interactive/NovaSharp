@@ -8821,6 +8821,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         )
         {
             LuaValue value = SelectResult(_valueStack.Peek(), 0);
+            LuaValue baseScalar = baseValue.ToScalar();
             LuaValue idx = indexValue.ToScalar();
             int stringKeyHash =
                 idx.Type == DataType.String ? TableStorage.ComputeStringHash(idx.String) : -1;
@@ -8828,7 +8829,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 in i,
                 indexValue,
                 idx,
-                baseValue,
+                baseScalar,
                 value,
                 stringKeyHash,
                 isNameIndex: false,

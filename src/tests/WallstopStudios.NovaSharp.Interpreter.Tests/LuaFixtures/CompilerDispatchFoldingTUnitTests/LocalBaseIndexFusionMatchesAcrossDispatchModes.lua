@@ -137,8 +137,8 @@ rec(floatTable[2])
 -- Metatable stores with a dynamic local index reach __newindex.
 local metaKey = "dyn"
 local metaTable = setmetatable({}, {
-    __newindex = function(target, key, value)
-        rawset(target, "w_" .. tostring(key), value)
+    __newindex = function(target, field, value)
+        rawset(target, "w_" .. tostring(field), value)
         calls = calls + 1
     end,
 })
@@ -146,17 +146,28 @@ metaTable[metaKey] = 43
 rec(rawget(metaTable, "w_dyn"))
 rec(calls)
 
+-- Existing entries bypass __newindex even when the table has a metatable.
+local existingMetaKey = 1
+local existingMetaTable = setmetatable({ [1] = 1 }, {
+    __newindex = function()
+        calls = calls + 1
+    end,
+})
+existingMetaTable[existingMetaKey] = 2
+rec(existingMetaTable[1] .. ":" .. calls)
+
 -- Non-table bases raise the normal index error without leaking stack entries.
 local numberBase = 5
 local okNumber = pcall(function()
     numberBase[dynamicIndex] = 1
 end)
 rec(okNumber)
+rec(numberBase)
 
 -- Upvalue bases and non-simple index expressions keep the stack fallback.
 local capturedWrite = {}
-local function writeCaptured(key, value)
-    capturedWrite[key] = value
+local function writeCaptured(field, value)
+    capturedWrite[field] = value
 end
 writeCaptured("z", 15)
 rec(capturedWrite.z)
@@ -168,7 +179,7 @@ rec(expressionTable[2])
 -- Multi-assignment keeps its stack form and conflict handling.
 local multiTable = { [1] = 0 }
 local multiIndex = 1
-local multiValue = 0
+local multiValue
 multiTable[multiIndex], multiValue = 17, 18
 rec(multiTable[1] .. ":" .. multiValue)
 

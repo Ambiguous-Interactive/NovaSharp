@@ -68,4 +68,27 @@ assert(nativeValues[1] == true, 'native setter must resume')
 assert(nativeValues[2] == 'left', 'native setter result must be discarded')
 assert(nativeValues[3] == nil, 'native setter must not store a value')
 
+local fusedSetter = setmetatable({}, {
+    __newindex = function(table, key, value)
+        coroutine.yield('fused', key, value)
+        rawset(table, key, value)
+        return 'discarded'
+    end,
+})
+local fusedSuspended = coroutine.create(function()
+    local target = fusedSetter
+    local field = 'z'
+    target[field] = 'fused value'
+    return target[field]
+end)
+local okFused, phaseFused, keyFused, valueFused = coroutine.resume(fusedSuspended)
+assert(
+    okFused and phaseFused == 'fused' and keyFused == 'z' and valueFused == 'fused value',
+    'fused local-index setter must yield'
+)
+local fusedValues = { coroutine.resume(fusedSuspended) }
+assert(fusedValues[1] == true, 'fused setter must resume')
+assert(fusedValues[2] == 'fused value', 'fused setter must preserve the assigned value')
+assert(fusedSetter.z == 'fused value', 'fused setter must store the value after resume')
+
 print('yieldable setter preserved')

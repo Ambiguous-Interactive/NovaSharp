@@ -505,6 +505,21 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
                 writer.Write((byte)OpCode.Ret);
                 writer.Write(0);
             });
+            byte[] fusedIndexWriteSlotOutOfRange = CreateFusedIndexWriteChunk(
+                numVal: 2,
+                numVal2: 0,
+                hasValue: false
+            );
+            byte[] fusedIndexWriteNonzeroTupleIndex = CreateFusedIndexWriteChunk(
+                numVal: 1,
+                numVal2: 1,
+                hasValue: false
+            );
+            byte[] fusedIndexWriteWithValue = CreateFusedIndexWriteChunk(
+                numVal: 1,
+                numVal2: 0,
+                hasValue: true
+            );
             byte[] functionWithoutReturn = CreateChunkBytes(writer =>
             {
                 writer.Write(false);
@@ -642,6 +657,24 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
                     "invalid fused local index write"
                 )
                 .ConfigureAwait(false);
+            await AssertLoadRejectedAsync(
+                    lua,
+                    fusedIndexWriteSlotOutOfRange,
+                    "invalid fused local index write"
+                )
+                .ConfigureAwait(false);
+            await AssertLoadRejectedAsync(
+                    lua,
+                    fusedIndexWriteNonzeroTupleIndex,
+                    "invalid fused local index write"
+                )
+                .ConfigureAwait(false);
+            await AssertLoadRejectedAsync(
+                    lua,
+                    fusedIndexWriteWithValue,
+                    "invalid fused local index write"
+                )
+                .ConfigureAwait(false);
             await AssertLoadRejectedAsync(lua, functionWithoutReturn, "does not end with Ret")
                 .ConfigureAwait(false);
             await AssertLoadRejectedAsync(lua, localCountOutOfRange, "invalid function local count")
@@ -668,6 +701,41 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Smoke
                 .ConfigureAwait(false);
             LuaValue result = await lua.RunAsync("return 11").ConfigureAwait(false);
             await Assert.That(result.AsInteger()).IsEqualTo(11).ConfigureAwait(false);
+        }
+
+        private static byte[] CreateFusedIndexWriteChunk(int numVal, int numVal2, bool hasValue)
+        {
+            return CreateChunkBytes(writer =>
+            {
+                writer.Write(false);
+                writer.Write(3);
+                writer.Write(1);
+                writer.Write((byte)SymbolRefType.Local);
+                writer.Write(0);
+                writer.Write("t");
+                writer.Write(0);
+                writer.Write(-1);
+                WriteMetaInstruction(writer, 3);
+                writer.Write((byte)OpCode.BeginFn);
+                writer.Write(1);
+                writer.Write(-1);
+                writer.Write(1);
+                writer.Write(0);
+                writer.Write((byte)OpCode.IndexSet);
+                writer.Write(numVal);
+                writer.Write(numVal2);
+                writer.Write("local 't'");
+                writer.Write(hasValue);
+                if (hasValue)
+                {
+                    writer.Write((byte)DataType.String);
+                    writer.Write("value");
+                }
+
+                writer.Write(0);
+                writer.Write((byte)OpCode.Ret);
+                writer.Write(0);
+            });
         }
 
         private static void WriteMetaInstruction(BinDumpBinaryWriter writer, int length)
