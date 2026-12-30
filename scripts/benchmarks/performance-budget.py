@@ -307,6 +307,15 @@ def advance_budget(
         raise ValueError("cannot advance a budget without candidate provenance")
     validate_provenance(provenance, "candidate")
     updated = copy.deepcopy(dict(budget))
+    existing_scenarios = set((updated.get("scenarios") or {}).keys())
+    if updated.get("protocol") != PROTOCOL and existing_scenarios:
+        missing_scenarios = sorted(existing_scenarios - set(observations))
+        if missing_scenarios:
+            raise ValueError(
+                "protocol change requires every budgeted scenario to be observed; "
+                + "missing: "
+                + ", ".join(missing_scenarios)
+            )
     updated["schema"] = SCHEMA
     updated["protocol"] = copy.deepcopy(PROTOCOL)
     scenarios = updated.setdefault("scenarios", {})
@@ -599,6 +608,29 @@ def self_test() -> int:
         {"Other": dict(observation, workloadHash="other", candidateRuns=runs)},
         provenance,
     )
+    changed_protocol = copy.deepcopy(partial_budget)
+    changed_protocol["protocol"]["id"] = "legacy-protocol"
+    try:
+        advance_budget(
+            changed_protocol,
+            {"ExecIncr": observation},
+            provenance,
+            allow_provenance_change=True,
+        )
+        failures.append("protocol changes must observe every budgeted scenario")
+    except ValueError:
+        pass
+    protocol_refreshed, _ = advance_budget(
+        changed_protocol,
+        {
+            "ExecIncr": observation,
+            "Other": dict(observation, workloadHash="other", candidateRuns=runs),
+        },
+        provenance,
+        allow_provenance_change=True,
+    )
+    if protocol_refreshed["protocol"] != PROTOCOL or "protocol" not in protocol_refreshed:
+        failures.append("a full observation refresh must update the protocol")
     reset, _ = advance_budget(
         partial_budget,
         {"ExecIncr": observation},

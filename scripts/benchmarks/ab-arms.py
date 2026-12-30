@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Paired, randomized A/B timing with exact distribution-free median bounds for saved NovaSharp scenario binaries.
+"""Paired, randomized A/B timing with exact distribution-free median intervals for saved NovaSharp scenario binaries.
 
 Wall clock on shared GitHub runner VMs cannot resolve small changes. This harness
-therefore reports exact distribution-free order-statistic bounds for the median
-paired candidate/baseline ratio and gates only slowdowns that the interval proves
-exceed the configured margin. A null arm (the same saved binary in both arms) estimates what the current
-host can resolve. Arms are never rebuilt while measuring; each run gets its own
-output file and identical output digests and workload hashes are verified first.
+therefore reports exact distribution-free simultaneous order-statistic confidence
+intervals for the median paired candidate/baseline ratio and gates only slowdowns
+that the interval proves exceed the configured margin. A null arm (the same saved
+binary in both arms) estimates what the current host can resolve. Arms are never
+rebuilt while measuring; each run gets its own output file and identical output
+digests and workload hashes are verified first.
 
 `run` executes one round of pairs. Each pair is one A run and one B run adjacent in
 time; pair orientations are shuffled deterministically when `--order` is omitted.
@@ -192,7 +193,7 @@ def scoring_time(run: Run) -> float:
 
 
 def resolution(reading: Reading) -> float:
-    """Largest one-sided deviation the interval resolves at its confidence level."""
+    """Largest deviation the simultaneous interval resolves at its confidence level."""
     if math.isnan(reading.lower) or math.isnan(reading.upper):
         return math.nan
     return max(reading.upper - 1.0, 1.0 - reading.lower)
@@ -202,13 +203,17 @@ def median_bounds(
     ratios: Sequence[float],
     confidence: float = DEFAULT_CONFIDENCE,
 ) -> tuple[float, float] | None:
-    """Exact one-sided distribution-free sign-order bounds for the median ratio.
+    """Exact simultaneous distribution-free sign-order interval for the median ratio.
 
-    For n sorted observations and rank k, the lower bound ``x_(k)`` has coverage
-    ``P(Bin(n, 0.5) >= k)``; the upper bound is the symmetric order statistic.
-    The tightest rank meeting ``confidence`` is chosen. No distributional shape
-    or bootstrap resampling assumption is required.
+    For n sorted observations and rank k, the symmetric interval
+    ``[x_(k), x_(n+1-k)]`` has joint coverage ``1 - 2 * P(Bin(n, 0.5) < k)``.
+    The tightest rank meeting ``confidence`` is chosen. Splitting the error
+    probability across both tails keeps the reported interval and MDE at the
+    stated joint confidence. No distributional shape or bootstrap assumption is
+    required.
     """
+    if not 0.0 < confidence < 1.0:
+        raise ValueError("confidence must be between 0 and 1")
     if not ratios or any(ratio <= 0.0 for ratio in ratios):
         return None
     ordered = sorted(ratios)
@@ -219,15 +224,12 @@ def median_bounds(
     rank = 0
     for candidate_rank in range(1, n + 1):
         lower_tail = sum(math.comb(n, index) for index in range(candidate_rank))
-        coverage = 1.0 - lower_tail / total
+        coverage = 1.0 - (2.0 * lower_tail / total)
         if coverage >= confidence:
             rank = candidate_rank
         else:
             break
-    # For n=1, rank 1 gives coverage 0.5; only accept when confidence <= 0.5.
     if rank == 0:
-        return None
-    if rank == 1 and 1.0 - 1.0 / total < confidence:
         return None
     return ordered[rank - 1], ordered[n - rank]
 
@@ -340,7 +342,7 @@ def _verdict(
         )
     if math.isnan(reading.ratio) or math.isnan(reading.lower) or math.isnan(reading.upper):
         return (
-            f"inconclusive: {reading.pairs} pair(s) cannot establish {confidence:.0%} median bounds",
+            f"inconclusive: {reading.pairs} pair(s) cannot establish {confidence:.0%} median interval",
             reading,
         )
     if null_arm:
@@ -361,19 +363,19 @@ def _verdict(
         )
     if reading.lower > 1.0 + margin:
         return (
-            f"regression: candidate is slower; {confidence:.0%} one-sided lower bound "
+            f"regression: candidate is slower; {confidence:.0%} interval lower bound "
             f"{reading.lower - 1.0:+.2%} exceeds the {margin:.0%} margin",
             reading,
         )
     if reading.upper <= 1.0 + margin:
         if reading.upper < 1.0:
             return (
-                f"improvement: candidate is faster; {confidence:.0%} one-sided upper bound "
+                f"improvement: candidate is faster; {confidence:.0%} interval upper bound "
                 f"{reading.upper - 1.0:+.2%} is below parity",
                 reading,
             )
         return (
-            f"pass: {confidence:.0%} one-sided upper bound {reading.upper - 1.0:+.2%} "
+            f"pass: {confidence:.0%} interval upper bound {reading.upper - 1.0:+.2%} "
             f"is within the {margin:.0%} margin",
             reading,
         )
@@ -559,7 +561,7 @@ def describe(round_: Round, reading: Reading, verdict_text: str) -> list[str]:
     ]
     lines.append(
         f"{round_.order}: {reading.pairs} pair(s); ratio B/A {reading.ratio:.3f} "
-        f"[{reading.lower:.3f}, {reading.upper:.3f}] one-sided; "
+        f"[{reading.lower:.3f}, {reading.upper:.3f}] simultaneous; "
         f"outputs {'equal' if reading.outputs_equal else 'DIFFER'}; "
         f"workloads {'equal' if reading.workloads_equal else 'DIFFER'}; "
         f"{reading.busy_flagged} run(s) over the busy limit, {reading.cpu_flagged} over {CPU_LIMIT} times their arm's fastest CPU"
@@ -906,6 +908,11 @@ def self_test() -> int:
             (0.9, 1.1),
         ),
         (
+            "median bounds use simultaneous interval coverage",
+            lambda: median_bounds([1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7], 0.95),
+            (1.0, 1.7),
+        ),
+        (
             "median bounds refuse impossible confidence for tiny samples",
             lambda: median_bounds([1.0, 1.1], 0.99),
             None,
@@ -943,7 +950,7 @@ def _verdict_exit(text: str, strict: bool) -> int:
 
 
 def family_confidence(confidence: float, scenario_count: int) -> float:
-    """Bonferroni-adjust one-sided confidence across correlated scenario comparisons."""
+    """Bonferroni-adjust interval confidence across correlated scenario comparisons."""
     if not 0.0 < confidence < 1.0:
         raise ValueError("confidence must be between 0 and 1")
     if scenario_count <= 1:
@@ -1002,8 +1009,8 @@ def run_series(
         "# Paired timing ratchet",
         "",
         f"Arms: `{arms}`; pairs per scenario: {effective_pairs}; margin: {margin:.2%}; "
-        f"family-wise confidence: {confidence:.0%} one-sided "
-        f"(per-scenario {scenario_confidence:.3%}) distribution-free median bounds.",
+        f"family-wise confidence: {confidence:.0%} simultaneous "
+        f"(per-scenario {scenario_confidence:.3%}) distribution-free median intervals.",
         "A passing deterministic instruction/allocation gate is authoritative; "
         "this lane gates only proven slowdowns beyond its measured resolution.",
         "",

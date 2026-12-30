@@ -28,9 +28,9 @@ actually resolve are gated statistically.
   the median to reject one-off runtime noise. `benchmarks.yml` runs it on PRs
   and pushes, and runs a deliberate `--canary allocations` positive control.
 - **Statistical paired timing gate.** Reworked `ab-arms.py` into a balanced
-  randomized pair runner with exact distribution-free sign-order median bounds,
-  output/workload/runtime refusal checks, null-arm MDE reporting, and
-  `series` reports. CI runs saved base/candidate arms on the same runner with a
+  randomized pair runner with exact simultaneous distribution-free sign-order
+  median intervals, output/workload/runtime refusal checks, null-arm MDE
+  reporting, and `series` reports. CI runs saved base/candidate arms on the same runner with a
   10% non-inferiority margin; only a proven regression fails, while an
   inconclusive interval produces a warning instead of a false pass. A same-job
   null arm measures the host's resolvable minimum detectable effect. The timing
@@ -51,21 +51,23 @@ actually resolve are gated statistically.
   parsing; recorded fixed quiet-method exclusion sets and per-scenario
   provenance; enforced budgets even in null-arm runs; required
   `accept_regression` to raise caps or accept timing regressions; added exact
-  distribution-free family-wise median timing bounds, a driver-IL workload hash,
+  distribution-free family-wise simultaneous median timing intervals, a driver-IL workload hash,
   dynamic allocation scenario discovery, NLua shape gates, reviewed output-change
   handling, reviewed PR budget-refresh overrides, scenario retirement, family
   timing-reference advancement rules (including candidate null-arm checks for new
   scenarios and bootstrap publication only after the null arm resolves the
   margin), per-scenario normalized driver-IL hashing with stable compiler
   ordinal normalization, distinct metadata-refusal handling, allocation-required
-  initialization for new scenarios, explicit output-change approval, and
-  read-only PR checkout credentials.
+  initialization for new scenarios, protocol-refresh observation completeness,
+  non-waivable measurement failures, outside-callgrind workload fingerprinting
+  for instruction profiles, simultaneous interval coverage, explicit
+  output-change approval, and read-only PR checkout credentials.
 
 ## Measurements and validation
 
 - `python3 scripts/benchmarks/performance-budget.py --self-test` — 0 failures.
 - `python3 scripts/benchmarks/check-allocation-budget.py --self-test` — 0 failures.
-- `python3 scripts/benchmarks/ab-arms.py --self-test` — 42 of 42 rule cases pass, including exact median-bound coverage on a variable timing distribution, family-wise confidence adjustment, and distinct missing/inconsistent versus stable cross-arm provenance refusal messages.
+- `python3 scripts/benchmarks/ab-arms.py --self-test` — 43 of 43 rule cases pass, including simultaneous interval coverage on a variable timing distribution, family-wise confidence adjustment, and distinct missing/inconsistent versus stable cross-arm provenance refusal messages.
 - `python3 scripts/benchmarks/instruction-deltas.py --self-test` — passed.
 - `python3 scripts/benchmarks/count-instructions.py --self-test` — passed.
 - Live allocation canary against the built runner: normal 216 B, injected

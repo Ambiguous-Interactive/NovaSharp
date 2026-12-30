@@ -56,6 +56,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
 
         private static bool WarmupScenarios;
         private static string CanaryMode;
+        private static string PrecomputedWorkloadHash;
 
         private static long CanarySink;
         private static byte[] CanaryBuffer;
@@ -116,6 +117,8 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
             int iterations = 0;
             string outputPath = null;
             string canary = null;
+            bool printWorkloadHash = false;
+            string precomputedWorkloadHash = null;
 
             for (int i = 0; i < args.Length; i++)
             {
@@ -172,19 +175,56 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                     continue;
                 }
 
+                if (string.Equals(arg, "--print-workload-hash", StringComparison.Ordinal))
+                {
+                    printWorkloadHash = true;
+                    continue;
+                }
+
+                if (
+                    TryReadOption(
+                        args,
+                        ref i,
+                        "--workload-hash",
+                        out string precomputedWorkloadHashValue
+                    )
+                )
+                {
+                    precomputedWorkloadHash = precomputedWorkloadHashValue;
+                    continue;
+                }
+
                 throw new ArgumentException($"Unknown argument '{arg}'.");
             }
 
             if (string.IsNullOrWhiteSpace(scenario))
             {
                 throw new ArgumentException(
-                    "Usage: WallstopStudios.NovaSharp.PerfScenarios --scenario <ExecIncr|OneResultCall|CoroutineResume|TableGetSet|TableIntFillIter|EightQueens|TowerOfHanoi|NBody|SpectralNorm|FibonacciRecursive|TableChurn|ClrInterop> [--iterations N] [--out PATH] [--warmup] [--canary instructions|allocations|time]"
+                    "Usage: WallstopStudios.NovaSharp.PerfScenarios --scenario <ExecIncr|OneResultCall|CoroutineResume|TableGetSet|TableIntFillIter|EightQueens|TowerOfHanoi|NBody|SpectralNorm|FibonacciRecursive|TableChurn|ClrInterop> [--iterations N] [--out PATH] [--warmup] [--canary instructions|allocations|time] [--print-workload-hash] [--workload-hash HEX]"
                 );
             }
 
             if (iterations == 0)
             {
                 iterations = DefaultIterations(scenario);
+            }
+
+            if (!string.IsNullOrEmpty(precomputedWorkloadHash))
+            {
+                if (!IsWorkloadHash(precomputedWorkloadHash))
+                {
+                    throw new ArgumentException(
+                        "--workload-hash must be a 64-character hexadecimal SHA-256 digest."
+                    );
+                }
+
+                PrecomputedWorkloadHash = precomputedWorkloadHash;
+            }
+
+            if (printWorkloadHash)
+            {
+                Console.WriteLine(ComputeWorkloadHash(scenario, iterations));
+                return 0;
             }
 
             if (!string.IsNullOrEmpty(canary))
@@ -254,6 +294,28 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
 
             value = null;
             return false;
+        }
+
+        private static bool IsWorkloadHash(string value)
+        {
+            if (value.Length != 64)
+            {
+                return false;
+            }
+
+            foreach (char character in value)
+            {
+                if (
+                    !(character >= '0' && character <= '9')
+                    && !(character >= 'a' && character <= 'f')
+                    && !(character >= 'A' && character <= 'F')
+                )
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         private static int DefaultIterations(string scenario)
@@ -1553,7 +1615,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 AllocatedBytes = allocatedBytes,
                 ElapsedMilliseconds = Math.Round(stopwatch.Elapsed.TotalMilliseconds, 3),
                 ResultSchema = ResultSchemaVersion,
-                WorkloadHash = ComputeWorkloadHash(scenario, iterations),
+                WorkloadHash = PrecomputedWorkloadHash ?? ComputeWorkloadHash(scenario, iterations),
                 RuntimeVersion = Environment.Version.ToString(),
                 FrameworkDescription = RuntimeInformation.FrameworkDescription,
                 ProcessArchitecture = RuntimeInformation.ProcessArchitecture.ToString(),

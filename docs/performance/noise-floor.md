@@ -80,10 +80,13 @@ Measured on 2026-12-14 and refreshed on 2026-12-20 after the excluded-noise gate
   reviewed provenance refresh still enforces existing caps, a consistent output
   change additionally requires `accept_output_change=true`, and raising a cap
   or retiring a budgeted scenario requires `accept_regression=true` on a manual
-  main dispatch. An intentional PR
+  main dispatch. Changing the measurement protocol requires observing every
+  budgeted scenario before the global protocol advances. An intentional PR
   allocation regression or scenario removal can pass the PR allocation job only
   with the reviewed `performance-budget-refresh` label; it is reported as an
   override warning and still requires the post-merge manual budget refresh.
+  Missing or invalid measurements and partial protocol refreshes remain hard
+  failures even with an approved refresh.
 
 ```bash
 dotnet build src/tooling/WallstopStudios.NovaSharp.PerfScenarios/WallstopStudios.NovaSharp.PerfScenarios.csproj -c Release
@@ -175,8 +178,9 @@ With a worst observed quiet spread of 0.0014%, the deterministic lane gates at:
   by up to 37% across identical-code captures from different runners, so
   cross-run Phase A0 timing ratios are informational. The scheduled lane instead
   measures saved base/candidate binaries on the same VM with balanced randomized
-  AB/BA pairs, scores scenario time, and gates only when the 99% family-wise one-sided exact
-  distribution-free median lower bound proves a slowdown above the 10% margin.
+  AB/BA pairs, scores scenario time, and gates only when the 99% family-wise
+  simultaneous exact distribution-free median interval proves a slowdown above
+  the 10% margin.
   It reports the interval and prints an inconclusive warning when the host
   cannot resolve the margin; it also runs a null arm in the same job to
   calibrate the host's resolvable minimum detectable effect. Small changes
@@ -201,13 +205,15 @@ records scenario time separately from process startup. Stable workload-hash or
 runtime differences between arms are reviewable provenance mismatches only
 under an explicit acceptance refresh; missing or within-arm-inconsistent
 metadata is always refused. It reports
-the median B/A pair ratio and exact distribution-free sign-order confidence
-bounds (99% Bonferroni family-wise across scenarios in CI, with 95% available for local use); the bounds are
-derived from the binomial sign distribution rather than a bootstrap assumption.
-A result is `regression` only when the lower bound exceeds a 10% slowdown,
-`pass` when the upper bound is inside that margin, `improvement` when the upper
-bound is below parity, and `inconclusive` when the interval crosses the margin
-or the sample cannot support the requested confidence. The workflow turns
+the median B/A pair ratio and exact simultaneous distribution-free sign-order
+confidence intervals (99% Bonferroni family-wise across scenarios in CI, with
+95% available for local use); the bounds are derived from the binomial sign
+distribution rather than a bootstrap assumption, with the tail error split so
+the reported interval and MDE share the stated joint coverage. A result is
+`regression` only when the lower bound exceeds a 10% slowdown, `pass` when the
+upper bound is inside that margin, `improvement` when the upper bound is below
+parity, and `inconclusive` when the interval crosses the margin or the sample
+cannot support the requested confidence. The workflow turns
 inconclusive results into warnings instead of false passes; deterministic
 instruction and allocation budgets remain the authoritative gate for small
 changes. The exact bounds treat the randomized adjacent pairs as exchangeable,

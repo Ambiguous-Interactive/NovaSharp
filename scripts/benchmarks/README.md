@@ -272,9 +272,10 @@ separately.
 
 It refuses comparisons when output digests, workload hashes, or runtime versions
 differ (unless `--changing` is declared for output changes). It computes paired
-B/A ratio median, computes exact distribution-free sign-order confidence bounds
-(95% one-sided by default; `series` applies 99% family-wise confidence across
-its scenario list with a Bonferroni adjustment and twelve pairs in CI), and reports
+B/A ratio median, computes exact simultaneous distribution-free sign-order
+confidence intervals with tail error split across both bounds (95% by default;
+`series` applies 99% family-wise confidence across its scenario list with a
+Bonferroni adjustment and twelve pairs in CI), and reports
 `regression` only when the lower bound proves a slowdown
 above `--max-regression` (default 10%), `pass` when the upper bound proves
 non-inferiority inside that margin, `improvement` when the upper bound is below
@@ -315,9 +316,12 @@ deterministic allocation gate fails when candidate `allocatedBytes` exceeds the
 baseline by more than `max(64 B, 0.1%)`; when the accepted baseline runner predates
 the allocation field, the report shows `n/a` and the gate activates after the
 baseline advances. Null-arm runs keep stability gates and reject unstable
-candidates. Scenario names are validated before any profile path is touched. Raw
-callgrind files are pruned after extracting method caches unless
-`--keep-profiles` is passed.
+candidates. Scenario names are validated before any profile path is touched. A
+runner that supports `--print-workload-hash` has its fingerprint computed once
+outside callgrind and passed back through `--workload-hash`, so reflection, IL
+traversal, and hashing instructions do not enter the gated counts. Raw callgrind
+files are pruned after extracting method caches unless `--keep-profiles` is
+passed.
 
 ```bash
 python3 scripts/benchmarks/instruction-deltas.py \
@@ -334,8 +338,9 @@ lane and the PR allocation lane. Each scenario entry records its own runtime
 provenance and workload hash, a fixed quiet-method exclusion set, quiet/total/
 native instruction caps, and an allocation cap. Passing main runs only tighten
 caps; a changed runtime or workload requires a reviewed refresh, raising a cap
-or retiring a scenario requires `accept_regression=true`, and a consistent
-output change requires `accept_output_change=true`. The durable
+or retiring a scenario requires `accept_regression=true`, a consistent output
+change requires `accept_output_change=true`, and a protocol refresh must observe
+every budgeted scenario before the global protocol advances. The durable
 `performance-budget-baseline` branch stores this JSON and is published only
 from a passing main run.
 
@@ -351,9 +356,10 @@ against the accepted budget using `max(64 B, 0.1%)`. New scenarios must report
 a valid allocation measurement before they can initialize a budget cap. Provenance changes,
 allocation regressions, and missing budgeted scenarios fail closed, with a
 retry median for one-off runtime noise. The reviewed
-`performance-budget-refresh` label passed to `--approved-refresh` converts those
-findings into explicit override warnings; the post-merge manual budget refresh
-then updates the durable budget. `--canary-test` runs a real GC allocation
+`performance-budget-refresh` label passed to `--approved-refresh` converts
+reviewed allocation/provenance/scenario-removal findings into explicit override
+warnings; missing or invalid measurements remain hard failures, and the
+post-merge manual budget refresh then updates the durable budget. `--canary-test` runs a real GC allocation
 injection through the same budget evaluator and fails if the rule misses it.
 The `Benchmarks` workflow runs this job on PRs, pushes, and manual dispatch; the
 `Instruction Count` workflow repeats the canary as an end-to-end positive
@@ -393,8 +399,8 @@ The same job builds a pinned timing reference from the durable
 `performance-timing-baseline` branch and runs the paired timing ratchet over the
 shared scenarios with twelve randomized AB/BA pairs (auto-scaled if the
 family-wise confidence needs more), a 10% non-inferiority margin, and exact 99%
-family-wise one-sided distribution-free median bounds (Bonferroni-adjusted per
-scenario); only a proven regression fails, while an inconclusive interval maps to
+family-wise simultaneous distribution-free median intervals (Bonferroni-adjusted
+per scenario); only a proven regression fails, while an inconclusive interval maps to
 a warning. It also runs a null arm in the same environment to measure the host's
 resolvable MDE. The reference advances only on bootstrap, a fully proven
 improvement across the shared family, a validated first baseline for newly added

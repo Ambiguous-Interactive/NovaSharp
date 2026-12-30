@@ -120,7 +120,7 @@ def read_allocated_bytes(path: pathlib.Path) -> int | None:
     value = payload.get("allocatedBytes")
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
-    if value < 0:
+    if not math.isfinite(value) or value < 0:
         return None
     return int(value)
 
@@ -558,11 +558,38 @@ def arm_dll(arms: pathlib.Path, arm: str) -> pathlib.Path:
     return dll
 
 
+def precomputed_workload_hash(
+    dll: pathlib.Path,
+    scenario: str,
+    iterations: int | None,
+) -> str | None:
+    """Ask a runner that supports it for the workload hash outside callgrind."""
+    command = [
+        "dotnet",
+        str(dll.resolve()),
+        "--scenario",
+        scenario,
+        "--print-workload-hash",
+    ]
+    if iterations is not None:
+        command.extend(["--iterations", str(iterations)])
+    completed = subprocess.run(command, capture_output=True, text=True, check=False)
+    if completed.returncode != 0:
+        return None
+    value = completed.stdout.strip()
+    if len(value) == 64 and all(
+        character in "0123456789abcdefABCDEF" for character in value
+    ):
+        return value
+    return None
+
+
 def run_profile(
     profile_dir: pathlib.Path,
     dll: pathlib.Path,
     scenario: str,
     iterations: int | None,
+    workload_hash: str | None = None,
 ) -> None:
     if profile_dir.exists():
         shutil.rmtree(profile_dir)
@@ -586,6 +613,8 @@ def run_profile(
     ]
     if iterations is not None:
         command.extend(["--iterations", str(iterations)])
+    if workload_hash is not None:
+        command.extend(["--workload-hash", workload_hash])
     completed = subprocess.run(command, capture_output=True, text=True, check=False)
     if completed.returncode != 0:
         raise RuntimeError(
@@ -737,6 +766,7 @@ def main(argv: Sequence[str]) -> int:
     failures: list[str] = []
     candidate_provenances: list[dict[str, str] | None] = []
     candidate_workloads: dict[str, list[str | None]] = {}
+    workload_hashes: dict[tuple[pathlib.Path, str, int | None], str | None] = {}
     work_dir_resolved = work_dir.resolve()
     for scenario in scenarios:
         scenario_dir = (work_dir_resolved / scenario).resolve()
@@ -755,8 +785,19 @@ def main(argv: Sequence[str]) -> int:
         for arm, index in order:
             dll = baseline_dll if arm == "A" else candidate_dll
             profile_dir = scenario_dir / f"{arm}-{index}"
+            hash_key = (dll.resolve(), scenario, args.iterations)
+            if hash_key not in workload_hashes:
+                workload_hashes[hash_key] = precomputed_workload_hash(
+                    dll, scenario, args.iterations
+                )
             try:
-                run_profile(profile_dir, dll, scenario, args.iterations)
+                run_profile(
+                    profile_dir,
+                    dll,
+                    scenario,
+                    args.iterations,
+                    workload_hashes[hash_key],
+                )
                 counts, native_counts = INSTRUCTIONS.profile_counts(profile_dir)
                 result_path = profile_dir / "result.json"
                 _, result_digest = strip_timing_and_digest(result_path)
@@ -938,15 +979,8 @@ def main(argv: Sequence[str]) -> int:
                     "budget: cannot write a proposal without a workload hash for every scenario"
                 )
             else:
-                proposal, budget_changes = BUDGET.advance_budget(
-                    proposal_base,
-                    observations,
-                    candidate_provenance,
-                    allow_provenance_change=(
-                        args.allow_provenance_change or args.accept_regression
-                    ),
-                    accept_regression=args.accept_regression,
-                )
+                allowed: list[str] | None = None
+                prune_changes: list[str] = []
                 if args.prune_scenarios_not_in is not None:
                     if not args.accept_regression:
                         raise ValueError(
@@ -956,13 +990,28 @@ def main(argv: Sequence[str]) -> int:
                         line.strip()
                         for line in args.prune_scenarios_not_in.read_text(
                             encoding="utf-8"
-                        ).splitlines()
+                        )
+                        .splitlines()
                         if line.strip()
                     ]
-                    proposal, prune_changes = BUDGET.prune_scenarios(
+                    proposal_base, prune_changes = BUDGET.prune_scenarios(
+                        proposal_base, allowed
+                    )
+                proposal, budget_changes = BUDGET.advance_budget(
+                    proposal_base,
+                    observations,
+                    candidate_provenance,
+                    allow_provenance_change=(
+                        args.allow_provenance_change or args.accept_regression
+                    ),
+                    accept_regression=args.accept_regression,
+                )
+                if allowed is not None:
+                    proposal, post_prune_changes = BUDGET.prune_scenarios(
                         proposal, allowed
                     )
-                    budget_changes.extend(prune_changes)
+                    prune_changes.extend(post_prune_changes)
+                budget_changes = [*prune_changes, *budget_changes]
                 BUDGET.write_budget(proposal_path, proposal)
                 print(f"Wrote budget proposal {proposal_path}")
         except ValueError as error:

@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import math
 import os
 import pathlib
 import statistics
@@ -149,12 +150,14 @@ def evaluate(
         result_provenance = BUDGET.result_provenance(payload)
         workload_hash = BUDGET.result_workload_hash(payload)
         allocated_value = payload.get("allocatedBytes")
-        allocated = (
-            int(allocated_value)
-            if isinstance(allocated_value, (int, float))
+        allocated = None
+        if (
+            isinstance(allocated_value, (int, float))
             and not isinstance(allocated_value, bool)
-            else None
-        )
+            and math.isfinite(allocated_value)
+            and allocated_value >= 0
+        ):
+            allocated = int(allocated_value)
         observation = {
             "workloadHash": workload_hash,
             "allocatedBytes": allocated,
@@ -225,6 +228,36 @@ def evaluate(
                 "accepted budget scenario was not measured",
             )
     return failures, statuses, warnings
+
+
+def is_hard_measurement_failure(status: str, reason: str | None) -> bool:
+    """Missing or invalid measurements are never waived by an approved refresh."""
+    if status == "MISSING-ALLOCATION":
+        return True
+    if not reason:
+        return False
+    return (
+        "candidate allocation is missing" in reason
+        or "new scenario lacks a valid allocation measurement" in reason
+        or "result lacks runtime provenance or workload hash" in reason
+        or "result also lacks runtime provenance or workload hash" in reason
+    )
+
+
+def partition_refresh_failures(
+    failures: Sequence[str],
+    statuses: dict[str, tuple[str, str | None]],
+) -> tuple[list[str], list[str]]:
+    hard: list[str] = []
+    overrides: list[str] = []
+    for failure in failures:
+        scenario = failure.split(":", 1)[0]
+        status, reason = statuses.get(scenario, ("UNKNOWN", None))
+        if is_hard_measurement_failure(status, reason):
+            hard.append(failure)
+        else:
+            overrides.append(failure)
+    return hard, overrides
 
 
 def write_report(
@@ -394,12 +427,11 @@ def main(argv: Sequence[str]) -> int:
         return 1
     overrides: list[str] = []
     if args.approved_refresh and failures:
-        overrides = list(failures)
+        failures, overrides = partition_refresh_failures(failures, statuses)
         for failure in overrides:
             print(
                 f"::warning::Approved performance-budget refresh override: {failure}"
             )
-        failures = []
     write_report(
         args.output,
         args.budget_file,
@@ -520,6 +552,20 @@ def self_test() -> int:
         )
         if failures_list or statuses["ExecIncr"][0] not in ("PASS", "IMPROVEMENT"):
             failures.append("explicitly selected scenarios must not require omitted budget rows")
+        invalid_allocation = dict(payload, allocatedBytes=-1)
+        failures_list, statuses, _ = evaluate(path, {"ExecIncr": invalid_allocation})
+        if not failures_list or statuses["ExecIncr"][0] != "REGRESSION":
+            failures.append("negative allocation measurements must fail")
+        missing_measurement = dict(payload, allocatedBytes=None)
+        failures_list, statuses, _ = evaluate(path, {"ExecIncr": missing_measurement})
+        hard, overrides = partition_refresh_failures(failures_list, statuses)
+        if len(hard) != 1 or overrides:
+            failures.append("approved refreshes must not waive missing measurements")
+        changed = dict(payload, workloadHash="different")
+        failures_list, statuses, _ = evaluate(path, {"ExecIncr": changed})
+        hard, overrides = partition_refresh_failures(failures_list, statuses)
+        if hard or len(overrides) != 1:
+            failures.append("approved refreshes may override stable provenance changes")
         missing = pathlib.Path(directory) / "missing.json"
         failures_list, statuses, _ = evaluate(missing, {"ExecIncr": payload})
         if failures_list or statuses["ExecIncr"][0] != "BOOTSTRAP":
