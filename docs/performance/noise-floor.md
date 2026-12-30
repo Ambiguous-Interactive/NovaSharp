@@ -186,8 +186,8 @@ The scheduled instruction workflow builds the candidate and a pinned timing
 reference from the durable `performance-timing-baseline` branch for a paired
 wall-clock comparison on one runner. Passing scheduled runs do not advance that
 reference when any shared scenario is slower; it moves only on bootstrap, when
-the whole family is a proven improvement, when a newly added scenario needs its
-first baseline and every shared scenario is no slower, or on an explicit reviewed
+the whole family is a proven improvement, when a newly added scenario passes its candidate null-arm
+resolution check and every shared scenario is no slower, or on an explicit reviewed
 `accept_baseline` refresh. Successive sub-margin slowdowns therefore cannot
 accumulate into a large hidden regression. Each shared scenario runs twelve adjacent
 AB/BA pairs with shuffled balanced orientation; the harness holds an advisory

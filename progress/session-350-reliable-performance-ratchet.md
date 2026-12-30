@@ -52,7 +52,8 @@ actually resolve are gated statistically.
   distribution-free family-wise median timing bounds, a driver-IL workload hash,
   dynamic allocation scenario discovery, NLua shape gates, reviewed output-change
   handling, reviewed PR budget-refresh overrides, scenario retirement, family
-  timing-reference advancement rules, and read-only PR checkout credentials.
+  timing-reference advancement rules (including candidate null-arm checks for new
+  scenarios), and read-only PR checkout credentials.
 
 ## Measurements and validation
 

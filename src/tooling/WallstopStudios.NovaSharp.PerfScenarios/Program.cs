@@ -335,19 +335,36 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
 
         private static string DriverIlHash()
         {
-            List<MethodInfo> methods = new(
-                typeof(Program).GetMethods(
-                    BindingFlags.Static
-                        | BindingFlags.Instance
-                        | BindingFlags.Public
-                        | BindingFlags.NonPublic
-                        | BindingFlags.DeclaredOnly
+            List<MethodInfo> methods = new();
+            foreach (Type type in typeof(Program).Assembly.GetTypes())
+            {
+                foreach (
+                    MethodInfo method in type.GetMethods(
+                        BindingFlags.Static
+                            | BindingFlags.Instance
+                            | BindingFlags.Public
+                            | BindingFlags.NonPublic
+                            | BindingFlags.DeclaredOnly
+                    )
                 )
-            );
+                {
+                    methods.Add(method);
+                }
+            }
+
             methods.Sort(
                 static (left, right) =>
                 {
-                    int comparison = string.CompareOrdinal(left.Name, right.Name);
+                    int comparison = string.CompareOrdinal(
+                        left.DeclaringType?.FullName,
+                        right.DeclaringType?.FullName
+                    );
+                    if (comparison != 0)
+                    {
+                        return comparison;
+                    }
+
+                    comparison = string.CompareOrdinal(left.Name, right.Name);
                     return comparison != 0
                         ? comparison
                         : left.MetadataToken.CompareTo(right.MetadataToken);
@@ -362,7 +379,11 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                     continue;
                 }
 
-                hash.AppendData(Encoding.UTF8.GetBytes(method.Name));
+                hash.AppendData(
+                    Encoding.UTF8.GetBytes(
+                        (method.DeclaringType?.FullName ?? string.Empty) + "." + method.Name
+                    )
+                );
                 hash.AppendData(body);
             }
 

@@ -534,13 +534,50 @@ jobs:
                   if row.get("verdict") in ("inconclusive", "error"):
                       print(f"::warning title=Timing {row['verdict']}::{row['scenario']}: {row.get('detail', row.get('error', ''))}")
           PY
-          if [[ $timing_status -eq 0 && ! -f "$arms/NULL" ]]; then
-            advance_reference="$(python3 - "$new_scenarios" <<'PY'
+          new_timing_ok=true
+          if [[ ! -f "$arms/NULL" && ${#new_scenarios[@]} -gt 0 ]]; then
+            new_arms="artifacts/instruction-count/timing-new-arms"
+            rm -rf "$new_arms"
+            mkdir -p "$new_arms/A" "$new_arms/B"
+            cp -R "$arms/B/." "$new_arms/A/"
+            cp -R "$arms/B/." "$new_arms/B/"
+            new_status=0
+            python3 scripts/benchmarks/ab-arms.py series \
+              --arms "$new_arms" \
+              --scenarios "${new_scenarios[@]}" \
+              --pairs 12 \
+              --seed "${GITHUB_RUN_ID:-1}-new" \
+              --out-dir artifacts/timing-new-scenarios \
+              --output artifacts/timing-new-scenarios.md \
+              --max-regression 0.10 \
+              --confidence 0.99 \
+              --timing-iterations \
+              --null-arm || new_status=$?
+            new_timing_ok="$(python3 - "$new_status" <<'PY'
           import json
           import pathlib
           import sys
+          status = int(sys.argv[1])
+          report = pathlib.Path("artifacts/timing-new-scenarios.json")
+          if status != 0 or not report.exists():
+              print("false")
+          else:
+              rows = json.loads(report.read_text(encoding="utf-8")).get("scenarios", [])
+              print("true" if rows and all(row.get("verdict") == "pass" for row in rows) else "false")
+          PY
+          )"
+            if [[ "$new_timing_ok" != "true" ]]; then
+              echo "::warning::New timing scenarios did not pass the candidate null-arm resolution check; the timing reference will not advance automatically."
+            fi
+          fi
+          if [[ $timing_status -eq 0 && ! -f "$arms/NULL" ]]; then
+            advance_reference="$(python3 - "$new_timing_ok" "${new_scenarios[@]}" <<'PY'
+          import json
+          import pathlib
+          import sys
+          new_timing_ok = sys.argv[1] == "true"
+          new_scenarios = sys.argv[2:]
           report = pathlib.Path("artifacts/timing-ratchet.json")
-          new_scenarios = sys.argv[1:]
           if not report.exists():
               print("false")
           else:
@@ -554,7 +591,8 @@ jobs:
                       for row in rows
                   )
                   all_improved = all(row.get("verdict") == "improvement" for row in rows)
-                  print("true" if no_slower and (all_improved or bool(new_scenarios)) else "false")
+                  new_ok = bool(new_scenarios) and new_timing_ok
+                  print("true" if no_slower and (all_improved or new_ok) else "false")
           PY
           )"
             echo "advance_reference=${advance_reference}" >> "$GITHUB_OUTPUT"
@@ -666,6 +704,8 @@ jobs:
             artifacts/instruction-deltas-new.md
             artifacts/timing-ratchet.md
             artifacts/timing-ratchet.json
+            artifacts/timing-new-scenarios.md
+            artifacts/timing-new-scenarios.json
             artifacts/timing-null-arm.md
             artifacts/timing-null-arm.json
             artifacts/instruction-count/performance-budget.json

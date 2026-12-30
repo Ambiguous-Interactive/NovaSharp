@@ -248,11 +248,11 @@ jobs:
 
   allocation-ratchet:
     name: deterministic allocation ratchet
-    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
+      pull-requests: read
     env:
       DOTNET_ROLL_FORWARD: Major
     steps:
@@ -261,6 +261,21 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+
+      - name: Resolve PR refresh approval for push
+        id: push_approval
+        if: github.event_name == 'push'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          approved=false
+          labels="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/pulls" --jq '.[].labels[].name' 2>/dev/null || true)"
+          if printf '%s\n' "$labels" | grep -qx 'performance-budget-refresh'; then
+            approved=true
+          fi
+          echo "approved=${approved}" >> "$GITHUB_OUTPUT"
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
@@ -301,7 +316,7 @@ jobs:
       - name: Check deterministic allocation budgets
         shell: bash
         env:
-          APPROVED_REFRESH_FLAG: ${{ contains(github.event.pull_request.labels.*.name, 'performance-budget-refresh') }}
+          APPROVED_REFRESH_FLAG: ${{ (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'performance-budget-refresh')) || (github.event_name == 'push' && steps.push_approval.outputs.approved == 'true') || false }}
         run: |
           set -euo pipefail
           dll="src/tooling/WallstopStudios.NovaSharp.PerfScenarios/bin/Release/net8.0/WallstopStudios.NovaSharp.PerfScenarios.dll"

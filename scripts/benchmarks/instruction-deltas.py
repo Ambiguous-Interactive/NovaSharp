@@ -725,6 +725,9 @@ def main(argv: Sequence[str]) -> int:
     failures: list[str] = []
     candidate_provenances: list[dict[str, str] | None] = []
     candidate_workloads: dict[str, list[str | None]] = {}
+    baseline_workloads: dict[str, list[str | None]] = {}
+    baseline_provenances: dict[str, list[dict[str, str] | None]] = {}
+    candidate_provenance_by_scenario: dict[str, list[dict[str, str] | None]] = {}
     work_dir_resolved = work_dir.resolve()
     for scenario in scenarios:
         scenario_dir = (work_dir_resolved / scenario).resolve()
@@ -758,6 +761,12 @@ def main(argv: Sequence[str]) -> int:
                 baseline_native.append(native_counts)
                 baseline_digests.append(result_digest)
                 baseline_allocated.append(allocated_bytes)
+                baseline_workloads.setdefault(scenario, []).append(
+                    metadata["workloadHash"]
+                )
+                baseline_provenances.setdefault(scenario, []).append(
+                    metadata["provenance"]
+                )
             else:
                 candidate_counters.append(counts)
                 candidate_native.append(native_counts)
@@ -766,6 +775,9 @@ def main(argv: Sequence[str]) -> int:
                 candidate_provenances.append(metadata["provenance"])
                 candidate_workloads.setdefault(scenario, []).append(
                     metadata["workloadHash"]
+                )
+                candidate_provenance_by_scenario.setdefault(scenario, []).append(
+                    metadata["provenance"]
                 )
             print(
                 f"{scenario} {arm}-{index} quiet-count ready ({result_digest[:12]})",
@@ -786,6 +798,28 @@ def main(argv: Sequence[str]) -> int:
             candidate_allocated,
         )
         outcomes.append(outcome)
+
+        def consistent(value_list: list[Any]) -> Any:
+            if not value_list or any(value is None for value in value_list):
+                return None
+            first = value_list[0]
+            return first if all(value == first for value in value_list) else None
+
+        baseline_prov = consistent(
+            baseline_provenances.get(scenario, [])
+        )
+        candidate_prov = consistent(
+            candidate_provenance_by_scenario.get(scenario, [])
+        )
+        baseline_hash = consistent(baseline_workloads.get(scenario, []))
+        candidate_hash = consistent(candidate_workloads.get(scenario, []))
+        provenance_changed = (
+            baseline_prov is not None
+            and candidate_prov is not None
+            and baseline_hash is not None
+            and candidate_hash is not None
+            and (baseline_prov != candidate_prov or baseline_hash != candidate_hash)
+        )
         _, reason = gate_status(
             outcome,
             args.max_noise,
@@ -793,7 +827,8 @@ def main(argv: Sequence[str]) -> int:
             check_regression=not args.null_arm,
             accept_regression=args.accept_regression,
             allow_output_change=(
-                args.accept_regression or args.allow_provenance_change
+                args.accept_regression
+                or (args.allow_provenance_change and provenance_changed)
             ),
         )
         if reason is not None:
