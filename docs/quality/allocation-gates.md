@@ -88,7 +88,8 @@ covered.
 The unit gates above cover specific steady-state paths. The saved
 `WallstopStudios.NovaSharp.PerfScenarios` runner additionally records
 deterministic `GC.GetAllocatedBytesForCurrentThread()` values and a workload
-hash for every scenario. The `Instruction Count` workflow stores monotonic
+hash for every scenario; a new scenario must report a valid allocation
+measurement before it can initialize an accepted budget. The `Instruction Count` workflow stores monotonic
 allocation and instruction caps on the durable `performance-budget-baseline`
 branch with runtime/protocol provenance. Passing main runs may tighten those
 caps but never raise them; changed runtime or workload provenance fails until a

@@ -163,9 +163,17 @@ def evaluate(
             statuses[scenario] = ("BOOTSTRAP", "accepted budget branch is not available")
             continue
         accepted_entry = (budget.get("scenarios") or {}).get(scenario)
-        if accepted_entry is not None and allocated is None:
-            statuses[scenario] = ("REGRESSION", "candidate allocation is missing")
-            failures.append(f"{scenario}: candidate allocation is missing")
+        if allocated is None:
+            message = (
+                "candidate allocation is missing"
+                if accepted_entry is not None
+                else "new scenario lacks a valid allocation measurement"
+            )
+            statuses[scenario] = (
+                "REGRESSION" if accepted_entry is not None else "MISSING-ALLOCATION",
+                message,
+            )
+            failures.append(f"{scenario}: {message}")
             continue
         if result_provenance is None or workload_hash is None:
             warnings += 1
@@ -490,6 +498,21 @@ def self_test() -> int:
         failures_list, statuses, _ = evaluate(path, {"Other": payload})
         if not failures_list or statuses["ExecIncr"][0] != "MISSING":
             failures.append("accepted budget scenarios omitted from results must fail")
+        new_missing_allocation = {
+            "workloadHash": "new-work",
+            **provenance,
+            "resultSchema": 2,
+        }
+        failures_list, statuses, _ = evaluate(
+            path,
+            {"NewScenario": new_missing_allocation},
+            require_complete_scenarios=False,
+        )
+        if (
+            not failures_list
+            or statuses["NewScenario"][0] != "MISSING-ALLOCATION"
+        ):
+            failures.append("new scenarios without an allocation measurement must fail")
         failures_list, statuses, _ = evaluate(
             path,
             {"ExecIncr": payload},

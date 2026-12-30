@@ -347,7 +347,8 @@ python3 scripts/benchmarks/performance-budget.py --self-test
 
 Fast PR allocation ratchet that discovers every scenario from the runner,
 measures deterministic `allocatedBytes` without callgrind, and evaluates each
-against the accepted budget using `max(64 B, 0.1%)`. Provenance changes,
+against the accepted budget using `max(64 B, 0.1%)`. New scenarios must report
+a valid allocation measurement before they can initialize a budget cap. Provenance changes,
 allocation regressions, and missing budgeted scenarios fail closed, with a
 retry median for one-off runtime noise. The reviewed
 `performance-budget-refresh` label passed to `--approved-refresh` converts those

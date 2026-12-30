@@ -72,7 +72,8 @@ Measured on 2026-12-14 and refreshed on 2026-12-20 after the excluded-noise gate
   quiet cap comparable when a later run's noise mask changes, and the quiet cap
   is enforced independently of total instructions so a hot-subset regression
   cannot hide behind savings elsewhere. The workload hash includes the scenario
-  driver's compiled IL as well as its Lua source/constants. A passing main run
+  driver's compiled IL as well as its Lua source/constants, and a new scenario
+  must report a valid allocation measurement before budget initialization. A passing main run
   may tighten a cap, but never raise it: repeated sub-tolerance increases keep
   accumulating against the same accepted cap until the gate fails. A changed
   runtime or workload fails closed and requires a reviewed manual refresh; a
@@ -209,7 +210,11 @@ bound is below parity, and `inconclusive` when the interval crosses the margin
 or the sample cannot support the requested confidence. The workflow turns
 inconclusive results into warnings instead of false passes; deterministic
 instruction and allocation budgets remain the authoritative gate for small
-changes.
+changes. The exact bounds treat the randomized adjacent pairs as exchangeable,
+independent replicates: pairing cancels arm-common host load, randomized
+orientation balances within-pair drift, and busy/CPU flags discard disturbed
+rounds. A persistent arm-specific bias is indistinguishable from a true
+slowdown and remains outside the timing lane's resolution.
 
 A null arm (the candidate build copied into both A and B) runs in the same job
 for four representative scenarios and records the host's resolvable minimum

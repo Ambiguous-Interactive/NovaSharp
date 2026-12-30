@@ -261,6 +261,7 @@ def _new_entry(
     observation: Mapping[str, Any],
     provenance: Mapping[str, Any],
     workload_hash: str,
+    fallback_allocation: int | None = None,
 ) -> dict[str, Any]:
     excluded = sorted(
         str(method) for method in (observation.get("excludedMethods") or [])
@@ -268,8 +269,13 @@ def _new_entry(
     quiet = quiet_measurement(observation, excluded)
     total = observation.get("totalInstructions")
     native = observation.get("nativeInstructions")
+    allocation = observation.get("allocatedBytes")
+    if allocation is None:
+        allocation = fallback_allocation
     if quiet is None or total is None or native is None:
         raise ValueError("cannot initialize a budget without instruction metrics")
+    if allocation is None:
+        raise ValueError("cannot initialize a budget without a valid allocation measurement")
     return {
         "provenance": dict(provenance),
         "workloadHash": workload_hash,
@@ -277,11 +283,7 @@ def _new_entry(
         "quietInstructions": int(quiet),
         "totalInstructions": int(total),
         "nativeInstructions": int(native),
-        "allocatedBytes": (
-            int(observation["allocatedBytes"])
-            if observation.get("allocatedBytes") is not None
-            else None
-        ),
+        "allocatedBytes": int(allocation),
     }
 
 
@@ -320,12 +322,12 @@ def advance_budget(
         prov_changed = entry.get("provenance") != provenance
         hash_changed = entry.get("workloadHash") != workload_hash
         if accept_regression:
-            replacement = _new_entry(observed, provenance, workload_hash)
-            if (
-                replacement["allocatedBytes"] is None
-                and entry.get("allocatedBytes") is not None
-            ):
-                replacement["allocatedBytes"] = entry["allocatedBytes"]
+            replacement = _new_entry(
+                observed,
+                provenance,
+                workload_hash,
+                fallback_allocation=entry.get("allocatedBytes"),
+            )
             scenarios[scenario] = replacement
             changes.append(f"{scenario}: accepted refreshed budget")
             continue
@@ -568,6 +570,15 @@ def self_test() -> int:
     )
     if preserved["scenarios"]["ExecIncr"]["allocatedBytes"] != 128:
         failures.append("refresh with missing allocation must preserve the accepted cap")
+    try:
+        advance_budget(
+            budget,
+            {"NewScenario": no_allocation},
+            provenance,
+        )
+        failures.append("a new scenario must not initialize an allocation cap without a measurement")
+    except ValueError:
+        pass
     pruned, pruned_changes = prune_scenarios(budget, [])
     if pruned["scenarios"] or not any(
         "removed retired scenario" in change for change in pruned_changes

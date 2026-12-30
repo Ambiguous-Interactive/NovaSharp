@@ -57,8 +57,9 @@ actually resolve are gated statistically.
   timing-reference advancement rules (including candidate null-arm checks for new
   scenarios and bootstrap publication only after the null arm resolves the
   margin), per-scenario normalized driver-IL hashing with stable compiler
-  ordinal normalization, distinct metadata-refusal handling, explicit
-  output-change approval, and read-only PR checkout credentials.
+  ordinal normalization, distinct metadata-refusal handling, allocation-required
+  initialization for new scenarios, explicit output-change approval, and
+  read-only PR checkout credentials.
 
 ## Measurements and validation
 
