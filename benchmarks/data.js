@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798617035963,
+  "lastUpdate": 1798665726580,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -19486,6 +19486,102 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 185.42,
+            "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "31336f0d31b48a70de5522d4759bbc53048c5167",
+          "message": "perf: fuse single-target local-index table writes (#531)\n\n## Summary\n\n- **Fuse single-target local-index table writes.**\n`localTable[localIndex] = value` now emits one `IndexSet` instruction\ncarrying the local base (`Symbol`) and local index slot (`NumVal = slot\n+ 1`), with only the assigned value on the stack, matching the existing\nlocal-base/local-index `Index` read encoding. This removes both local\noperand loads and their dispatches while preserving deferred\nlocal-read/assignment semantics and every fallback.\n- **Compact out-of-line handler with exact fallbacks.**\n`ExecIndexSetLocalIndex` takes the integer table-write fast path\n(`TrySetExistingIntegerValue` then metatable-free `SetIntegerValue`) and\ndelegates\nnon-table/metatable/non-integer/tuple/void/upvalue/complex-index/multi-assignment\ncases to `ExecIndexSetSlow`. It stays `NoInlining` after an inline\nprototype passed quiet gates but pushed `ClrInterop` native JIT-compile\ngrowth to +1.143% over the 1.0% gate. The slow path scalarizes\ntuple-valued local base slots to match the stack handler.\n- **Precompiled chunk validation.** Bumps the chunk dump version to\n`0x157`, validates the fused local-base/local-index operands (rejecting\nmissing/out-of-range local operands, a value operand, a nonzero tuple\nindex, or a non-global symbol without a value), and covers valid\nround-trips plus malformed-chunk variants.\n- **Coverage.** Extends\n`LocalBaseIndexFusionMatchesAcrossDispatchModes.lua` and its all-version\nplain/sandboxed/debugger test with deferred base/index reads, tuple/void\nRHS, string/boolean/float keys, `__newindex` and existing-entry\nmetatable bypass, non-table errors, upvalue bases, complex index\nexpressions, and multi-assignment fallback. Extends\n`AssignmentPreservesValuesAcrossYieldableSetter.lua` with a fused\nyielding `__newindex` case, adds a `LuaCompatibleErrors` local base-name\ntest, `SingleTargetLocalIndexedWriteEmitsFusedIndexSet`, and\n`EmitIndexSetLocalIndexEncodesBothLocalSlots`.\n- **Main CI recovery.** Diagnosed the failing scheduled `Instruction\nCount` run `52709609516`: PR #529 changed the scenario runner driver IL,\nincreasing fixed JIT-compile native instructions by 1.1–2.1% while\n`instruction-count-baseline` was still at `b1b1579c` and no budget\nbranch existed yet. Dispatched the reviewed refresh run `52802189451`\n(`baseline_ref=instruction-count-baseline`, `accept_baseline=true`,\n`accept_regression=true`), which advanced `instruction-count-baseline`\nto `3d3cb2ad` and published `performance-budget-baseline`; the rerun of\n`52709609516` then completed successfully. Documented the post-merge\nrefresh requirement and opened #530 to automate it.\n\n## Measurements\n\nDeterministic callgrind A/B against merged `main` (`3d3cb2ad`, same\nsaved runner binaries, A=4 runs, B=1 run, equal output digests, all 12\nquiet/total/native/allocation gates pass):\n\n| Scenario | Baseline median | Candidate median | Quiet delta | Total\ndelta | Native delta | Allocation delta | Gate |\n| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |\n| `ExecIncr` | 6,156,191 | 6,156,201 | +0.000% | −0.077% | −0.004% | +0\nB | **PASS** |\n| `OneResultCall` | 8,655,898 | 8,664,095 | +0.095% | +0.082% | −0.003%\n| +0 B | **PASS** |\n| `CoroutineResume` | 7,918,844 | 7,927,038 | +0.103% | +0.050% |\n−0.283% | +0 B | **PASS** |\n| `TableGetSet` | 16,859,212 | 15,056,192 | **−10.695%** | −10.678% |\n+0.095% | −408 B | **IMPROVEMENT** |\n| `TableIntFillIter` | 12,126,948 | 11,946,431 | **−1.489%** | −1.468% |\n+0.134% | −96 B | **IMPROVEMENT** |\n| `EightQueens` | 7,097,612 | 7,119,068 | +0.302% | +0.315% | +0.546% |\n−96 B | **PASS** |\n| `TowerOfHanoi` | 50,468,305 | 50,530,332 | +0.123% | +0.130% | +0.155%\n| +0 B | **PASS** |\n| `NBody` | 11,407,487 | 11,414,018 | +0.057% | +0.045% | +0.146% | +0 B\n| **PASS** |\n| `SpectralNorm` | 94,057,237 | 93,983,141 | −0.079% | −0.078% | +0.110%\n| −480 B | **PASS** |\n| `FibonacciRecursive` | 53,477,954 | 53,477,954 | +0.000% | −0.010% |\n+0.005% | +0 B | **PASS** |\n| `TableChurn` | 25,961,822 | 25,965,165 | +0.013% | −0.008% | +0.123% |\n+0 B | **PASS** |\n| `ClrInterop` | 12,550,454 | 12,566,820 | +0.130% | +0.177% | +0.149% |\n+0 B | **PASS** |\n\n## Validation\n\n- Reference `lua5.1`–`lua5.5` directly verified the extended fixture\noutput:\n`1|10|1|2:11|1|3|5|7|8|9|21|21|22|true|31|41|6|0:7|10:2|101|51|true|0:8|0:9|12|13|14|43|7|2:7|false|5|15|16|17:18`;\nreference `lua5.2`–`lua5.5` verified the yielding setter fixture.\n- `./scripts/tests/run-lua-fixtures-fast.sh` over all 40\n`CompilerDispatchFoldingTUnitTests` fixtures: 40/40 pass for reference\nLua and NovaSharp on 5.1, 5.2, 5.3, 5.4, and 5.5.\n- `bash ./scripts/test/quick.sh --no-build` — 16,569 passed, 0 failed, 0\nskipped.\n- Focused: `ProcessorBinaryDump` (66), `NovaSharpPrecompiledChunk` (18),\n`CompilerDispatchFolding` (278), `AssignmentStatement` (24),\n`ScriptOptions` (193), `ByteCodeTUnitTests` (136) — passed.\n- `bash ./scripts/build/quick.sh --all` — 0 warnings, 0 errors.\n- `bash scripts/packaging/build-unity-package.sh` — passed with the\nfour-DLL UPM runtime payload.\n- `bash ./scripts/dev/pre-commit.sh` — passed.\n- `python3 tools/test_lua_fixture_metadata.py` — 3 passed; corpus\nextractor 2,083 snippets (one new generated fixture); both-error ratchet\nentries added for its signatures.\n\nRefs #108, #445, #526, #530.",
+          "timestamp": "2026-12-30T13:16:37-08:00",
+          "tree_id": "e051e5f72ca65543175ed520ab04e6be74959102",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/31336f0d31b48a70de5522d4759bbc53048c5167"
+        },
+        "date": 1798665725968,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 0)",
+            "value": 113.311,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 0)",
+            "value": 131.066,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 0)",
+            "value": 122.768,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 1)",
+            "value": 129.008,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 1)",
+            "value": 153.931,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 1)",
+            "value": 133.068,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 2)",
+            "value": 140.875,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 2)",
+            "value": 150.479,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 2)",
+            "value": 145.479,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.ScriptCallFixedArity(Arity: 3)",
+            "value": 171.626,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaEngineCallFixedArity(Arity: 3)",
+            "value": 167.528,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
+            "value": 168.636,
             "unit": "ns",
             "extra": ""
           }
