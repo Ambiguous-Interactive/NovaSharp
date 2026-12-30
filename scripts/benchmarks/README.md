@@ -274,7 +274,7 @@ It refuses comparisons when output digests, workload hashes, or runtime versions
 differ (unless `--changing` is declared for output changes). It computes paired
 B/A ratio median, computes exact distribution-free sign-order confidence bounds
 (95% one-sided by default; `series` applies 99% family-wise confidence across
-its scenario list with a Šidák adjustment and twelve pairs in CI), and reports
+its scenario list with a Bonferroni adjustment and twelve pairs in CI), and reports
 `regression` only when the lower bound proves a slowdown
 above `--max-regression` (default 10%), `pass` when the upper bound proves
 non-inferiority inside that margin, `improvement` when the upper bound is below
@@ -392,7 +392,7 @@ The same job builds a pinned timing reference from the durable
 `performance-timing-baseline` branch and runs the paired timing ratchet over the
 shared scenarios with twelve randomized AB/BA pairs (auto-scaled if the
 family-wise confidence needs more), a 10% non-inferiority margin, and exact 99%
-family-wise one-sided distribution-free median bounds (Šidák-adjusted per
+family-wise one-sided distribution-free median bounds (Bonferroni-adjusted per
 scenario); only a proven regression fails, while an inconclusive interval maps to
 a warning. It also runs a null arm in the same environment to measure the host's
 resolvable MDE. The reference advances only on bootstrap, a fully proven

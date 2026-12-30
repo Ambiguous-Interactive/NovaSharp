@@ -410,6 +410,8 @@ def format_report(
     failures: Sequence[str],
     null_arm: bool = False,
     budget_statuses: dict[str, str] | None = None,
+    accept_regression: bool = False,
+    allow_output_change: bool = False,
 ) -> str:
     lines = [
         "# Instruction-count deltas",
@@ -452,7 +454,12 @@ def format_report(
     statuses: list[tuple[ScenarioOutcome, str]] = []
     for outcome in outcomes:
         status, _ = gate_status(
-            outcome, max_noise, max_regression, check_regression=not null_arm
+            outcome,
+            max_noise,
+            max_regression,
+            check_regression=not null_arm,
+            accept_regression=accept_regression,
+            allow_output_change=allow_output_change,
         )
         statuses.append((outcome, status))
         outputs = "equal" if outcome.outputs_equal else "DIFFER"
@@ -829,9 +836,18 @@ def main(argv: Sequence[str]) -> int:
     observations: dict[str, dict[str, Any]] = {}
     if args.budget_file is not None or args.write_budget_proposal is not None:
         for outcome in outcomes:
-            hashes = {value for value in candidate_workloads.get(outcome.scenario, []) if value}
+            workload_entries = candidate_workloads.get(outcome.scenario, [])
+            hashes = {
+                value
+                for value in workload_entries
+                if isinstance(value, str) and value
+            }
             workload_hash = (
-                next(iter(hashes)) if len(hashes) == 1 else None
+                next(iter(hashes))
+                if len(hashes) == 1
+                and len(workload_entries) > 0
+                and all(isinstance(value, str) and value for value in workload_entries)
+                else None
             )
             observation = {
                 "workloadHash": workload_hash,
@@ -962,6 +978,8 @@ def main(argv: Sequence[str]) -> int:
         failures,
         null_arm=args.null_arm,
         budget_statuses=budget_statuses if args.budget_file is not None else None,
+        accept_regression=args.accept_regression,
+        allow_output_change=args.accept_output_change,
     )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(report, encoding="utf-8")
@@ -1228,6 +1246,18 @@ def self_test() -> int:
     )
     if "| Budget |" not in budget_report or "REGRESSION" not in budget_report:
         failures.append("budget report must show the per-scenario budget status")
+    reviewed_report = format_report(
+        [regression],
+        pathlib.Path("arms"),
+        4,
+        1,
+        0.001,
+        0.005,
+        [],
+        accept_regression=True,
+    )
+    if "REGRESSION" in reviewed_report.split("| --- |")[-1]:
+        failures.append("reviewed report must reflect accepted regression status")
     noisy_baseline = [
         {"Hot": 100_000, "Steady": 5_000_000},
         {"Hot": 111_000, "Steady": 5_000_000},

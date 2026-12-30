@@ -191,12 +191,13 @@ the whole family is a proven improvement, when a newly added scenario passes its
 resolution check and every shared scenario is no slower, or on an explicit reviewed
 `accept_baseline` refresh. Successive sub-margin slowdowns therefore cannot
 accumulate into a large hidden regression. Each shared scenario runs twelve adjacent
-AB/BA pairs with shuffled balanced orientation; the harness holds an advisory
+AB/BA pairs (auto-scaled if the family-wise confidence needs more) with shuffled
+balanced orientation; the harness holds an advisory
 heavy lock, disables tiering/PGO, warms the runner, checks `FullOpts` JIT
 summaries, verifies matching output digests, workload hashes, and runtime
 versions, and records scenario time separately from process startup. It reports
 the median B/A pair ratio and exact distribution-free sign-order confidence
-bounds (99% family-wise across scenarios in CI, with 95% available for local use); the bounds are
+bounds (99% Bonferroni family-wise across scenarios in CI, with 95% available for local use); the bounds are
 derived from the binomial sign distribution rather than a bootstrap assumption.
 A result is `regression` only when the lower bound exceeds a 10% slowdown,
 `pass` when the upper bound is inside that margin, `improvement` when the upper

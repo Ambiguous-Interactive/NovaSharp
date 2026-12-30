@@ -187,6 +187,23 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 iterations = DefaultIterations(scenario);
             }
 
+            if (!string.IsNullOrEmpty(canary))
+            {
+                foreach (string mode in canary.Split(','))
+                {
+                    if (
+                        !string.Equals(mode, "instructions", StringComparison.Ordinal)
+                        && !string.Equals(mode, "allocations", StringComparison.Ordinal)
+                        && !string.Equals(mode, "time", StringComparison.Ordinal)
+                    )
+                    {
+                        throw new ArgumentException(
+                            $"--canary supports instructions, allocations, and time; got '{mode}'."
+                        );
+                    }
+                }
+            }
+
             CanaryMode = canary;
             ScenarioResult result = RunScenario(scenario, iterations);
             ApplyCanary(result);
@@ -657,6 +674,8 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                         + ScenarioStringHashSeed.ToString(CultureInfo.InvariantCulture)
                         + "\n"
                         + "lua54-cacheoff"
+                        + "\n"
+                        + (WarmupScenarios ? "warmup" : "no-warmup")
                         + "\n"
                         + DriverIlHash(scenario)
                         + "\n"

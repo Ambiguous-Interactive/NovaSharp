@@ -62,7 +62,7 @@ caps but never raise them, and runtime/workload changes require an explicit
 reviewed refresh. PRs run the fast no-callgrind allocation-budget check against
 the same caps. The same saved binary output directories can be compared on wall
 clock with `scripts/benchmarks/ab-arms.py`, which uses balanced randomized pairs
-and reports exact 99% family-wise one-sided distribution-free median bounds in CI plus a same-job null-arm MDE;
+and reports exact 99% Bonferroni family-wise one-sided distribution-free median bounds in CI plus a same-job null-arm MDE;
 hosted CI gates only proven slowdowns above a 10% margin, and cross-run
 NovaSharp/NLua timing ratios in the Phase A0 scoreboard are informational.
 

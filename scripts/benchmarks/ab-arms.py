@@ -742,6 +742,7 @@ def self_test() -> int:
                 family_confidence(0.99, 12) > 0.99
                 and family_confidence(0.99, 1) == 0.99
                 and minimum_pairs(0.99) == 8
+                and minimum_pairs(family_confidence(0.99, 12)) == 12
                 and minimum_pairs(family_confidence(0.99, 42)) == 14
             ),
             True,
@@ -915,12 +916,12 @@ def _verdict_exit(text: str, strict: bool) -> int:
 
 
 def family_confidence(confidence: float, scenario_count: int) -> float:
-    """Šidák-adjust one-sided confidence across a family of scenario comparisons."""
+    """Bonferroni-adjust one-sided confidence across correlated scenario comparisons."""
     if not 0.0 < confidence < 1.0:
         raise ValueError("confidence must be between 0 and 1")
     if scenario_count <= 1:
         return confidence
-    return confidence ** (1.0 / scenario_count)
+    return 1.0 - ((1.0 - confidence) / scenario_count)
 
 
 def minimum_pairs(confidence: float) -> int:
