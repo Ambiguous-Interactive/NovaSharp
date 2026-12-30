@@ -199,8 +199,11 @@ reference when any shared scenario is slower; it moves only on bootstrap when
 every candidate null-arm scenario resolves the margin, when the whole family is
 a proven improvement, when a newly added scenario passes its candidate null-arm
 resolution check and every shared scenario is no slower, or on an explicit
-reviewed `accept_baseline` refresh. Successive sub-margin slowdowns therefore
-cannot accumulate into a large hidden regression. Each shared scenario runs
+reviewed `accept_baseline` refresh. An incompatible SDK or pre-schema-2
+reference fails the scheduled timing gate closed until a reviewed refresh
+validates any new scenarios and replaces it, so timing regressions cannot be
+silently skipped. Successive sub-margin slowdowns therefore cannot accumulate
+into a large hidden regression. Each shared scenario runs
 twelve adjacent AB/BA pairs (auto-scaled if the family-wise confidence needs
 more) with shuffled balanced orientation; the harness holds an advisory heavy
 lock, disables tiering/PGO, warms the runner, checks `FullOpts` JIT summaries,

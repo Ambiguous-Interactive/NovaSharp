@@ -62,8 +62,8 @@ actually resolve are gated statistically.
   initialization for new scenarios, per-scenario protocol provenance,
   retired-budget scenario detection, result-construction and static-initializer
   driver hashing with iterator/async state machines, required positive scenario
-  timing, non-waivable null-arm output and measurement failures including
-  proposal writes, bootstrap
+  timing, fail-closed skipped timing comparators, non-waivable null-arm output
+  and measurement failures including proposal writes, bootstrap
   validation and canary validation, lazy opcode-map construction,
   outside-callgrind workload fingerprinting for instruction profiles,
   new-scenario null-arm failure propagation and reviewed-refresh validation,

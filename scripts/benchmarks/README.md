@@ -408,8 +408,8 @@ resolvable MDE. The reference advances only on bootstrap, a fully proven
 improvement across the shared family, a validated first baseline for newly added
 scenarios when every shared scenario is no slower, or an explicit reviewed
 `accept_baseline` refresh. When the pinned timing reference requires a different
-SDK or predates result schema 2, the timing comparison is skipped with a warning
-until an explicit reviewed baseline refresh.
+SDK or predates result schema 2, the scheduled timing gate fails closed until an
+explicit reviewed baseline refresh validates new scenarios and replaces it.
 
 A manual dispatch on `main` may advance the accepted baseline and budget with an
 explicit `baseline_ref` and `accept_baseline=true` after reviewing the uploaded
