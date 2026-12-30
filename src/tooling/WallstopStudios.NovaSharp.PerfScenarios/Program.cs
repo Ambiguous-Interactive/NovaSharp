@@ -773,7 +773,10 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                     return false;
                 }
 
-                if (opCode.OperandType == OperandType.InlineField && opCode == OpCodes.Stsfld)
+                if (
+                    opCode.OperandType == OperandType.InlineField
+                    && (opCode == OpCodes.Stsfld || opCode == OpCodes.Ldsflda)
+                )
                 {
                     int token = BitConverter.ToInt32(il, index);
                     try
