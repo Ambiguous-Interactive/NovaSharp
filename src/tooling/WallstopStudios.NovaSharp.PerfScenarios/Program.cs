@@ -117,6 +117,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
             int iterations = 0;
             string outputPath = null;
             string canary = null;
+            bool canarySpecified = false;
             bool printWorkloadHash = false;
             string precomputedWorkloadHash = null;
 
@@ -172,6 +173,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 if (TryReadOption(args, ref i, "--canary", out string canaryValue))
                 {
                     canary = canaryValue;
+                    canarySpecified = true;
                     continue;
                 }
 
@@ -227,8 +229,15 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 return 0;
             }
 
-            if (!string.IsNullOrEmpty(canary))
+            if (canarySpecified)
             {
+                if (string.IsNullOrWhiteSpace(canary))
+                {
+                    throw new ArgumentException(
+                        "--canary requires at least one of: instructions, allocations, time."
+                    );
+                }
+
                 foreach (string mode in canary.Split(','))
                 {
                     if (

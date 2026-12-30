@@ -504,6 +504,10 @@ jobs:
               fi
               run_null_arm_validation skip-refresh "${skip_scenarios[@]}"
               echo "timing_new_ok=${new_timing_ok}" >> "$GITHUB_OUTPUT"
+              if [[ "$new_timing_ok" != "true" ]]; then
+                echo "::error::Reviewed timing refresh requires every candidate scenario to pass null-arm resolution."
+                exit 1
+              fi
               echo "::warning::Paired timing comparison skipped because the pinned timing reference requires a different SDK; candidate null-arm validation completed for the reviewed refresh."
               exit 0
             fi
@@ -537,6 +541,10 @@ jobs:
                   new_timing_ok=true
                 fi
                 echo "timing_new_ok=${new_timing_ok}" >> "$GITHUB_OUTPUT"
+                if [[ "$new_timing_ok" != "true" ]]; then
+                  echo "::error::Reviewed timing refresh requires new scenarios to pass null-arm resolution."
+                  exit 1
+                fi
                 echo "::warning::No shared scenarios exist between the saved timing arms; candidate null-arm validation completed for the reviewed refresh."
                 exit 0
               fi
@@ -559,6 +567,10 @@ jobs:
                   new_timing_ok=true
                 fi
                 echo "timing_new_ok=${new_timing_ok}" >> "$GITHUB_OUTPUT"
+                if [[ "$new_timing_ok" != "true" ]]; then
+                  echo "::error::Reviewed timing refresh requires new scenarios to pass null-arm resolution."
+                  exit 1
+                fi
                 echo "::warning::Accepted timing reference predates provenance schema 2; candidate null-arm validation completed for the reviewed refresh."
                 exit 0
               fi
@@ -646,6 +658,10 @@ jobs:
             run_null_arm_validation new-scenarios "${new_scenarios[@]}"
           fi
           echo "timing_new_ok=${new_timing_ok}" >> "$GITHUB_OUTPUT"
+          if [[ "${ACCEPT_PROVENANCE_FLAG}" == "true" && "$new_timing_ok" != "true" ]]; then
+            echo "::error::Reviewed timing refresh requires all new timing scenarios to pass candidate null-arm resolution."
+            exit 1
+          fi
           if [[ $timing_status -eq 0 && ! -f "$arms/NULL" ]]; then
             advance_reference="$(python3 - "$new_timing_ok" "${new_scenarios[@]}" <<'PY'
           import json
