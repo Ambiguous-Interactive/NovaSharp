@@ -1,14 +1,14 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2082,
+  "total_snippets": 2083,
   "novasharp_only": 438,
-  "comparable": 1644,
+  "comparable": 1645,
   "by_version": {
-    "5.1": 1047,
-    "5.2": 789,
-    "5.3": 1044,
-    "5.4": 1164,
-    "5.5": 1214
+    "5.1": 1048,
+    "5.2": 790,
+    "5.3": 1045,
+    "5.4": 1165,
+    "5.5": 1215
   },
   "snippets": [
     {
@@ -23528,6 +23528,20 @@
       ],
       "novasharp_only": false,
       "expects_error": false
+    },
+    {
+      "path": "ScriptOptionsTUnitTests/IndexedWriteNilWithLuaCompatibleErrorsReturnsLocalVariableName.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/Execution/ScriptExecution/ScriptOptionsTUnitTests.cs:269",
+      "test": "ScriptOptionsTUnitTests.IndexedWriteNilWithLuaCompatibleErrorsReturnsLocalVariableName",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": true
     }
   ]
 }

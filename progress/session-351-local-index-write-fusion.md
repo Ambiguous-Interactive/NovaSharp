@@ -96,8 +96,9 @@ quiet/total/native/allocation gates with equal outputs.
   `AssignmentPreservesValuesAcrossYieldableSetter.lua` was verified against
   reference `lua5.2`–`lua5.5`.
 - `python3 tools/test_lua_fixture_metadata.py` — 3 passed;
-  `python3 tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py` — 2,082
-  snippets unchanged.
+  `python3 tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py` — 2,083
+  snippets (the new `LuaCompatibleErrors` write test extracted with its
+  fixture).
 - Focused suites: `ProcessorBinaryDump` (66), `NovaSharpPrecompiledChunk` (18),
   `CompilerDispatchFolding` (278), `AssignmentStatement` (24), `ScriptOptions`
   (193), and `ByteCodeTUnitTests` (136) — passed.
