@@ -1002,7 +1002,6 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                                 member is MethodBase called
                                 && called.Module == dispatcher.Module
                                 && called.DeclaringType == typeof(Program)
-                                && called.Name.StartsWith("Run", StringComparison.Ordinal)
                             )
                             {
                                 return called.Name;
