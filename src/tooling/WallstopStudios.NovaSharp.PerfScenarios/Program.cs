@@ -844,6 +844,8 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                     && clause.CatchType != null
                         ? FormatTypeName(clause.CatchType)
                         : string.Empty;
+                int filterOffset =
+                    clause.Flags == ExceptionHandlingClauseOptions.Filter ? clause.FilterOffset : 0;
                 string descriptor =
                     "EH:"
                     + ((int)clause.Flags).ToString(CultureInfo.InvariantCulture)
@@ -856,7 +858,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                     + ":"
                     + clause.HandlerLength.ToString(CultureInfo.InvariantCulture)
                     + ":"
-                    + clause.FilterOffset.ToString(CultureInfo.InvariantCulture)
+                    + filterOffset.ToString(CultureInfo.InvariantCulture)
                     + ":"
                     + catchType
                     + "\n";
