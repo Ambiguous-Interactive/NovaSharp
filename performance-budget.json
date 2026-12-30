@@ -13,7 +13,7 @@
         "instance bool [System.Collections.Concurrent] System.Collections.Concurrent.ConcurrentDictionary`2[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon],System.__Canon]::TryAddInternal(class System.Collections.Concurrent.ConcurrentDictionary`2/Tables<!0,!1>,!0,valuetype [System.Private.CoreLib]System.Nullable`1<int32>,!1,bool,bool,!1&)[Optimized]",
         "stub ReportStubBlock<MethodCallThunk>"
       ],
-      "nativeInstructions": 1453107703,
+      "nativeInstructions": 1453035677,
       "protocol": {
         "id": "callgrind-quiet-v1",
         "jit": "tiering-off,pgo-off,optional-relocs-off",
@@ -25,8 +25,8 @@
         "runtimeIdentifier": "linux-x64",
         "runtimeVersion": "10.0.16"
       },
-      "quietInstructions": 13037051,
-      "totalInstructions": 13131149,
+      "quietInstructions": 13035206,
+      "totalInstructions": 13127562,
       "workloadHash": "5C2266707A2764820879C23B79580706D544CAC143BC06F9576872F057440FC2"
     },
     "CoroutineResume": {
@@ -70,8 +70,8 @@
         "runtimeIdentifier": "linux-x64",
         "runtimeVersion": "10.0.16"
       },
-      "quietInstructions": 7379953,
-      "totalInstructions": 7452764,
+      "quietInstructions": 7379793,
+      "totalInstructions": 7452645,
       "workloadHash": "3BE2203BC8DCEAE8C8D59926B85E718A282580B8BF2D1E80D06C4059750EEDC8"
     },
     "ExecIncr": {
@@ -87,7 +87,7 @@
         "stub ReportStubBlock<MethodCallThunk>",
         "stub ReportStubBlock<VSD_DispatchStub>"
       ],
-      "nativeInstructions": 1396478708,
+      "nativeInstructions": 1396476298,
       "protocol": {
         "id": "callgrind-quiet-v1",
         "jit": "tiering-off,pgo-off,optional-relocs-off",
@@ -99,7 +99,7 @@
         "runtimeIdentifier": "linux-x64",
         "runtimeVersion": "10.0.16"
       },
-      "quietInstructions": 6183837,
+      "quietInstructions": 6183835,
       "totalInstructions": 6369123,
       "workloadHash": "B329D018C8AC03677E0BAF7918ADC17DBB54C967D608348C8D57E07CBF3B5DE0"
     },
@@ -129,7 +129,7 @@
         "runtimeVersion": "10.0.16"
       },
       "quietInstructions": 53033966,
-      "totalInstructions": 56023557,
+      "totalInstructions": 56020046,
       "workloadHash": "FDCC5C400D4C26282834B121B26ECB792D86293C628DC56C5D003A10AD883444"
     },
     "NBody": {
@@ -168,7 +168,7 @@
         "instance bool [System.Collections.Concurrent] System.Collections.Concurrent.ConcurrentDictionary`2[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon],System.__Canon]::TryAddInternal(class System.Collections.Concurrent.ConcurrentDictionary`2/Tables<!0,!1>,!0,valuetype [System.Private.CoreLib]System.Nullable`1<int32>,!1,bool,bool,!1&)[Optimized]",
         "stub ReportStubBlock<MethodCallThunk>"
       ],
-      "nativeInstructions": 1383621483,
+      "nativeInstructions": 1375660126,
       "protocol": {
         "id": "callgrind-quiet-v1",
         "jit": "tiering-off,pgo-off,optional-relocs-off",
@@ -180,8 +180,8 @@
         "runtimeIdentifier": "linux-x64",
         "runtimeVersion": "10.0.16"
       },
-      "quietInstructions": 9044940,
-      "totalInstructions": 9119880,
+      "quietInstructions": 9035854,
+      "totalInstructions": 9110782,
       "workloadHash": "D9229369C59F7EB9BDCFEDCDEB1564F1F1C53EAE8B71B779DE38ABCAEAF148CA"
     },
     "SpectralNorm": {
@@ -197,7 +197,7 @@
         "stub ReportStubBlock<MethodCallThunk>",
         "stub ReportStubBlock<VSD_DispatchStub>"
       ],
-      "nativeInstructions": 1455835895,
+      "nativeInstructions": 1447887181,
       "protocol": {
         "id": "callgrind-quiet-v1",
         "jit": "tiering-off,pgo-off,optional-relocs-off",
@@ -209,8 +209,8 @@
         "runtimeIdentifier": "linux-x64",
         "runtimeVersion": "10.0.16"
       },
-      "quietInstructions": 93660363,
-      "totalInstructions": 95642387,
+      "quietInstructions": 93657326,
+      "totalInstructions": 95634608,
       "workloadHash": "C25764A6A20047ED5311ABA0530018A1D74408022CCF62CDC19D19FABB487B51"
     },
     "TableChurn": {
@@ -238,7 +238,7 @@
         "runtimeVersion": "10.0.16"
       },
       "quietInstructions": 26066876,
-      "totalInstructions": 26290159,
+      "totalInstructions": 26286701,
       "workloadHash": "96FF9462FE1AE7D0C2D25D37598C0492F5A9BAF135B4BA44356CC6A3B06C1CF6"
     },
     "TableGetSet": {
@@ -281,7 +281,7 @@
         "stub InitThreadManagerPerfMapData<JIT_CopiedWriteBarriers>",
         "stub ReportStubBlock<VSD_DispatchStub>"
       ],
-      "nativeInstructions": 1329233761,
+      "nativeInstructions": 1329217635,
       "protocol": {
         "id": "callgrind-quiet-v1",
         "jit": "tiering-off,pgo-off,optional-relocs-off",
@@ -294,7 +294,7 @@
         "runtimeVersion": "10.0.16"
       },
       "quietInstructions": 12090945,
-      "totalInstructions": 12221788,
+      "totalInstructions": 12217864,
       "workloadHash": "6CDCFBD4D7A9F4B0238042E1053FE0E083689D24853C7F9CBC54E4907534E365"
     },
     "TowerOfHanoi": {
@@ -304,7 +304,7 @@
         "instance bool [System.Collections.Concurrent] System.Collections.Concurrent.ConcurrentDictionary`2[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon],System.__Canon]::TryAddInternal(class System.Collections.Concurrent.ConcurrentDictionary`2/Tables<!0,!1>,!0,valuetype [System.Private.CoreLib]System.Nullable`1<int32>,!1,bool,bool,!1&)[Optimized]",
         "stub ReportStubBlock<MethodCallThunk>"
       ],
-      "nativeInstructions": 1444912080,
+      "nativeInstructions": 1437052160,
       "protocol": {
         "id": "callgrind-quiet-v1",
         "jit": "tiering-off,pgo-off,optional-relocs-off",
@@ -316,8 +316,8 @@
         "runtimeIdentifier": "linux-x64",
         "runtimeVersion": "10.0.16"
       },
-      "quietInstructions": 52303349,
-      "totalInstructions": 52374602,
+      "quietInstructions": 52294028,
+      "totalInstructions": 52365200,
       "workloadHash": "238FA3E78450503501A0193A9FE7F96EEBE9860898AD485CBEF212ED29F9F396"
     }
   },
