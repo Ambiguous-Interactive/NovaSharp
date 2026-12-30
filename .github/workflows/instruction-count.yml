@@ -355,7 +355,7 @@ jobs:
             budget_args+=(--allow-provenance-change)
           fi
           if [[ "${ACCEPT_REGRESSION_FLAG}" == "true" ]]; then
-            budget_args+=(--accept-regression)
+            budget_args+=(--accept-regression --prune-scenarios-not-in artifacts/instruction-count/candidate-scenarios.txt)
           fi
           dll_name="WallstopStudios.NovaSharp.PerfScenarios.dll"
           baseline_list="artifacts/instruction-count/baseline-scenarios.txt"
@@ -424,6 +424,7 @@ jobs:
           exit "$gate_status"
 
       - name: Run paired timing ratchet
+        id: timing_ratchet
         if: success()
         shell: bash
         env:
@@ -439,6 +440,7 @@ jobs:
             exit 0
           fi
           scenarios=()
+          new_scenarios=()
           extra=()
           if [[ "${ACCEPT_REGRESSION_FLAG}" == "true" ]]; then
             extra+=(--accept-regression --changing)
@@ -452,6 +454,7 @@ jobs:
             dotnet "$arms/A/$dll_name" --list | LC_ALL=C sort -u > "$baseline_list"
             dotnet "$arms/B/$dll_name" --list | LC_ALL=C sort -u > "$candidate_list"
             mapfile -t scenarios < <(LC_ALL=C comm -12 "$baseline_list" "$candidate_list")
+            mapfile -t new_scenarios < <(LC_ALL=C comm -13 "$baseline_list" "$candidate_list")
             if [[ ${#scenarios[@]} -eq 0 ]]; then
               echo "::warning::No shared scenarios exist between the saved timing arms; skipping the paired timing gate until an explicit baseline refresh."
               exit 0
@@ -531,6 +534,31 @@ jobs:
                   if row.get("verdict") in ("inconclusive", "error"):
                       print(f"::warning title=Timing {row['verdict']}::{row['scenario']}: {row.get('detail', row.get('error', ''))}")
           PY
+          if [[ $timing_status -eq 0 && ! -f "$arms/NULL" ]]; then
+            advance_reference="$(python3 - "$new_scenarios" <<'PY'
+          import json
+          import pathlib
+          import sys
+          report = pathlib.Path("artifacts/timing-ratchet.json")
+          new_scenarios = sys.argv[1:]
+          if not report.exists():
+              print("false")
+          else:
+              rows = json.loads(report.read_text(encoding="utf-8")).get("scenarios", [])
+              if not rows:
+                  print("false")
+              else:
+                  no_slower = all(
+                      row.get("ratio", 2.0) <= 1.0
+                      and row.get("verdict") in ("pass", "improvement")
+                      for row in rows
+                  )
+                  all_improved = all(row.get("verdict") == "improvement" for row in rows)
+                  print("true" if no_slower and (all_improved or bool(new_scenarios)) else "false")
+          PY
+          )"
+            echo "advance_reference=${advance_reference}" >> "$GITHUB_OUTPUT"
+          fi
           exit "$timing_status"
 
       - name: Calibrate timing noise floor with a null arm
@@ -586,7 +614,9 @@ jobs:
         if: >-
           success() && github.ref == 'refs/heads/main' &&
           (
-            (github.event_name == 'schedule' && steps.resolve_baseline.outputs.timing_sha == '') ||
+            (github.event_name == 'schedule' &&
+              (steps.resolve_baseline.outputs.timing_sha == '' ||
+               steps.timing_ratchet.outputs.advance_reference == 'true')) ||
             (github.event_name == 'workflow_dispatch' && inputs.accept_baseline &&
             steps.resolve_baseline.outputs.mode == 'baseline')
           )

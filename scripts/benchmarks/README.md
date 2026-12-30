@@ -211,9 +211,10 @@ is the deterministic scenario runner. It exercises twelve hot paths fixed on Lua
 - `TableChurn`: the comparison suite's `table.insert`/`table.remove` sequence churn workload.
 - `ClrInterop`: CLR-to-Lua two-argument calls plus Lua-to-CLR callback calls through the public facade.
 
-The runner writes a stable result JSON used for output-digest checks; its
-`elapsedMilliseconds` and `allocatedBytes` fields are stripped before comparing
-result digests. `allocatedBytes` is the deterministic
+The runner writes a stable result JSON used for output-digest checks, including
+a `workloadHash` that covers the scenario source, constants, iteration count, and
+compiled scenario-driver IL. Its `elapsedMilliseconds`, `allocatedBytes`, and
+provenance metadata are stripped before comparing functional result digests. `allocatedBytes` is the deterministic
 `GC.GetAllocatedBytesForCurrentThread()` delta over the timed loop, so the
 harness can ratchet allocations across hosts without depending on wall clock.
 

@@ -173,6 +173,19 @@ def gain(baseline: float, candidate: float) -> float:
     return (baseline - candidate) / baseline
 
 
+def runtime_signature(payload: dict[str, Any]) -> str:
+    keys = (
+        "runtimeVersion",
+        "frameworkDescription",
+        "processArchitecture",
+        "runtimeIdentifier",
+    )
+    values = [payload.get(key) for key in keys]
+    if not all(isinstance(value, str) and value for value in values):
+        return ""
+    return "|".join(values)
+
+
 def scoring_time(run: Run) -> float:
     """Scenario elapsed seconds when reported, otherwise process wall time."""
     return run.scenario if run.scenario > 0.0 else run.wall
@@ -491,7 +504,7 @@ def run_round(
                 scenario = scenario_ms / 1000.0
             output = strip_timing(payload, keys)
             workload_hash = payload.get("workloadHash")
-            runtime = payload.get("runtimeVersion")
+            runtime = runtime_signature(payload)
             runs.append(
                 Run(
                     index,
@@ -830,11 +843,29 @@ def self_test() -> int:
             "refused",
         ),
         (
-            "mixed runtime versions refuse",
-            lambda: verdict(
-                [fixture("ABABABABABAB", [10] * 12, runtimes=["9.0"] * 6 + ["10.0"] * 6)]
-            ).split(":")[0],
-            "refused",
+            "mixed runtime versions or architectures refuse",
+            lambda: (
+                verdict(
+                    [fixture("ABABABABABAB", [10] * 12, runtimes=["9.0"] * 6 + ["10.0"] * 6)]
+                ).split(":")[0],
+                runtime_signature(
+                    {
+                        "runtimeVersion": "10.0",
+                        "frameworkDescription": ".NET 10.0",
+                        "processArchitecture": "X64",
+                        "runtimeIdentifier": "linux-x64",
+                    }
+                )
+                != runtime_signature(
+                    {
+                        "runtimeVersion": "10.0",
+                        "frameworkDescription": ".NET 10.0",
+                        "processArchitecture": "Arm64",
+                        "runtimeIdentifier": "linux-arm64",
+                    }
+                ),
+            ),
+            ("refused", True),
         ),
         (
             "median bounds are exact and deterministic",

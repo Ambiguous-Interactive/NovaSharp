@@ -49,9 +49,10 @@ actually resolve are gated statistically.
   parsing; recorded fixed quiet-method exclusion sets and per-scenario
   provenance; enforced budgets even in null-arm runs; required
   `accept_regression` to raise caps or accept timing regressions; added exact
-  distribution-free median timing bounds, dynamic allocation scenario discovery,
-  NLua shape gates, reviewed output-change handling, and read-only PR checkout
-  credentials.
+  distribution-free family-wise median timing bounds, a driver-IL workload hash,
+  dynamic allocation scenario discovery, NLua shape gates, reviewed output-change
+  handling, reviewed PR budget-refresh overrides, scenario retirement, family
+  timing-reference advancement rules, and read-only PR checkout credentials.
 
 ## Measurements and validation
 

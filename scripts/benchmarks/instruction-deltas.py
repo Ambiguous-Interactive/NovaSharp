@@ -688,6 +688,15 @@ def main(argv: Sequence[str]) -> int:
             "when higher than the accepted budget and suppress regression gates"
         ),
     )
+    parser.add_argument(
+        "--prune-scenarios-not-in",
+        type=pathlib.Path,
+        default=None,
+        help=(
+            "with --accept-regression, retire budget entries whose scenarios are "
+            "absent from this newline-delimited scenario list"
+        ),
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -783,7 +792,9 @@ def main(argv: Sequence[str]) -> int:
             args.max_regression,
             check_regression=not args.null_arm,
             accept_regression=args.accept_regression,
-            allow_output_change=args.accept_regression,
+            allow_output_change=(
+                args.accept_regression or args.allow_provenance_change
+            ),
         )
         if reason is not None:
             failures.append(f"{scenario}: {reason}")
@@ -916,8 +927,23 @@ def main(argv: Sequence[str]) -> int:
                         args.allow_provenance_change or args.accept_regression
                     ),
                     accept_regression=args.accept_regression,
-                    drop_absent_scenarios=args.accept_regression,
                 )
+                if args.prune_scenarios_not_in is not None:
+                    if not args.accept_regression:
+                        raise ValueError(
+                            "--prune-scenarios-not-in requires --accept-regression"
+                        )
+                    allowed = [
+                        line.strip()
+                        for line in args.prune_scenarios_not_in.read_text(
+                            encoding="utf-8"
+                        ).splitlines()
+                        if line.strip()
+                    ]
+                    proposal, prune_changes = BUDGET.prune_scenarios(
+                        proposal, allowed
+                    )
+                    budget_changes.extend(prune_changes)
                 BUDGET.write_budget(proposal_path, proposal)
                 print(f"Wrote budget proposal {proposal_path}")
         except ValueError as error:

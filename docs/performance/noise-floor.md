@@ -69,13 +69,16 @@ Measured on 2026-12-14 and refreshed on 2026-12-20 after the excluded-noise gate
   quiet/total/native instruction caps and allocation caps together with
   protocol, per-scenario runtime provenance, workload hash, and the fixed
   excluded-method set used for the quiet sum. The fixed exclusion set keeps the
-  quiet cap comparable when a later run's noise mask changes; startup-noisy
-  methods never silently move the cap. A passing main run may tighten a cap, but
-  never raise it: repeated sub-tolerance increases keep accumulating against the
-  same accepted cap until the gate fails. A changed runtime or workload hash
-  fails closed and requires a reviewed manual refresh, and raising a cap or
-  removing a budgeted scenario during that refresh requires
-  `accept_regression=true` on a manual main dispatch. An intentional PR
+  quiet cap comparable when a later run's noise mask changes, and the quiet cap
+  is enforced independently of total instructions so a hot-subset regression
+  cannot hide behind savings elsewhere. The workload hash includes the scenario
+  driver's compiled IL as well as its Lua source/constants. A passing main run
+  may tighten a cap, but never raise it: repeated sub-tolerance increases keep
+  accumulating against the same accepted cap until the gate fails. A changed
+  runtime or workload fails closed and requires a reviewed manual refresh; a
+  reviewed provenance refresh may accept a consistent output change while still
+  enforcing existing caps, while raising a cap or retiring a budgeted scenario
+  requires `accept_regression=true` on a manual main dispatch. An intentional PR
   allocation regression or scenario removal can pass the PR allocation job only
   with the reviewed `performance-budget-refresh` label; it is reported as an
   override warning and still requires the post-merge manual budget refresh.
@@ -182,8 +185,10 @@ With a worst observed quiet spread of 0.0014%, the deterministic lane gates at:
 The scheduled instruction workflow builds the candidate and a pinned timing
 reference from the durable `performance-timing-baseline` branch for a paired
 wall-clock comparison on one runner. Passing scheduled runs do not advance that
-reference; only bootstrap of a missing branch or an explicit reviewed
-`accept_baseline` refresh moves it, so successive sub-margin slowdowns cannot
+reference when any shared scenario is slower; it moves only on bootstrap, when
+the whole family is a proven improvement, when a newly added scenario needs its
+first baseline and every shared scenario is no slower, or on an explicit reviewed
+`accept_baseline` refresh. Successive sub-margin slowdowns therefore cannot
 accumulate into a large hidden regression. Each shared scenario runs twelve adjacent
 AB/BA pairs with shuffled balanced orientation; the harness holds an advisory
 heavy lock, disables tiering/PGO, warms the runner, checks `FullOpts` JIT

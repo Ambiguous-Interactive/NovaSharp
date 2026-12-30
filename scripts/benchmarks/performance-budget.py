@@ -227,7 +227,6 @@ def evaluate_budget(
     if (
         quiet is not None
         and quiet > entry["quietInstructions"] * (1.0 + instruction_tolerance)
-        and (total is None or total >= entry["totalInstructions"])
     ):
         return (
             "REGRESSION",
@@ -292,7 +291,6 @@ def advance_budget(
     provenance: Mapping[str, Any] | None,
     allow_provenance_change: bool = False,
     accept_regression: bool = False,
-    drop_absent_scenarios: bool = False,
 ) -> tuple[dict[str, Any], list[str]]:
     """Return a monotonic budget update and the human-readable changes.
 
@@ -379,10 +377,20 @@ def advance_budget(
             changes.append(
                 f"{scenario}: tightened allocatedBytes {current_allocation} -> {int(allocation):,}"
             )
-    if drop_absent_scenarios:
-        for scenario in sorted(set(scenarios) - set(observations)):
-            del scenarios[scenario]
-            changes.append(f"{scenario}: removed scenario absent from the refresh")
+    return updated, changes
+
+
+def prune_scenarios(
+    budget: Mapping[str, Any], allowed_scenarios: Sequence[str]
+) -> tuple[dict[str, Any], list[str]]:
+    """Remove budget entries for scenarios absent from the explicit universe."""
+    updated = copy.deepcopy(dict(budget))
+    scenarios = updated.setdefault("scenarios", {})
+    allowed = set(allowed_scenarios)
+    changes: list[str] = []
+    for scenario in sorted(set(scenarios) - allowed):
+        del scenarios[scenario]
+        changes.append(f"{scenario}: removed retired scenario")
     return updated, changes
 
 
@@ -477,8 +485,8 @@ def self_test() -> int:
         candidateRuns=[{"Steady": 1010, "Hot": 900} for _ in range(4)],
     )
     status, _ = evaluate_budget(quiet_budget, "ExecIncr", quiet_transfer, provenance)
-    if status == "REGRESSION":
-        failures.append("a falling total with quiet transfer must not fail the gate")
+    if status != "REGRESSION":
+        failures.append("quiet cap must be enforced independently of total instructions")
     status, _ = evaluate_budget(
         quiet_budget, "ExecIncr", stable_now, provenance, check_provenance=False
     )
@@ -560,17 +568,11 @@ def self_test() -> int:
     )
     if preserved["scenarios"]["ExecIncr"]["allocatedBytes"] != 128:
         failures.append("refresh with missing allocation must preserve the accepted cap")
-    pruned, pruned_changes = advance_budget(
-        budget,
-        {"Other": dict(observation, workloadHash="other", candidateRuns=runs)},
-        provenance,
-        accept_regression=True,
-        drop_absent_scenarios=True,
-    )
-    if set(pruned["scenarios"]) != {"Other"} or not any(
-        "removed scenario absent" in change for change in pruned_changes
+    pruned, pruned_changes = prune_scenarios(budget, [])
+    if pruned["scenarios"] or not any(
+        "removed retired scenario" in change for change in pruned_changes
     ):
-        failures.append("explicit refresh must be able to remove absent budget scenarios")
+        failures.append("explicit refresh must be able to retire budget scenarios")
 
     runtime_changed = dict(provenance, runtimeVersion="10.0.2")
     status, _ = evaluate_budget(budget, "ExecIncr", observation, runtime_changed)
