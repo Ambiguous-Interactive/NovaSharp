@@ -1,9 +1,16 @@
 namespace WallstopStudios.NovaSharp.PerfScenarios
 {
     using System;
+    using System.Collections.Generic;
     using System.Diagnostics;
     using System.Globalization;
     using System.IO;
+    using System.Reflection;
+    using System.Reflection.Emit;
+    using System.Runtime.CompilerServices;
+    using System.Runtime.InteropServices;
+    using System.Security.Cryptography;
+    using System.Text;
     using System.Text.Json;
     using global::NovaSharp;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
@@ -42,8 +49,19 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
         private const long ExpectedTowerOfHanoiResult = 16000;
 
         private const uint ScenarioStringHashSeed = 0x6D2B79F5u;
+        private const int ResultSchemaVersion = 2;
+
+        // Bump when scenario driver logic changes; it is part of workloadHash.
+        private const int WorkloadRevision = 2;
 
         private static bool WarmupScenarios;
+        private static string CanaryMode;
+        private static string PrecomputedWorkloadHash;
+
+        private static long CanarySink;
+        private static byte[] CanaryBuffer;
+
+        private static Dictionary<ushort, OpCode> OpCodesByValue;
 
         private static readonly string[] ScenarioNames =
         {
@@ -91,6 +109,11 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 Console.Error.WriteLine(exception.Message);
                 return 1;
             }
+            catch (InvalidOperationException exception)
+            {
+                Console.Error.WriteLine(exception.Message);
+                return 1;
+            }
         }
 
         private static int Run(string[] args)
@@ -98,6 +121,10 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
             string scenario = null;
             int iterations = 0;
             string outputPath = null;
+            string canary = null;
+            bool canarySpecified = false;
+            bool printWorkloadHash = false;
+            string precomputedWorkloadHash = null;
 
             for (int i = 0; i < args.Length; i++)
             {
@@ -148,13 +175,39 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                     continue;
                 }
 
+                if (TryReadOption(args, ref i, "--canary", out string canaryValue))
+                {
+                    canary = canaryValue;
+                    canarySpecified = true;
+                    continue;
+                }
+
+                if (string.Equals(arg, "--print-workload-hash", StringComparison.Ordinal))
+                {
+                    printWorkloadHash = true;
+                    continue;
+                }
+
+                if (
+                    TryReadOption(
+                        args,
+                        ref i,
+                        "--workload-hash",
+                        out string precomputedWorkloadHashValue
+                    )
+                )
+                {
+                    precomputedWorkloadHash = precomputedWorkloadHashValue;
+                    continue;
+                }
+
                 throw new ArgumentException($"Unknown argument '{arg}'.");
             }
 
             if (string.IsNullOrWhiteSpace(scenario))
             {
                 throw new ArgumentException(
-                    "Usage: WallstopStudios.NovaSharp.PerfScenarios --scenario <ExecIncr|OneResultCall|CoroutineResume|TableGetSet|TableIntFillIter|EightQueens|TowerOfHanoi|NBody|SpectralNorm|FibonacciRecursive|TableChurn|ClrInterop> [--iterations N] [--out PATH] [--warmup]"
+                    "Usage: WallstopStudios.NovaSharp.PerfScenarios --scenario <ExecIncr|OneResultCall|CoroutineResume|TableGetSet|TableIntFillIter|EightQueens|TowerOfHanoi|NBody|SpectralNorm|FibonacciRecursive|TableChurn|ClrInterop> [--iterations N] [--out PATH] [--warmup] [--canary instructions|allocations|time] [--print-workload-hash] [--workload-hash HEX]"
                 );
             }
 
@@ -163,7 +216,51 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 iterations = DefaultIterations(scenario);
             }
 
+            if (!string.IsNullOrEmpty(precomputedWorkloadHash))
+            {
+                if (!IsWorkloadHash(precomputedWorkloadHash))
+                {
+                    throw new ArgumentException(
+                        "--workload-hash must be a 64-character hexadecimal SHA-256 digest."
+                    );
+                }
+
+                PrecomputedWorkloadHash = precomputedWorkloadHash;
+            }
+
+            if (printWorkloadHash)
+            {
+                Console.WriteLine(ComputeWorkloadHash(scenario, iterations));
+                return 0;
+            }
+
+            if (canarySpecified)
+            {
+                if (string.IsNullOrWhiteSpace(canary))
+                {
+                    throw new ArgumentException(
+                        "--canary requires at least one of: instructions, allocations, time."
+                    );
+                }
+
+                foreach (string mode in canary.Split(','))
+                {
+                    if (
+                        !string.Equals(mode, "instructions", StringComparison.Ordinal)
+                        && !string.Equals(mode, "allocations", StringComparison.Ordinal)
+                        && !string.Equals(mode, "time", StringComparison.Ordinal)
+                    )
+                    {
+                        throw new ArgumentException(
+                            $"--canary supports instructions, allocations, and time; got '{mode}'."
+                        );
+                    }
+                }
+            }
+
+            CanaryMode = canary;
             ScenarioResult result = RunScenario(scenario, iterations);
+            ApplyCanary(result);
             string json = JsonSerializer.Serialize(result, SerializerOptions);
             if (string.IsNullOrWhiteSpace(outputPath))
             {
@@ -213,6 +310,28 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
             return false;
         }
 
+        private static bool IsWorkloadHash(string value)
+        {
+            if (value.Length != 64)
+            {
+                return false;
+            }
+
+            foreach (char character in value)
+            {
+                if (
+                    !(character >= '0' && character <= '9')
+                    && !(character >= 'a' && character <= 'f')
+                    && !(character >= 'A' && character <= 'F')
+                )
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
         private static int DefaultIterations(string scenario)
         {
             return scenario switch
@@ -235,6 +354,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
 
         private static ScenarioResult RunScenario(string scenario, int iterations)
         {
+            // Kept as a dispatch switch so every scenario stays independently discoverable.
             return scenario switch
             {
                 "ExecIncr" => RunExecIncr(iterations),
@@ -253,6 +373,842 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
             };
         }
 
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void MaybeAddAllocationCanary(int iterations)
+        {
+            if (
+                string.IsNullOrEmpty(CanaryMode)
+                || !CanaryMode.Contains("allocations", StringComparison.Ordinal)
+            )
+            {
+                return;
+            }
+
+            for (int i = 0; i < iterations; i++)
+            {
+                CanaryBuffer = new byte[1024];
+                CanarySink += CanaryBuffer[0] + 1;
+            }
+
+            GC.KeepAlive(CanaryBuffer);
+        }
+
+        private static void ApplyCanary(ScenarioResult result)
+        {
+            if (string.IsNullOrEmpty(CanaryMode))
+            {
+                return;
+            }
+
+            if (CanaryMode.Contains("instructions", StringComparison.Ordinal))
+            {
+                CanarySink += CanaryInstructions(200_000);
+            }
+
+            if (CanaryMode.Contains("time", StringComparison.Ordinal))
+            {
+                Stopwatch canary = Stopwatch.StartNew();
+                while (canary.ElapsedMilliseconds < 250)
+                {
+                    CanarySink += 1;
+                }
+
+                result.ElapsedMilliseconds += canary.Elapsed.TotalMilliseconds;
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static long CanaryInstructions(long rounds)
+        {
+            long value = 1;
+            for (long i = 0; i < rounds; i++)
+            {
+                value = (value * 31 + i) ^ (value >> 7);
+            }
+
+            return value;
+        }
+
+        private static Dictionary<ushort, OpCode> BuildOpCodeMap()
+        {
+            Dictionary<ushort, OpCode> map = new();
+            foreach (
+                FieldInfo field in typeof(OpCodes).GetFields(
+                    BindingFlags.Public | BindingFlags.Static
+                )
+            )
+            {
+                if (field.FieldType == typeof(OpCode) && field.GetValue(null) is OpCode code)
+                {
+                    map[(ushort)code.Value] = code;
+                }
+            }
+
+            return map;
+        }
+
+        private static Dictionary<ushort, OpCode> GetOpCodeMap()
+        {
+            Dictionary<ushort, OpCode> map = OpCodesByValue;
+            if (map == null)
+            {
+                map = BuildOpCodeMap();
+                OpCodesByValue = map;
+            }
+
+            return map;
+        }
+
+        private static bool IsMetaDriverMethod(MethodInfo method)
+        {
+            if (method.DeclaringType != typeof(Program))
+            {
+                return false;
+            }
+
+            string name = method.Name;
+            return name == nameof(ComputeWorkloadHash)
+                || name == nameof(DriverIlHash)
+                || name == nameof(MaybeAddAllocationCanary)
+                || name == nameof(ApplyCanary);
+        }
+
+        private static int AppendNormalizedOrdinalIfPaired(
+            string name,
+            int index,
+            StringBuilder builder
+        )
+        {
+            int digitsEnd = index;
+            while (digitsEnd < name.Length && char.IsDigit(name[digitsEnd]))
+            {
+                digitsEnd++;
+            }
+
+            if (
+                digitsEnd > index
+                && digitsEnd + 1 < name.Length
+                && name[digitsEnd] == '_'
+                && char.IsDigit(name[digitsEnd + 1])
+            )
+            {
+                builder.Append('#');
+                return digitsEnd;
+            }
+
+            return index;
+        }
+
+        private static string NormalizeGeneratedName(string name)
+        {
+            if (
+                string.IsNullOrEmpty(name)
+                || (
+                    name.IndexOf('<', StringComparison.Ordinal) < 0
+                    && name.IndexOf('>', StringComparison.Ordinal) < 0
+                )
+            )
+            {
+                return name;
+            }
+
+            StringBuilder builder = new(name.Length);
+            int index = 0;
+            while (index < name.Length)
+            {
+                if (
+                    index + "DisplayClass".Length <= name.Length
+                    && string.CompareOrdinal(name, index, "DisplayClass", 0, "DisplayClass".Length)
+                        == 0
+                )
+                {
+                    builder.Append("DisplayClass");
+                    index += "DisplayClass".Length;
+                    index = AppendNormalizedOrdinalIfPaired(name, index, builder);
+                    continue;
+                }
+
+                if (index + 1 < name.Length && name[index] == '_' && name[index + 1] == '_')
+                {
+                    builder.Append("__");
+                    index += 2;
+                    index = AppendNormalizedOrdinalIfPaired(name, index, builder);
+                    continue;
+                }
+
+                if (name[index] == '|')
+                {
+                    builder.Append('|');
+                    index++;
+                    index = AppendNormalizedOrdinalIfPaired(name, index, builder);
+                    continue;
+                }
+
+                if (
+                    index > 0
+                    && name[index - 1] == '>'
+                    && index + 2 < name.Length
+                    && name[index] == 'd'
+                    && name[index + 1] == '_'
+                    && name[index + 2] == '_'
+                )
+                {
+                    builder.Append("d__");
+                    index += 3;
+                    int digitsStart = index;
+                    while (index < name.Length && char.IsDigit(name[index]))
+                    {
+                        index++;
+                    }
+
+                    if (index > digitsStart)
+                    {
+                        builder.Append('#');
+                    }
+                    else
+                    {
+                        builder.Append(name, digitsStart, index - digitsStart);
+                    }
+
+                    continue;
+                }
+
+                builder.Append(name[index]);
+                index++;
+            }
+
+            return builder.ToString();
+        }
+
+        private static string FormatTypeName(Type type)
+        {
+            if (type == null)
+            {
+                return string.Empty;
+            }
+
+            string fullName = type.FullName;
+            string typeName = NormalizeGeneratedName(fullName != null ? fullName : type.Name);
+            if (type.IsGenericType)
+            {
+                StringBuilder builder = new(typeName);
+                builder.Append('<');
+                Type[] typeArguments = type.GetGenericArguments();
+                for (int i = 0; i < typeArguments.Length; i++)
+                {
+                    if (i > 0)
+                    {
+                        builder.Append(',');
+                    }
+
+                    builder.Append(FormatTypeName(typeArguments[i]));
+                }
+
+                builder.Append('>');
+                typeName = builder.ToString();
+            }
+
+            return typeName;
+        }
+
+        private static string ResolveTokenName(
+            MethodBase context,
+            int token,
+            Queue<MethodBase> pending
+        )
+        {
+            Module module = context.Module;
+            try
+            {
+                Type[] declaringTypeArguments =
+                    context.DeclaringType != null
+                        ? context.DeclaringType.GetGenericArguments()
+                        : Type.EmptyTypes;
+                MemberInfo member = module.ResolveMember(
+                    token,
+                    declaringTypeArguments,
+                    context.IsGenericMethod ? context.GetGenericArguments() : Type.EmptyTypes
+                );
+                if (member is MethodBase called && called.Module == module)
+                {
+                    pending.Enqueue(called);
+                }
+
+                if (member is FieldInfo referencedField && referencedField.Module == module)
+                {
+                    ConstructorInfo initializer =
+                        referencedField.DeclaringType != null
+                            ? referencedField.DeclaringType.TypeInitializer
+                            : null;
+                    if (
+                        initializer != null
+                        && initializer.Module == module
+                        && StaticInitializerAssignsField(initializer, referencedField)
+                    )
+                    {
+                        pending.Enqueue(initializer);
+                    }
+                }
+
+                if (member is Type resolvedType)
+                {
+                    return FormatTypeName(resolvedType);
+                }
+
+                string declaringType =
+                    member.DeclaringType != null
+                        ? FormatTypeName(member.DeclaringType)
+                        : string.Empty;
+                string name = declaringType + "." + NormalizeGeneratedName(member.Name);
+                if (member is FieldInfo field)
+                {
+                    name += ":" + FormatTypeName(field.FieldType);
+                }
+                else if (member is MethodBase calledMethod)
+                {
+                    name += "(";
+                    ParameterInfo[] parameters = calledMethod.GetParameters();
+                    for (int i = 0; i < parameters.Length; i++)
+                    {
+                        if (i > 0)
+                        {
+                            name += ",";
+                        }
+
+                        name += FormatTypeName(parameters[i].ParameterType);
+                    }
+
+                    name += ")";
+                    if (calledMethod.IsGenericMethod)
+                    {
+                        name += "<";
+                        Type[] genericArguments = calledMethod.GetGenericArguments();
+                        for (int i = 0; i < genericArguments.Length; i++)
+                        {
+                            if (i > 0)
+                            {
+                                name += ",";
+                            }
+
+                            name += FormatTypeName(genericArguments[i]);
+                        }
+
+                        name += ">";
+                    }
+
+                    if (calledMethod is MethodInfo calledInfo)
+                    {
+                        name += ":" + FormatTypeName(calledInfo.ReturnType);
+                    }
+                }
+
+                return name;
+            }
+            catch (ArgumentException)
+            {
+                return "token:" + token.ToString("X8", CultureInfo.InvariantCulture);
+            }
+        }
+
+        private static int OperandSize(byte[] il, int index, OperandType operandType)
+        {
+            switch (operandType)
+            {
+                case OperandType.InlineNone:
+                    return 0;
+                case OperandType.ShortInlineBrTarget:
+                case OperandType.ShortInlineI:
+                case OperandType.ShortInlineVar:
+                    return 1;
+                case OperandType.InlineVar:
+                    return 2;
+                case OperandType.InlineBrTarget:
+                case OperandType.InlineI:
+                case OperandType.InlineField:
+                case OperandType.InlineMethod:
+                case OperandType.InlineSig:
+                case OperandType.InlineString:
+                case OperandType.InlineTok:
+                case OperandType.InlineType:
+                case OperandType.ShortInlineR:
+                    return 4;
+                case OperandType.InlineI8:
+                case OperandType.InlineR:
+                    return 8;
+                case OperandType.InlineSwitch:
+                    int count = BitConverter.ToInt32(il, index);
+                    return 4 + (4 * count);
+                default:
+                    throw new InvalidOperationException(
+                        $"Unsupported IL operand type {operandType}."
+                    );
+            }
+        }
+
+        private static bool StaticInitializerAssignsField(
+            ConstructorInfo initializer,
+            FieldInfo field
+        )
+        {
+            MethodBody body = initializer.GetMethodBody();
+            byte[] il = body != null ? body.GetILAsByteArray() : null;
+            if (il == null)
+            {
+                return false;
+            }
+
+            Dictionary<ushort, OpCode> opCodes = GetOpCodeMap();
+            int index = 0;
+            while (index < il.Length)
+            {
+                ushort value = il[index++];
+                if (value == 0xFE && index < il.Length)
+                {
+                    value = (ushort)(0xFE00 | il[index++]);
+                }
+
+                if (!opCodes.TryGetValue(value, out OpCode opCode))
+                {
+                    return false;
+                }
+
+                int size = OperandSize(il, index, opCode.OperandType);
+                if (index + size > il.Length)
+                {
+                    return false;
+                }
+
+                if (
+                    opCode.OperandType == OperandType.InlineField
+                    && (opCode == OpCodes.Stsfld || opCode == OpCodes.Ldsflda)
+                )
+                {
+                    int token = BitConverter.ToInt32(il, index);
+                    try
+                    {
+                        FieldInfo assigned = initializer.Module.ResolveField(token);
+                        if (
+                            assigned.Module == field.Module
+                            && assigned.MetadataToken == field.MetadataToken
+                        )
+                        {
+                            return true;
+                        }
+                    }
+                    catch (ArgumentException)
+                    {
+                        // Keep scanning; an unresolvable token cannot initialize this field.
+                    }
+                }
+
+                index += size;
+            }
+
+            return false;
+        }
+
+        private static void AppendNormalizedIl(
+            IncrementalHash hash,
+            MethodBase method,
+            byte[] il,
+            Queue<MethodBase> pending
+        )
+        {
+            Dictionary<ushort, OpCode> opCodes = GetOpCodeMap();
+            int index = 0;
+            while (index < il.Length)
+            {
+                int instructionStart = index;
+                ushort value = il[index++];
+                if (value == 0xFE && index < il.Length)
+                {
+                    value = (ushort)(0xFE00 | il[index++]);
+                }
+
+                if (!opCodes.TryGetValue(value, out OpCode opCode))
+                {
+                    hash.AppendData(il, instructionStart, il.Length - instructionStart);
+                    return;
+                }
+
+                hash.AppendData(BitConverter.GetBytes(value));
+                int size = OperandSize(il, index, opCode.OperandType);
+                if (index + size > il.Length)
+                {
+                    hash.AppendData(il, instructionStart, il.Length - instructionStart);
+                    return;
+                }
+
+                if (opCode.OperandType == OperandType.InlineString)
+                {
+                    int token = BitConverter.ToInt32(il, index);
+                    try
+                    {
+                        string text = method.Module.ResolveString(token);
+                        hash.AppendData(Encoding.UTF8.GetBytes(text));
+                    }
+                    catch (ArgumentException)
+                    {
+                        hash.AppendData(il, index, size);
+                    }
+                }
+                else if (
+                    opCode.OperandType == OperandType.InlineField
+                    || opCode.OperandType == OperandType.InlineMethod
+                    || opCode.OperandType == OperandType.InlineTok
+                    || opCode.OperandType == OperandType.InlineType
+                )
+                {
+                    int token = BitConverter.ToInt32(il, index);
+                    hash.AppendData(
+                        Encoding.UTF8.GetBytes(ResolveTokenName(method, token, pending))
+                    );
+                }
+                else
+                {
+                    hash.AppendData(il, index, size);
+                }
+
+                index += size;
+            }
+        }
+
+        private static string DispatchedDriverName(string scenario)
+        {
+            MethodInfo dispatcher = typeof(Program).GetMethod(
+                nameof(RunScenario),
+                BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic
+            );
+            MethodBody body = dispatcher != null ? dispatcher.GetMethodBody() : null;
+            byte[] il = body != null ? body.GetILAsByteArray() : null;
+            if (il == null)
+            {
+                return null;
+            }
+
+            Dictionary<ushort, OpCode> opCodes = GetOpCodeMap();
+            List<(int Offset, OpCode OpCode, int OperandOffset, int Size)> instructions = new();
+            int index = 0;
+            while (index < il.Length)
+            {
+                int offset = index;
+                ushort value = il[index++];
+                if (value == 0xFE && index < il.Length)
+                {
+                    value = (ushort)(0xFE00 | il[index++]);
+                }
+
+                if (!opCodes.TryGetValue(value, out OpCode opCode))
+                {
+                    return null;
+                }
+
+                int size = OperandSize(il, index, opCode.OperandType);
+                if (index + size > il.Length)
+                {
+                    return null;
+                }
+
+                instructions.Add((offset, opCode, index, size));
+                index += size;
+            }
+
+            Dictionary<int, int> offsetToIndex = new();
+            for (
+                int instructionIndex = 0;
+                instructionIndex < instructions.Count;
+                instructionIndex++
+            )
+            {
+                offsetToIndex[instructions[instructionIndex].Offset] = instructionIndex;
+            }
+
+            for (
+                int instructionIndex = 0;
+                instructionIndex < instructions.Count;
+                instructionIndex++
+            )
+            {
+                (int Offset, OpCode OpCode, int OperandOffset, int Size) instruction = instructions[
+                    instructionIndex
+                ];
+                if (instruction.OpCode.OperandType != OperandType.InlineString)
+                {
+                    continue;
+                }
+
+                string text;
+                try
+                {
+                    text = dispatcher.Module.ResolveString(
+                        BitConverter.ToInt32(il, instruction.OperandOffset)
+                    );
+                }
+                catch (ArgumentException)
+                {
+                    continue;
+                }
+
+                if (!string.Equals(text, scenario, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                for (
+                    int branchIndex = instructionIndex + 1;
+                    branchIndex < instructions.Count && branchIndex <= instructionIndex + 6;
+                    branchIndex++
+                )
+                {
+                    (int Offset, OpCode OpCode, int OperandOffset, int Size) branch = instructions[
+                        branchIndex
+                    ];
+                    if (branch.OpCode != OpCodes.Brtrue && branch.OpCode != OpCodes.Brtrue_S)
+                    {
+                        continue;
+                    }
+
+                    int nextOffset = branch.OperandOffset + branch.Size;
+                    int delta =
+                        branch.OpCode.OperandType == OperandType.ShortInlineBrTarget
+                            ? (sbyte)il[branch.OperandOffset]
+                            : BitConverter.ToInt32(il, branch.OperandOffset);
+                    int targetOffset = nextOffset + delta;
+                    if (!offsetToIndex.TryGetValue(targetOffset, out int targetIndex))
+                    {
+                        break;
+                    }
+
+                    for (
+                        int targetInstructionIndex = targetIndex;
+                        targetInstructionIndex < instructions.Count
+                            && targetInstructionIndex <= targetIndex + 4;
+                        targetInstructionIndex++
+                    )
+                    {
+                        (int Offset, OpCode OpCode, int OperandOffset, int Size) target =
+                            instructions[targetInstructionIndex];
+                        if (
+                            target.OpCode.OperandType != OperandType.InlineMethod
+                            && target.OpCode.OperandType != OperandType.InlineTok
+                        )
+                        {
+                            continue;
+                        }
+
+                        try
+                        {
+                            MemberInfo member = dispatcher.Module.ResolveMember(
+                                BitConverter.ToInt32(il, target.OperandOffset),
+                                Type.EmptyTypes,
+                                Type.EmptyTypes
+                            );
+                            if (
+                                member is MethodBase called
+                                && called.Module == dispatcher.Module
+                                && called.DeclaringType == typeof(Program)
+                            )
+                            {
+                                return called.Name;
+                            }
+                        }
+                        catch (ArgumentException)
+                        {
+                            // Ignore unrelated tokens while locating the dispatched driver.
+                        }
+                    }
+
+                    break;
+                }
+            }
+
+            return null;
+        }
+
+        private static string DriverIlHash(string scenario)
+        {
+            string driverName = DispatchedDriverName(scenario);
+            if (string.IsNullOrEmpty(driverName))
+            {
+                throw new InvalidOperationException(
+                    $"Unable to resolve the dispatched driver for scenario '{scenario}'."
+                );
+            }
+
+            MethodInfo root = typeof(Program).GetMethod(
+                driverName,
+                BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic
+            );
+            if (root == null)
+            {
+                throw new InvalidOperationException(
+                    $"Dispatched driver '{driverName}' for scenario '{scenario}' was not found."
+                );
+            }
+
+            using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            HashSet<MethodBase> visited = new();
+            Queue<MethodBase> pending = new();
+            pending.Enqueue(root);
+            while (pending.Count > 0)
+            {
+                MethodBase method = pending.Dequeue();
+                if (!visited.Add(method))
+                {
+                    continue;
+                }
+
+                if (method is MethodInfo methodInfo && IsMetaDriverMethod(methodInfo))
+                {
+                    continue;
+                }
+
+                string declaringType =
+                    method.DeclaringType != null
+                        ? FormatTypeName(method.DeclaringType)
+                        : string.Empty;
+                hash.AppendData(
+                    Encoding.UTF8.GetBytes(
+                        declaringType + "." + NormalizeGeneratedName(method.Name) + "|"
+                    )
+                );
+                MethodBody body = method.GetMethodBody();
+                byte[] il = body != null ? body.GetILAsByteArray() : null;
+                if (il == null)
+                {
+                    continue;
+                }
+
+                AppendNormalizedIl(hash, method, il, pending);
+                AppendExceptionHandlers(hash, body);
+                EnqueueStateMachineBodies(method, pending);
+            }
+
+            return Convert.ToHexString(hash.GetHashAndReset());
+        }
+
+        private static void EnqueueStateMachineBodies(MethodBase method, Queue<MethodBase> pending)
+        {
+            foreach (CustomAttributeData attribute in method.GetCustomAttributesData())
+            {
+                Type attributeType = attribute.AttributeType;
+                if (
+                    attributeType != typeof(IteratorStateMachineAttribute)
+                    && attributeType != typeof(AsyncStateMachineAttribute)
+                    && attributeType != typeof(AsyncIteratorStateMachineAttribute)
+                )
+                {
+                    continue;
+                }
+
+                if (
+                    attribute.ConstructorArguments.Count == 1
+                    && attribute.ConstructorArguments[0].Value is Type stateMachineType
+                )
+                {
+                    foreach (
+                        MethodInfo candidate in stateMachineType.GetMethods(
+                            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic
+                        )
+                    )
+                    {
+                        if (candidate.Name == "MoveNext" && candidate.Module == method.Module)
+                        {
+                            pending.Enqueue(candidate);
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
+        private static void AppendExceptionHandlers(IncrementalHash hash, MethodBody body)
+        {
+            foreach (ExceptionHandlingClause clause in body.ExceptionHandlingClauses)
+            {
+                string catchType =
+                    clause.Flags == ExceptionHandlingClauseOptions.Clause
+                    && clause.CatchType != null
+                        ? FormatTypeName(clause.CatchType)
+                        : string.Empty;
+                int filterOffset =
+                    clause.Flags == ExceptionHandlingClauseOptions.Filter ? clause.FilterOffset : 0;
+                string descriptor =
+                    "EH:"
+                    + ((int)clause.Flags).ToString(CultureInfo.InvariantCulture)
+                    + ":"
+                    + clause.TryOffset.ToString(CultureInfo.InvariantCulture)
+                    + ":"
+                    + clause.TryLength.ToString(CultureInfo.InvariantCulture)
+                    + ":"
+                    + clause.HandlerOffset.ToString(CultureInfo.InvariantCulture)
+                    + ":"
+                    + clause.HandlerLength.ToString(CultureInfo.InvariantCulture)
+                    + ":"
+                    + filterOffset.ToString(CultureInfo.InvariantCulture)
+                    + ":"
+                    + catchType
+                    + "\n";
+                hash.AppendData(Encoding.UTF8.GetBytes(descriptor));
+            }
+        }
+
+        private static string ComputeWorkloadHash(string scenario, int iterations)
+        {
+            string definition = scenario switch
+            {
+                "ExecIncr" => ExecIncrScript
+                    + "\n"
+                    + ExecIncrInnerIterations.ToString(CultureInfo.InvariantCulture),
+                "OneResultCall" => OneResultInnerScript + "\n" + OneResultScript + "\n41",
+                "CoroutineResume" => CoroutineBodyScript,
+                "TableGetSet" => TableGetSetScript
+                    + "\n"
+                    + TableEntries.ToString(CultureInfo.InvariantCulture),
+                "TableIntFillIter" => TableIntFillScript
+                    + "\n"
+                    + ExpectedTableIntFillResult.ToString(CultureInfo.InvariantCulture),
+                "EightQueens" => EightQueensScript,
+                "TowerOfHanoi" => TowerOfHanoiScript
+                    + "\n"
+                    + ExpectedTowerOfHanoiResult.ToString(CultureInfo.InvariantCulture),
+                "NBody" => NBodyScript,
+                "SpectralNorm" => SpectralNormScript,
+                "FibonacciRecursive" => FibonacciScript
+                    + "\n"
+                    + ExpectedFibonacciResult.ToString(CultureInfo.InvariantCulture),
+                "TableChurn" => TableChurnScript
+                    + "\n"
+                    + ExpectedTableChurnResult.ToString(CultureInfo.InvariantCulture),
+                "ClrInterop" => ClrInteropAddScript
+                    + "\n"
+                    + ClrInteropDriverScript
+                    + "\n"
+                    + InteropLoopCount.ToString(CultureInfo.InvariantCulture),
+                _ => throw new ArgumentException($"Unknown scenario '{scenario}'."),
+            };
+            byte[] hash = SHA256.HashData(
+                Encoding.UTF8.GetBytes(
+                    scenario
+                        + "\n"
+                        + iterations.ToString(CultureInfo.InvariantCulture)
+                        + "\n"
+                        + WorkloadRevision.ToString(CultureInfo.InvariantCulture)
+                        + "\n"
+                        + ScenarioStringHashSeed.ToString(CultureInfo.InvariantCulture)
+                        + "\n"
+                        + "lua54-cacheoff"
+                        + "\n"
+                        + (WarmupScenarios ? "warmup" : "no-warmup")
+                        + "\n"
+                        + DriverIlHash(scenario)
+                        + "\n"
+                        + definition
+                )
+            );
+            return Convert.ToHexString(hash);
+        }
+
         private static LuaEngine CreateEngine()
         {
             return LuaEngine.Create(
@@ -264,18 +1220,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
         {
             using LuaEngine engine = CreateEngine();
             LuaFunction function = engine
-                .Compile(
-                    """
-                    return function(n)
-                        local total = 0
-                        for i = 1, n do
-                            total = total + i
-                        end
-                        return total
-                    end
-                    """,
-                    "perf_exec_incr"
-                )
+                .Compile(ExecIncrScript, "perf_exec_incr")
                 .Run()
                 .AsFunction();
             LuaValue argument = LuaValue.FromInteger(ExecIncrInnerIterations);
@@ -301,6 +1246,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 total += value;
             }
 
+            MaybeAddAllocationCanary(iterations);
             long allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
 
             stopwatch.Stop();
@@ -311,15 +1257,12 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
         {
             using LuaEngine engine = CreateEngine();
             LuaFunction inner = engine
-                .Compile("return function(x) return x + 1 end", "perf_one_result_inner")
+                .Compile(OneResultInnerScript, "perf_one_result_inner")
                 .Run()
                 .AsFunction();
             engine.Globals["one_result_inner"] = inner.ToValue();
             LuaFunction function = engine
-                .Compile(
-                    "return function(x) local value = one_result_inner(x) return value end",
-                    "perf_one_result"
-                )
+                .Compile(OneResultScript, "perf_one_result")
                 .Run()
                 .AsFunction();
             LuaValue argument = LuaValue.FromInteger(41);
@@ -345,6 +1288,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 total += value;
             }
 
+            MaybeAddAllocationCanary(iterations);
             long allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
 
             stopwatch.Stop();
@@ -355,16 +1299,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
         {
             using LuaEngine engine = CreateEngine();
             LuaFunction body = engine
-                .Compile(
-                    """
-                    return function()
-                        while true do
-                            coroutine.yield(1)
-                        end
-                    end
-                    """,
-                    "perf_coroutine_body"
-                )
+                .Compile(CoroutineBodyScript, "perf_coroutine_body")
                 .Run()
                 .AsFunction();
             LuaCoroutine coroutine = engine.CreateCoroutine(body);
@@ -393,6 +1328,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 total += value;
             }
 
+            MaybeAddAllocationCanary(iterations);
             long allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
 
             stopwatch.Stop();
@@ -403,20 +1339,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
         {
             using LuaEngine engine = CreateEngine();
             LuaFunction function = engine
-                .Compile(
-                    """
-                    return function(t, n)
-                        local total = 0
-                        for i = 1, n do
-                            local value = t[i]
-                            t[i] = value + 1
-                            total = total + value
-                        end
-                        return total
-                    end
-                    """,
-                    "perf_table_get_set"
-                )
+                .Compile(TableGetSetScript, "perf_table_get_set")
                 .Run()
                 .AsFunction();
             LuaTable table = CreateTable(engine);
@@ -439,6 +1362,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 total += value;
             }
 
+            MaybeAddAllocationCanary(iterations);
             long allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
 
             stopwatch.Stop();
@@ -476,6 +1400,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 total += 1;
             }
 
+            MaybeAddAllocationCanary(iterations);
             long allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
             stopwatch.Stop();
             return CreateResult("EightQueens", iterations, total, stopwatch, allocatedBytes);
@@ -507,6 +1432,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 total += result;
             }
 
+            MaybeAddAllocationCanary(iterations);
             long allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
 
             stopwatch.Stop();
@@ -538,6 +1464,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 total += (long)result;
             }
 
+            MaybeAddAllocationCanary(iterations);
             long allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
 
             stopwatch.Stop();
@@ -571,6 +1498,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 total += (long)result;
             }
 
+            MaybeAddAllocationCanary(iterations);
             long allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
 
             stopwatch.Stop();
@@ -603,6 +1531,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 total += result;
             }
 
+            MaybeAddAllocationCanary(iterations);
             long allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
 
             stopwatch.Stop();
@@ -635,6 +1564,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 total += result;
             }
 
+            MaybeAddAllocationCanary(iterations);
             long allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
 
             stopwatch.Stop();
@@ -665,6 +1595,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 total += result;
             }
 
+            MaybeAddAllocationCanary(iterations);
             long allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
 
             stopwatch.Stop();
@@ -675,7 +1606,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
         {
             using LuaEngine engine = CreateEngine();
             LuaFunction add = engine
-                .Compile("return function(a, b) return a + b end", "perf_clr_interop_add")
+                .Compile(ClrInteropAddScript, "perf_clr_interop_add")
                 .Run()
                 .AsFunction();
             engine.Globals["interop_add"] = engine.CreateCallback(
@@ -687,18 +1618,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 "interop_add"
             );
             LuaFunction callbackDriver = engine
-                .Compile(
-                    """
-                    return function(n)
-                        local total = 0
-                        for i = 1, n do
-                            total = total + interop_add(i, 1)
-                        end
-                        return total
-                    end
-                    """,
-                    "perf_clr_interop_driver"
-                )
+                .Compile(ClrInteropDriverScript, "perf_clr_interop_driver")
                 .Run()
                 .AsFunction();
             LuaValue one = LuaValue.FromNumber(1);
@@ -737,11 +1657,59 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 total += addResult + callbackTotal;
             }
 
+            MaybeAddAllocationCanary(iterations);
             long allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
 
             stopwatch.Stop();
             return CreateResult("ClrInterop", iterations, total, stopwatch, allocatedBytes);
         }
+
+        private const string ExecIncrScript = """
+            return function(n)
+                local total = 0
+                for i = 1, n do
+                    total = total + i
+                end
+                return total
+            end
+            """;
+
+        private const string OneResultInnerScript = "return function(x) return x + 1 end";
+
+        private const string OneResultScript =
+            "return function(x) local value = one_result_inner(x) return value end";
+
+        private const string CoroutineBodyScript = """
+            return function()
+                while true do
+                    coroutine.yield(1)
+                end
+            end
+            """;
+
+        private const string TableGetSetScript = """
+            return function(t, n)
+                local total = 0
+                for i = 1, n do
+                    local value = t[i]
+                    t[i] = value + 1
+                    total = total + value
+                end
+                return total
+            end
+            """;
+
+        private const string ClrInteropAddScript = "return function(a, b) return a + b end";
+
+        private const string ClrInteropDriverScript = """
+            return function(n)
+                local total = 0
+                for i = 1, n do
+                    total = total + interop_add(i, 1)
+                end
+                return total
+            end
+            """;
 
         private static string FibonacciScript => $$"""
             local function fib(n)
@@ -983,6 +1951,15 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 Result = total,
                 AllocatedBytes = allocatedBytes,
                 ElapsedMilliseconds = Math.Round(stopwatch.Elapsed.TotalMilliseconds, 3),
+                ResultSchema = ResultSchemaVersion,
+                WorkloadHash =
+                    PrecomputedWorkloadHash != null
+                        ? PrecomputedWorkloadHash
+                        : ComputeWorkloadHash(scenario, iterations),
+                RuntimeVersion = Environment.Version.ToString(),
+                FrameworkDescription = RuntimeInformation.FrameworkDescription,
+                ProcessArchitecture = RuntimeInformation.ProcessArchitecture.ToString(),
+                RuntimeIdentifier = RuntimeInformation.RuntimeIdentifier,
             };
         }
 
@@ -1016,6 +1993,24 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
             /// Gets or sets the elapsed wall time; stripped before A/B output comparison.
             /// </summary>
             public double ElapsedMilliseconds { get; set; }
+
+            /// <summary>Gets or sets the scenario result schema version.</summary>
+            public int ResultSchema { get; set; }
+
+            /// <summary>Gets or sets the stable hash of the workload definition and iteration count.</summary>
+            public string WorkloadHash { get; set; }
+
+            /// <summary>Gets or sets the runtime version that produced this result.</summary>
+            public string RuntimeVersion { get; set; }
+
+            /// <summary>Gets or sets the framework description reported by the runtime.</summary>
+            public string FrameworkDescription { get; set; }
+
+            /// <summary>Gets or sets the process architecture.</summary>
+            public string ProcessArchitecture { get; set; }
+
+            /// <summary>Gets or sets the runtime identifier.</summary>
+            public string RuntimeIdentifier { get; set; }
         }
     }
 }

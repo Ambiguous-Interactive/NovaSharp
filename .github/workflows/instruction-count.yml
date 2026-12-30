@@ -10,7 +10,17 @@ on:
         required: false
         default: ''
       accept_baseline:
-        description: 'Advance instruction-count-baseline to the dispatched main commit after a passing run'
+        description: 'Advance instruction-count-baseline and the monotonic performance budget to the dispatched main commit after a passing run (also permits an explicit provenance refresh)'
+        required: false
+        default: false
+        type: boolean
+      accept_regression:
+        description: 'With accept_baseline, explicitly accept reviewed regressions and replace the budget with the current measurements'
+        required: false
+        default: false
+        type: boolean
+      accept_output_change:
+        description: 'With accept_baseline, explicitly permit a reviewed consistent change in scenario outputs'
         required: false
         default: false
         type: boolean
@@ -26,7 +36,7 @@ jobs:
   instruction-count:
     name: deterministic instruction count
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       BASELINE_REF: ${{ github.event_name == 'workflow_dispatch' && inputs.baseline_ref || '' }}
     steps:
@@ -47,6 +57,51 @@ jobs:
           set -euo pipefail
           project_rel="src/tooling/WallstopStudios.NovaSharp.PerfScenarios/WallstopStudios.NovaSharp.PerfScenarios.csproj"
           mkdir -p artifacts/instruction-count
+          budget_branch="performance-budget-baseline"
+          set +e
+          budget_line="$(git ls-remote --exit-code --heads origin "$budget_branch" 2>/dev/null)"
+          budget_rc=$?
+          set -e
+          if [[ $budget_rc -eq 0 && -n "$budget_line" ]]; then
+            git fetch origin "$budget_branch" --quiet
+            budget_parent="$(git rev-parse FETCH_HEAD)"
+            if ! git cat-file -e "${budget_parent}:performance-budget.json" 2>/dev/null; then
+              echo "::error::Budget branch ${budget_branch} does not contain performance-budget.json."
+              exit 1
+            fi
+            git show "${budget_parent}:performance-budget.json" > artifacts/instruction-count/performance-budget.json
+            echo "budget_exists=true" >> "$GITHUB_OUTPUT"
+            echo "budget_parent_sha=${budget_parent}" >> "$GITHUB_OUTPUT"
+            echo "Loaded monotonic performance budget from ${budget_parent}."
+          elif [[ $budget_rc -eq 2 ]]; then
+            echo "budget_exists=false" >> "$GITHUB_OUTPUT"
+            echo "budget_parent_sha=" >> "$GITHUB_OUTPUT"
+            echo "No durable performance-budget-baseline branch yet; budgets bootstrap after a passing run."
+          else
+            echo "::error::Unable to query durable ${budget_branch} branch (git ls-remote exit ${budget_rc})."
+            exit 1
+          fi
+          timing_branch="performance-timing-baseline"
+          set +e
+          timing_line="$(git ls-remote --exit-code --heads origin "$timing_branch" 2>/dev/null)"
+          timing_rc=$?
+          set -e
+          if [[ $timing_rc -eq 0 && -n "$timing_line" ]]; then
+            git fetch origin "$timing_branch" --quiet
+            timing_sha="$(git rev-parse FETCH_HEAD)"
+            if ! git cat-file -e "${timing_sha}:${project_rel}" 2>/dev/null; then
+              echo "::error::Timing reference ${timing_sha} has no scenario runner; cannot compare."
+              exit 1
+            fi
+            echo "timing_sha=${timing_sha}" >> "$GITHUB_OUTPUT"
+            echo "Loaded pinned timing reference ${timing_sha}."
+          elif [[ $timing_rc -eq 2 ]]; then
+            echo "timing_sha=" >> "$GITHUB_OUTPUT"
+            echo "No pinned timing reference branch yet; timing bootstraps with a candidate null arm."
+          else
+            echo "::error::Unable to query durable ${timing_branch} branch (git ls-remote exit ${timing_rc})."
+            exit 1
+          fi
           emit_null_arm() {
             echo "mode=null-arm" >> "$GITHUB_OUTPUT"
             echo "baseline_sha=" >> "$GITHUB_OUTPUT"
@@ -65,7 +120,7 @@ jobs:
             set -e
             if [[ $ls_rc -eq 0 && -n "$remote_line" ]]; then
               git fetch origin instruction-count-baseline --quiet
-              baseline_ref="${remote_line%%[[:space:]]*}"
+              baseline_ref="$(git rev-parse FETCH_HEAD)"
               echo "Comparing against accepted instruction-count-baseline ${baseline_ref}."
             elif [[ $ls_rc -eq 2 ]]; then
               echo "No durable instruction-count-baseline branch yet; running and reporting a bootstrap null arm."
@@ -131,6 +186,8 @@ jobs:
           python3 scripts/benchmarks/count-instructions.py --self-test
           python3 scripts/benchmarks/ab-arms.py --self-test
           python3 scripts/benchmarks/instruction-deltas.py --self-test
+          python3 scripts/benchmarks/performance-budget.py --self-test
+          python3 scripts/benchmarks/check-allocation-budget.py --self-test
 
       - name: Build candidate scenario runner
         run: |
@@ -204,13 +261,111 @@ jobs:
           cp -R "$baseline_dir/src/tooling/WallstopStudios.NovaSharp.PerfScenarios/bin/Release/net8.0/." "$arms/A/"
           pin_runtime_version "$arms/A" "$baseline_runtime_version"
 
+      - name: Prepare paired timing arms
+        shell: bash
+        env:
+          TIMING_SHA: ${{ steps.resolve_baseline.outputs.timing_sha }}
+        run: |
+          set -euo pipefail
+          source_arms="artifacts/instruction-count/arms"
+          timing_arms="artifacts/instruction-count/timing-arms"
+          project_rel="src/tooling/WallstopStudios.NovaSharp.PerfScenarios/WallstopStudios.NovaSharp.PerfScenarios.csproj"
+          rm -rf "$timing_arms"
+          mkdir -p "$timing_arms/A" "$timing_arms/B"
+          cp -R "$source_arms/B/." "$timing_arms/B/"
+          if [[ -z "${TIMING_SHA}" || "${TIMING_SHA}" == "$(git rev-parse HEAD)" ]]; then
+            cp -R "$source_arms/B/." "$timing_arms/A/"
+            touch "$timing_arms/NULL"
+            exit 0
+          fi
+          sdk_runtime_version() {
+            local workdir="$1"
+            local sdk_version dotnet_root runtimeconfig
+            sdk_version="$(cd "$workdir" && dotnet --version)"
+            dotnet_root="$(dirname "$(readlink -f "$(command -v dotnet)")")"
+            runtimeconfig="${dotnet_root}/sdk/${sdk_version}/dotnet.runtimeconfig.json"
+            python3 - "$runtimeconfig" <<'PY'
+          import json
+          import sys
+
+          data = json.loads(open(sys.argv[1], encoding="utf-8").read())
+          print(data["runtimeOptions"]["framework"]["version"])
+          PY
+          }
+          pin_runtime_version() {
+            python3 - "$1" "$2" <<'PY'
+          import json
+          import pathlib
+          import sys
+
+          arm = pathlib.Path(sys.argv[1])
+          runtime_version = sys.argv[2]
+          runtimeconfig = arm / "WallstopStudios.NovaSharp.PerfScenarios.runtimeconfig.json"
+          data = json.loads(runtimeconfig.read_text(encoding="utf-8"))
+          runtime_options = data.setdefault("runtimeOptions", {})
+          framework = runtime_options.setdefault("framework", {})
+          framework["version"] = runtime_version
+          runtime_options["rollForward"] = "Disable"
+          runtimeconfig.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+          PY
+          }
+          if git cat-file -e "${TIMING_SHA}:global.json" 2>/dev/null; then
+            if ! cmp -s global.json <(git show "${TIMING_SHA}:global.json"); then
+              echo "::warning::Pinned timing reference ${TIMING_SHA} requires a different SDK; skipping paired timing until explicit refresh."
+              touch "$timing_arms/SKIP"
+              exit 0
+            fi
+          fi
+          timing_dir="$(mktemp -d /tmp/novasharp-timing-reference.XXXXXX)"
+          cleanup() {
+            git worktree remove --force "$timing_dir" >/dev/null 2>&1 || rm -rf "$timing_dir"
+          }
+          trap cleanup EXIT
+          git worktree add --detach "$timing_dir" "$TIMING_SHA"
+          (
+            cd "$timing_dir"
+            dotnet restore "$project_rel" --locked-mode
+            dotnet build "$project_rel" -c Release --no-restore
+          )
+          cp -R "$timing_dir/src/tooling/WallstopStudios.NovaSharp.PerfScenarios/bin/Release/net8.0/." "$timing_arms/A/"
+          timing_runtime_version="$(sdk_runtime_version "$timing_dir")"
+          pin_runtime_version "$timing_arms/A" "$timing_runtime_version"
+
+      - name: Verify allocation ratchet positive control
+        shell: bash
+        run: |
+          set -euo pipefail
+          dll="artifacts/instruction-count/arms/B/WallstopStudios.NovaSharp.PerfScenarios.dll"
+          python3 scripts/benchmarks/check-allocation-budget.py \
+            --dll "$dll" \
+            --canary-test \
+            --out-dir artifacts/allocation-canary
+
       - name: Run deterministic instruction delta report
         shell: bash
         env:
           DOTNET_ROLL_FORWARD: Disable
+          ACCEPT_BASELINE_FLAG: ${{ github.event_name == 'workflow_dispatch' && inputs.accept_baseline || false }}
+          ACCEPT_REGRESSION_FLAG: ${{ github.event_name == 'workflow_dispatch' && inputs.accept_baseline && inputs.accept_regression || false }}
+          ACCEPT_OUTPUT_CHANGE_FLAG: ${{ github.event_name == 'workflow_dispatch' && inputs.accept_baseline && inputs.accept_output_change || false }}
         run: |
           set -euo pipefail
           arms="artifacts/instruction-count/arms"
+          budget_file="artifacts/instruction-count/performance-budget.json"
+          budget_proposal="artifacts/instruction-count/performance-budget-proposal.json"
+          budget_args=(--write-budget-proposal "$budget_proposal")
+          if [[ -f "$budget_file" ]]; then
+            budget_args+=(--budget-file "$budget_file")
+          fi
+          if [[ "${ACCEPT_BASELINE_FLAG}" == "true" ]]; then
+            budget_args+=(--allow-provenance-change)
+          fi
+          if [[ "${ACCEPT_REGRESSION_FLAG}" == "true" ]]; then
+            budget_args+=(--accept-regression --prune-scenarios-not-in artifacts/instruction-count/candidate-scenarios.txt)
+          fi
+          if [[ "${ACCEPT_OUTPUT_CHANGE_FLAG}" == "true" ]]; then
+            budget_args+=(--accept-output-change)
+          fi
           dll_name="WallstopStudios.NovaSharp.PerfScenarios.dll"
           baseline_list="artifacts/instruction-count/baseline-scenarios.txt"
           candidate_list="artifacts/instruction-count/candidate-scenarios.txt"
@@ -221,9 +376,17 @@ jobs:
           mapfile -t missing_scenarios < <(LC_ALL=C comm -23 "$baseline_list" "$candidate_list")
           if [[ ${#missing_scenarios[@]} -gt 0 ]]; then
             message="Candidate scenario runner is missing accepted baseline scenarios: ${missing_scenarios[*]}"
-            echo "::error::${message}"
-            printf '# Instruction-count deltas\n\n%s\n' "$message" > artifacts/instruction-deltas.md
-            exit 1
+            if [[ "${ACCEPT_REGRESSION_FLAG}" == "true" ]]; then
+              echo "::warning::Reviewed refresh accepted scenario removal: ${missing_scenarios[*]}"
+            else
+              echo "::error::${message}"
+              printf '# Instruction-count deltas\n\n%s\n' "$message" > artifacts/instruction-deltas.md
+              exit 1
+            fi
+          fi
+          candidate_runs=1
+          if [[ "${ACCEPT_OUTPUT_CHANGE_FLAG}" == "true" ]]; then
+            candidate_runs=4
           fi
           run_report() {
             local output="$1"
@@ -231,9 +394,11 @@ jobs:
             python3 scripts/benchmarks/instruction-deltas.py \
               --arms "$arms" \
               --runs 4 \
-              --candidate-runs 1 \
+              --candidate-runs "$candidate_runs" \
+              --candidate-scenarios-file "$candidate_list" \
               --output "$output" \
               --enforce \
+              "${budget_args[@]}" \
               "$@"
           }
           gate_status=0
@@ -260,8 +425,10 @@ jobs:
             --runs 4 \
             --candidate-runs 1 \
             --scenarios "${new_scenarios[@]}" \
+            --candidate-scenarios-file "$candidate_list" \
             --output artifacts/instruction-deltas-new.md \
             --enforce \
+            "${budget_args[@]}" \
             --null-arm || gate_status=$?
           {
             cat artifacts/instruction-deltas-common.md
@@ -270,6 +437,310 @@ jobs:
             cat artifacts/instruction-deltas-new.md
           } > artifacts/instruction-deltas.md
           exit "$gate_status"
+
+      - name: Run paired timing ratchet
+        id: timing_ratchet
+        if: success()
+        shell: bash
+        env:
+          MODE: ${{ steps.resolve_baseline.outputs.mode }}
+          ACCEPT_PROVENANCE_FLAG: ${{ github.event_name == 'workflow_dispatch' && inputs.accept_baseline || false }}
+          ACCEPT_REGRESSION_FLAG: ${{ github.event_name == 'workflow_dispatch' && inputs.accept_baseline && inputs.accept_regression || false }}
+          ACCEPT_OUTPUT_CHANGE_FLAG: ${{ github.event_name == 'workflow_dispatch' && inputs.accept_baseline && inputs.accept_output_change || false }}
+        run: |
+          set -euo pipefail
+          arms="artifacts/instruction-count/timing-arms"
+          dll_name="WallstopStudios.NovaSharp.PerfScenarios.dll"
+          new_timing_ok=true
+          run_null_arm_validation() {
+            local label="$1"
+            shift
+            local validation_arms="artifacts/instruction-count/timing-${label}-arms"
+            local out_dir="artifacts/timing-${label}"
+            local output="artifacts/timing-${label}.md"
+            rm -rf "$validation_arms"
+            mkdir -p "$validation_arms/A" "$validation_arms/B"
+            cp -R "$arms/B/." "$validation_arms/A/"
+            cp -R "$arms/B/." "$validation_arms/B/"
+            local status=0
+            python3 scripts/benchmarks/ab-arms.py series \
+              --arms "$validation_arms" \
+              --scenarios "$@" \
+              --pairs 12 \
+              --seed "$(( ${GITHUB_RUN_ID:-1} + 1 ))" \
+              --out-dir "$out_dir" \
+              --output "$output" \
+              --max-regression 0.10 \
+              --confidence 0.99 \
+              --timing-iterations \
+              --null-arm || status=$?
+            new_timing_ok="$(python3 - "$status" "${output%.md}.json" <<'PY'
+          import json
+          import pathlib
+          import sys
+          status = int(sys.argv[1])
+          report = pathlib.Path(sys.argv[2])
+          if status != 0 or not report.exists():
+              print("false")
+          else:
+              rows = json.loads(report.read_text(encoding="utf-8")).get("scenarios", [])
+              print("true" if rows and all(row.get("verdict") == "pass" for row in rows) else "false")
+          PY
+          )"
+            if [[ "$new_timing_ok" != "true" ]]; then
+              echo "::warning::Candidate null-arm validation for ${label} did not pass; the timing reference will not advance automatically."
+            fi
+            if [[ $status -ne 0 ]]; then
+              echo "::error::Candidate null-arm validation for ${label} failed with exit status ${status}; inspect ${output}."
+              exit "$status"
+            fi
+          }
+          if [[ -f "$arms/SKIP" ]]; then
+            if [[ "${ACCEPT_PROVENANCE_FLAG}" == "true" && "${MODE}" == "baseline" ]]; then
+              mapfile -t skip_scenarios < <(dotnet "$arms/B/$dll_name" --list | LC_ALL=C sort -u)
+              if [[ ${#skip_scenarios[@]} -eq 0 ]]; then
+                echo "::error::Candidate runner reported no scenarios for reviewed timing refresh validation."
+                exit 1
+              fi
+              run_null_arm_validation skip-refresh "${skip_scenarios[@]}"
+              echo "timing_new_ok=${new_timing_ok}" >> "$GITHUB_OUTPUT"
+              if [[ "$new_timing_ok" != "true" ]]; then
+                echo "::error::Reviewed timing refresh requires every candidate scenario to pass null-arm resolution."
+                exit 1
+              fi
+              echo "::warning::Paired timing comparison skipped because the pinned timing reference requires a different SDK; candidate null-arm validation completed for the reviewed refresh."
+              exit 0
+            fi
+            echo "::error::Paired timing gate cannot compare because the pinned timing reference requires a different SDK; rerun workflow_dispatch with accept_baseline=true to validate and replace it."
+            exit 1
+          fi
+          scenarios=()
+          new_scenarios=()
+          extra=()
+          if [[ "${ACCEPT_REGRESSION_FLAG}" == "true" ]]; then
+            extra+=(--accept-regression)
+          fi
+          if [[ "${ACCEPT_OUTPUT_CHANGE_FLAG}" == "true" ]]; then
+            extra+=(--changing)
+          fi
+          if [[ -f "$arms/NULL" ]]; then
+            extra+=(--null-arm)
+            mapfile -t scenarios < <(dotnet "$arms/B/$dll_name" --list | LC_ALL=C sort -u)
+          else
+            baseline_list="artifacts/instruction-count/timing-baseline-scenarios.txt"
+            candidate_list="artifacts/instruction-count/timing-candidate-scenarios.txt"
+            dotnet "$arms/A/$dll_name" --list | LC_ALL=C sort -u > "$baseline_list"
+            dotnet "$arms/B/$dll_name" --list | LC_ALL=C sort -u > "$candidate_list"
+            mapfile -t scenarios < <(LC_ALL=C comm -12 "$baseline_list" "$candidate_list")
+            mapfile -t new_scenarios < <(LC_ALL=C comm -13 "$baseline_list" "$candidate_list")
+            if [[ ${#scenarios[@]} -eq 0 ]]; then
+              if [[ "${ACCEPT_PROVENANCE_FLAG}" == "true" && "${MODE}" == "baseline" ]]; then
+                if [[ ${#new_scenarios[@]} -gt 0 ]]; then
+                  run_null_arm_validation unshared-refresh "${new_scenarios[@]}"
+                else
+                  new_timing_ok=true
+                fi
+                echo "timing_new_ok=${new_timing_ok}" >> "$GITHUB_OUTPUT"
+                if [[ "$new_timing_ok" != "true" ]]; then
+                  echo "::error::Reviewed timing refresh requires new scenarios to pass null-arm resolution."
+                  exit 1
+                fi
+                echo "::warning::No shared scenarios exist between the saved timing arms; candidate null-arm validation completed for the reviewed refresh."
+                exit 0
+              fi
+              echo "::error::No shared scenarios exist between the saved timing arms; rerun workflow_dispatch with accept_baseline=true to validate new scenarios and replace the timing reference."
+              exit 1
+            fi
+            timing_probe="artifacts/instruction-count/timing-baseline-probe.json"
+            dotnet "$arms/A/$dll_name" --scenario "${scenarios[0]}" --out "$timing_probe"
+            baseline_schema="$(python3 - "$timing_probe" <<'PY'
+          import json
+          import sys
+          print(json.load(open(sys.argv[1], encoding="utf-8")).get("resultSchema", ""))
+          PY
+          )"
+            if [[ "$baseline_schema" != "2" ]]; then
+              if [[ "${ACCEPT_PROVENANCE_FLAG}" == "true" && "${MODE}" == "baseline" ]]; then
+                legacy_scenarios=("${scenarios[@]}" "${new_scenarios[@]}")
+                run_null_arm_validation legacy-refresh "${legacy_scenarios[@]}"
+                echo "timing_new_ok=${new_timing_ok}" >> "$GITHUB_OUTPUT"
+                if [[ "$new_timing_ok" != "true" ]]; then
+                  echo "::error::Reviewed timing refresh requires every candidate scenario to pass null-arm resolution."
+                  exit 1
+                fi
+                echo "::warning::Accepted timing reference predates provenance schema 2; candidate null-arm validation completed for the reviewed refresh."
+                exit 0
+              fi
+              echo "::error::Accepted timing reference predates provenance schema 2; rerun workflow_dispatch with accept_baseline=true to validate candidate scenarios and replace it."
+              exit 1
+            fi
+          fi
+          timing_status=0
+          python3 scripts/benchmarks/ab-arms.py series \
+            --arms "$arms" \
+            --scenarios "${scenarios[@]}" \
+            --pairs 12 \
+            --seed "${GITHUB_RUN_ID:-1}" \
+            --out-dir artifacts/timing-ratchet \
+            --output artifacts/timing-ratchet.md \
+            --max-regression 0.10 \
+            --confidence 0.99 \
+            --timing-iterations \
+            "${extra[@]}" || timing_status=$?
+          bootstrap_timing_ok="$(python3 - "$timing_status" <<'PY'
+          import json
+          import pathlib
+          import sys
+          status = int(sys.argv[1])
+          report = pathlib.Path("artifacts/timing-ratchet.json")
+          if status != 0 or not report.exists():
+              print("false")
+          else:
+              rows = json.loads(report.read_text(encoding="utf-8")).get("scenarios", [])
+              print("true" if rows and all(row.get("verdict") == "pass" for row in rows) else "false")
+          PY
+          )"
+          echo "timing_bootstrap_ok=${bootstrap_timing_ok}" >> "$GITHUB_OUTPUT"
+          if [[ $timing_status -ne 0 && ( "${ACCEPT_PROVENANCE_FLAG}" == "true" || "${ACCEPT_REGRESSION_FLAG}" == "true" ) ]]; then
+            disallowed_timing="$(python3 - <<'PY'
+          import json
+          import os
+          import pathlib
+          report = pathlib.Path("artifacts/timing-ratchet.json")
+          if not report.exists():
+              print(1)
+          else:
+              data = json.loads(report.read_text(encoding="utf-8"))
+              accept_regression = os.environ.get("ACCEPT_REGRESSION_FLAG") == "true"
+              disallowed = 0
+              for row in data.get("scenarios", []):
+                  verdict = row.get("verdict", "")
+                  detail = row.get("detail", "")
+                  if verdict == "error":
+                      disallowed += 1
+                  elif verdict == "regression" and not accept_regression:
+                      disallowed += 1
+                  elif verdict == "refused" and detail not in (
+                      "refused: workload hashes differ between arms",
+                      "refused: runtime versions differ between arms",
+                  ):
+                      disallowed += 1
+                  elif verdict not in (
+                      "pass",
+                      "improvement",
+                      "inconclusive",
+                      "regression",
+                      "refused",
+                  ):
+                      disallowed += 1
+              print(disallowed)
+          PY
+          )"
+            if [[ "$disallowed_timing" == "0" ]]; then
+              echo "::warning::Reviewed regression refresh accepted incompatible timing comparisons; the next scheduled run gates against the refreshed baseline."
+              timing_status=0
+            fi
+          fi
+          python3 - <<'PY'
+          import json
+          import pathlib
+          report = pathlib.Path("artifacts/timing-ratchet.json")
+          if report.exists():
+              data = json.loads(report.read_text(encoding="utf-8"))
+              for row in data.get("scenarios", []):
+                  if row.get("verdict") in ("inconclusive", "error"):
+                      print(f"::warning title=Timing {row['verdict']}::{row['scenario']}: {row.get('detail', row.get('error', ''))}")
+          PY
+          if [[ ! -f "$arms/NULL" && ${#new_scenarios[@]} -gt 0 ]]; then
+            run_null_arm_validation new-scenarios "${new_scenarios[@]}"
+          fi
+          echo "timing_new_ok=${new_timing_ok}" >> "$GITHUB_OUTPUT"
+          if [[ "${ACCEPT_PROVENANCE_FLAG}" == "true" && "$new_timing_ok" != "true" ]]; then
+            echo "::error::Reviewed timing refresh requires all new timing scenarios to pass candidate null-arm resolution."
+            exit 1
+          fi
+          if [[ $timing_status -eq 0 && ! -f "$arms/NULL" ]]; then
+            advance_reference="$(python3 - "$new_timing_ok" "${new_scenarios[@]}" <<'PY'
+          import json
+          import pathlib
+          import sys
+          new_timing_ok = sys.argv[1] == "true"
+          new_scenarios = sys.argv[2:]
+          report = pathlib.Path("artifacts/timing-ratchet.json")
+          if not report.exists():
+              print("false")
+          else:
+              rows = json.loads(report.read_text(encoding="utf-8")).get("scenarios", [])
+              if not rows:
+                  print("false")
+              else:
+                  no_slower = all(
+                      row.get("upper", 2.0) <= 1.0
+                      and row.get("verdict") in ("pass", "improvement")
+                      for row in rows
+                  )
+                  all_improved = all(row.get("verdict") == "improvement" for row in rows)
+                  new_ok = bool(new_scenarios) and new_timing_ok
+                  print("true" if no_slower and new_timing_ok and (all_improved or new_ok) else "false")
+          PY
+          )"
+            echo "advance_reference=${advance_reference}" >> "$GITHUB_OUTPUT"
+          fi
+          exit "$timing_status"
+
+      - name: Calibrate timing noise floor with a null arm
+        if: success() && steps.resolve_baseline.outputs.mode != 'null-arm'
+        shell: bash
+        run: |
+          set -euo pipefail
+          source_arms="artifacts/instruction-count/arms"
+          null_arms="artifacts/instruction-count/null-arms"
+          rm -rf "$null_arms"
+          mkdir -p "$null_arms/A" "$null_arms/B"
+          cp -R "$source_arms/B/." "$null_arms/A/"
+          cp -R "$source_arms/B/." "$null_arms/B/"
+          dll_name="WallstopStudios.NovaSharp.PerfScenarios.dll"
+          mapfile -t available_scenarios < <(dotnet "$source_arms/B/$dll_name" --list | LC_ALL=C sort -u)
+          null_scenarios=()
+          for name in ExecIncr OneResultCall NBody TableIntFillIter; do
+            if printf '%s\n' "${available_scenarios[@]}" | grep -Fx "$name" >/dev/null; then
+              null_scenarios+=("$name")
+            fi
+          done
+          if [[ ${#null_scenarios[@]} -eq 0 ]]; then
+            null_scenarios=("${available_scenarios[@]:0:4}")
+          fi
+          if [[ ${#null_scenarios[@]} -eq 0 ]]; then
+            echo "::error::Candidate runner reported no scenarios for timing calibration."
+            exit 1
+          fi
+          null_status=0
+          python3 scripts/benchmarks/ab-arms.py series \
+            --arms "$null_arms" \
+            --scenarios "${null_scenarios[@]}" \
+            --pairs 12 \
+            --seed "${GITHUB_RUN_ID:-1}" \
+            --out-dir artifacts/timing-null-arm \
+            --output artifacts/timing-null-arm.md \
+            --max-regression 0.10 \
+            --confidence 0.99 \
+            --timing-iterations \
+            --null-arm || null_status=$?
+          python3 - <<'PY'
+          import json
+          import pathlib
+          report = pathlib.Path("artifacts/timing-null-arm.json")
+          if report.exists():
+              data = json.loads(report.read_text(encoding="utf-8"))
+              for row in data.get("scenarios", []):
+                  if row.get("verdict") != "pass":
+                      print(f"::warning title=Timing null arm resolution::{row['scenario']}: {row.get('detail', row.get('error', ''))}")
+          PY
+          # An unresolved null arm is diagnostic and returns zero; refusals and harness errors fail.
+          if [[ $null_status -ne 0 ]]; then
+            echo "::error::Timing null-arm calibration failed with exit status ${null_status}; inspect artifacts/timing-null-arm.md."
+            exit "$null_status"
+          fi
 
       - name: Record accepted main baseline
         if: >-
@@ -282,6 +753,58 @@ jobs:
           set -euo pipefail
           git push origin HEAD:refs/heads/instruction-count-baseline
 
+      - name: Record accepted timing reference
+        if: >-
+          success() && github.ref == 'refs/heads/main' &&
+          (
+            (github.event_name == 'schedule' &&
+              (
+                (steps.resolve_baseline.outputs.timing_sha == '' &&
+                 steps.timing_ratchet.outputs.timing_bootstrap_ok == 'true') ||
+                (steps.resolve_baseline.outputs.timing_sha != '' &&
+                 steps.timing_ratchet.outputs.advance_reference == 'true')
+              )) ||
+            (github.event_name == 'workflow_dispatch' && inputs.accept_baseline &&
+            steps.resolve_baseline.outputs.mode == 'baseline' &&
+            (steps.resolve_baseline.outputs.timing_sha != '' ||
+             steps.timing_ratchet.outputs.timing_bootstrap_ok == 'true') &&
+            steps.timing_ratchet.outputs.timing_new_ok == 'true')
+          )
+        shell: bash
+        run: |
+          set -euo pipefail
+          git push origin HEAD:refs/heads/performance-timing-baseline
+
+      - name: Publish accepted monotonic performance budget
+        if: >-
+          success() && github.ref == 'refs/heads/main' &&
+          (github.event_name == 'schedule' ||
+          (github.event_name == 'workflow_dispatch' && inputs.accept_baseline &&
+          steps.resolve_baseline.outputs.mode == 'baseline'))
+        shell: bash
+        env:
+          BUDGET_PARENT_SHA: ${{ steps.resolve_baseline.outputs.budget_parent_sha }}
+        run: |
+          set -euo pipefail
+          proposal="artifacts/instruction-count/performance-budget-proposal.json"
+          if [[ ! -f "$proposal" ]]; then
+            echo "::error::Accepted run did not produce ${proposal}."
+            exit 1
+          fi
+          blob="$(git hash-object -w "$proposal")"
+          tree="$(printf '100644 blob %s\tperformance-budget.json\n' "$blob" | git mktree)"
+          if [[ -n "${BUDGET_PARENT_SHA}" && "$(git rev-parse "${BUDGET_PARENT_SHA}^{tree}")" == "$tree" ]]; then
+            echo "Performance budget is unchanged."
+            exit 0
+          fi
+          commit_args=()
+          if [[ -n "${BUDGET_PARENT_SHA}" ]]; then
+            commit_args+=(-p "$BUDGET_PARENT_SHA")
+          fi
+          commit="$(printf 'Update monotonic performance budget\n' | git -c user.name='github-actions[bot]' -c user.email='github-actions[bot]@users.noreply.github.com' commit-tree "$tree" "${commit_args[@]}")"
+          git push origin "${commit}:refs/heads/performance-budget-baseline"
+          echo "Published performance budget commit ${commit}."
+
       - name: Upload instruction delta artifacts
         if: always()
         uses: actions/upload-artifact@v7
@@ -291,6 +814,14 @@ jobs:
             artifacts/instruction-deltas.md
             artifacts/instruction-deltas-common.md
             artifacts/instruction-deltas-new.md
+            artifacts/timing-ratchet.md
+            artifacts/timing-ratchet.json
+            artifacts/timing-new-scenarios.md
+            artifacts/timing-new-scenarios.json
+            artifacts/timing-null-arm.md
+            artifacts/timing-null-arm.json
+            artifacts/instruction-count/performance-budget.json
+            artifacts/instruction-count/performance-budget-proposal.json
             artifacts/instruction-count/profiles/
           if-no-files-found: warn
           retention-days: 14

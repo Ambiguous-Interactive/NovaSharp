@@ -56,13 +56,41 @@ Measured on 2026-12-14 and refreshed on 2026-12-20 after the excluded-noise gate
   `NOISY` instead of widening that allowance. Null-arm
   runs keep the stability gates and fail `NOISY` when the candidate differs
   beyond the allowed spread.
-- Scenario result JSON is hashed with timing keys stripped; differing digests
-  reject the comparison before the instruction gate is read. The same result
-  carries `allocatedBytes`, a deterministic `GC.GetAllocatedBytesForCurrentThread()`
-  delta around the timed loop: candidates above the baseline by more than
-  `max(64 B, 0.1%)` fail as `REGRESSION`, while runs whose accepted baseline
-  predates the field report `n/a` until the baseline advances. This allocation
-  ratchet is independent of hosted-runner VM speed and load.
+- Scenario result JSON is hashed with timing and allocation keys stripped;
+  differing digests reject the comparison before the instruction gate is read.
+  The same result carries `allocatedBytes`, a deterministic
+  `GC.GetAllocatedBytesForCurrentThread()` delta around the timed loop, plus the
+  scenario `workloadHash`, result schema, runtime version, framework description,
+  process architecture, and runtime identifier. Candidates above the baseline by
+  more than `max(64 B, 0.1%)` fail as `REGRESSION`, while runs whose accepted
+  baseline predates the field report `n/a` until the baseline advances. This
+  allocation ratchet is independent of hosted-runner VM speed and load.
+- The durable `performance-budget-baseline` branch stores monotonic per-scenario
+  quiet/total/native instruction caps and allocation caps together with
+  per-scenario protocol provenance, runtime provenance, workload hash, and the fixed
+  excluded-method set used for the quiet sum. The fixed exclusion set keeps the
+  quiet cap comparable when a later run's noise mask changes, and the quiet cap
+  is enforced independently of total instructions so a hot-subset regression
+  cannot hide behind savings elsewhere. The workload hash includes the scenario
+  driver's compiled IL, exception-handler metadata, iterator/async state-machine
+  bodies, and referenced static initializers as well as its Lua source/constants,
+  every accepted budget entry
+  must carry a nonnegative
+  allocation cap, and a new scenario must report a valid allocation measurement
+  before budget initialization. A passing main run
+  may tighten a cap, but never raise it: repeated sub-tolerance increases keep
+  accumulating against the same accepted cap until the gate fails. A changed
+  runtime or workload fails closed and requires a reviewed manual refresh; a
+  reviewed provenance refresh still enforces existing caps, a consistent output
+  change additionally requires `accept_output_change=true`, and raising a cap
+  or retiring a budgeted scenario requires `accept_regression=true` on a manual
+  main dispatch. Changing the measurement protocol requires observing every
+  budgeted scenario before the global protocol advances. An intentional PR
+  allocation regression or scenario removal can pass the PR allocation job only
+  with the reviewed `performance-budget-refresh` label; it is reported as an
+  override warning and still requires the post-merge manual budget refresh.
+  Missing or invalid measurements and partial protocol refreshes remain hard
+  failures even with an approved refresh.
 
 ```bash
 dotnet build src/tooling/WallstopStudios.NovaSharp.PerfScenarios/WallstopStudios.NovaSharp.PerfScenarios.csproj -c Release
@@ -145,11 +173,71 @@ With a worst observed quiet spread of 0.0014%, the deterministic lane gates at:
   or less; 1.3002% at the documented 0.8002% spread), covering changes outside
   JIT-attributed methods, and refuses native baselines whose spread exceeds
   1.00%.
-- **Allocation gate:** candidate `allocatedBytes` may exceed the baseline by at
-  most `max(64 B, 0.1%)`. Hosted-runner wall-clock NovaSharp/NLua ratios varied
-  by up to 37% across identical-code captures from different runners, so the
-  durable self-ratchet is the deterministic instruction and allocation pair
-  rather than historical wall-clock ratios.
+- **Allocation gate:** candidate `allocatedBytes` may exceed the baseline and
+  monotonic allocation budget by at most `max(64 B, 0.1%)`. The same budget is
+  enforced on PRs by the fast no-callgrind `check-allocation-budget.py` job and
+  on the scheduled lane, so a PR allocation regression does not need to wait for
+  the nightly run.
+- **Paired timing gate:** hosted-runner wall-clock NovaSharp/NLua ratios varied
+  by up to 37% across identical-code captures from different runners, so
+  cross-run Phase A0 timing ratios are informational. The scheduled lane instead
+  measures saved base/candidate binaries on the same VM with balanced randomized
+  AB/BA pairs, scores scenario time, and gates only when the 99% family-wise
+  simultaneous exact distribution-free median interval proves a slowdown above
+  the 10% margin.
+  It reports the interval and prints an inconclusive warning when the host
+  cannot resolve the margin; it also runs a null arm in the same job to
+  calibrate the host's resolvable minimum detectable effect. Small changes
+  remain owned by the deterministic instruction and allocation ratchet.
+
+## Paired timing lane
+
+The scheduled instruction workflow builds the candidate and a pinned timing
+reference from the durable `performance-timing-baseline` branch for a paired
+wall-clock comparison on one runner. Passing scheduled runs do not advance that
+reference when any shared scenario is slower; it moves only on bootstrap when
+every candidate null-arm scenario resolves the margin, when the whole family is
+a proven improvement, when a newly added scenario passes its candidate null-arm
+resolution check and every shared scenario is no slower, or on an explicit
+reviewed `accept_baseline` refresh. An incompatible SDK or pre-schema-2
+reference fails the scheduled timing gate closed until a reviewed refresh
+validates any new scenarios and replaces it, so timing regressions cannot be
+silently skipped. Successive sub-margin slowdowns therefore cannot accumulate
+into a large hidden regression. Each shared scenario runs
+twelve adjacent AB/BA pairs (auto-scaled if the family-wise confidence needs
+more) with shuffled balanced orientation; the harness holds an advisory heavy
+lock, disables tiering/PGO, warms the runner, checks `FullOpts` JIT summaries,
+verifies matching output digests, workload hashes, and runtime versions, and
+records scenario time separately from process startup. Stable workload-hash or
+runtime differences between arms are reviewable provenance mismatches only
+under an explicit acceptance refresh; missing or within-arm-inconsistent
+metadata is always refused. It reports
+the median B/A pair ratio and exact simultaneous distribution-free sign-order
+confidence intervals (99% Bonferroni family-wise across scenarios in CI, with
+95% available for local use); the bounds are derived from the binomial sign
+distribution rather than a bootstrap assumption, with the tail error split so
+the reported interval and MDE share the stated joint coverage. A result is
+`regression` only when the lower bound exceeds a 10% slowdown, `pass` when the
+upper bound is inside that margin, `improvement` when the upper bound is below
+parity, and `inconclusive` when the interval crosses the margin or the sample
+cannot support the requested confidence. The workflow turns
+inconclusive results into warnings instead of false passes; deterministic
+instruction and allocation budgets remain the authoritative gate for small
+changes. The exact bounds treat the randomized adjacent pairs as exchangeable,
+independent replicates: pairing cancels arm-common host load, randomized
+orientation balances within-pair drift, and busy/CPU flags discard disturbed
+rounds. A persistent arm-specific bias is indistinguishable from a true
+slowdown and remains outside the timing lane's resolution.
+
+A null arm (the candidate build copied into both A and B) runs in the same job
+for four representative scenarios and records the host's resolvable minimum
+detectable effect alongside the same confidence interval. If the null arm
+cannot resolve the 10% margin, the workflow emits a resolution warning so
+reviewers know the timing result is advisory while harness refusals and errors
+fail the job; deterministic instruction and allocation budgets remain
+authoritative. `--fail-inconclusive` is available for
+hosts that have demonstrated the required resolution, but ordinary hosted VM
+runs keep proven regressions blocking and inconclusive intervals advisory.
 
 ## Positive control: deliberate regression
 
@@ -165,3 +253,19 @@ expected:
 
 The temporary probe was removed before committing; the committed runner and
 null arm above are the clean source of record.
+
+The harness now carries three automated positive controls:
+
+- `performance-budget.py --self-test` proves instruction and allocation budget
+  increases fail, better runs tighten, worse within-tolerance runs leave the
+  budget unchanged, and changed provenance requires explicit refresh.
+- `check-allocation-budget.py --canary-test` runs `ExecIncr` normal and with a
+  real `--canary allocations` injection (+1 KiB per iteration via the same
+  `GC.GetAllocatedBytesForCurrentThread` path and budget evaluator) and fails if
+  the `max(64 B, 0.1%)` allocation rule misses it. The `Instruction Count`
+  workflow runs this live canary on every scheduled run.
+- `ab-arms.py --self-test` covers the statistical rule with synthetic null-arm,
+  proven-regression, noisy-inconclusive, workload/runtime mismatch, and balanced
+  randomization cases. `PerfScenarios --canary instructions|time` provides the
+  matching live injection for manual end-to-end verification of the instruction
+  and timing lanes without changing the output digest.

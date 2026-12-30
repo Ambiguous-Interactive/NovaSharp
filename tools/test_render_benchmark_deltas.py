@@ -188,6 +188,7 @@ class RenderBenchmarkDeltasTests(unittest.TestCase):
         phase_baseline: Path | None = None,
         write_phase_baseline: Path | None = None,
         enforce_phase_gates: bool = False,
+        enforce_phase_timing_gates: bool = False,
     ) -> subprocess.CompletedProcess[str]:
         args = [
             "python3",
@@ -230,6 +231,8 @@ class RenderBenchmarkDeltasTests(unittest.TestCase):
             )
         if enforce_phase_gates:
             args.append("--enforce-phase-gates")
+        if enforce_phase_timing_gates:
+            args.append("--enforce-phase-timing-gates")
 
         return subprocess.run(
             args,
@@ -538,6 +541,8 @@ class RenderBenchmarkDeltasTests(unittest.TestCase):
         self.assertEqual(1, result.returncode)
         self.assertIn("phase_gate_failures=1", result.stdout)
         self.assertIn("error=phase gate failures: 1", result.stderr)
+        report = self.output.read_text(encoding="utf-8")
+        self.assertIn("Phase A0 enforced gate failures: 1", report)
         self.assertIn(
             "NovaSharp allocation increased from 80 B to 81 B (+1 B; allowed 0 B).",
             self.output.read_text(encoding="utf-8"),
@@ -546,6 +551,35 @@ class RenderBenchmarkDeltasTests(unittest.TestCase):
             "| NumericLoops | Execute | NovaSharp B/op | NovaSharp allocation increased from 80 B to 81 B (+1 B; allowed 0 B). |",
             self.output.read_text(encoding="utf-8"),
         )
+
+    def test_phase_gate_reports_detected_and_enforced_counts_separately(self) -> None:
+        phase_baseline = self.work_dir / "phase-a0-baseline.json"
+        self.write_report(
+            self.comparison_root,
+            "LuaPerformanceBenchmarks",
+            [
+                self.comparison_benchmark("NovaSharp Execute", 100, 120, 80),
+                self.comparison_benchmark("NLua Execute", 50, 60, 24),
+            ],
+        )
+        self.assertEqual(0, self.run_script(write_phase_baseline=phase_baseline).returncode)
+        self.write_report(
+            self.comparison_root,
+            "LuaPerformanceBenchmarks",
+            [
+                self.comparison_benchmark("NovaSharp Execute", 100, 120, 81),
+                self.comparison_benchmark("NLua Execute", 50, 60, 24),
+            ],
+        )
+
+        result = self.run_script(phase_baseline=phase_baseline)
+
+        self.assertEqual(0, result.returncode)
+        self.assertIn("phase_gate_failures=0", result.stdout)
+        self.assertIn("phase_gate_detected_failures=1", result.stdout)
+        report = self.output.read_text(encoding="utf-8")
+        self.assertIn("Phase A0 detected allocation/shape failures: 1", report)
+        self.assertIn("Phase A0 enforced gate failures: 0", report)
 
     def test_phase_gate_allows_large_row_allocation_noise(self) -> None:
         phase_baseline = self.work_dir / "phase-a0-baseline.json"
@@ -617,7 +651,22 @@ class RenderBenchmarkDeltasTests(unittest.TestCase):
             ],
         )
 
-        result = self.run_script(phase_baseline=phase_baseline, enforce_phase_gates=True)
+        default_result = self.run_script(
+            phase_baseline=phase_baseline, enforce_phase_gates=True
+        )
+        self.assertEqual(0, default_result.returncode)
+        self.assertIn("phase_gate_failures=0", default_result.stdout)
+        self.assertIn("phase_timing_signals=1", default_result.stdout)
+        self.assertIn(
+            "NovaSharp/NLua mean ratio regressed from 2.000x to 5.000x (+150.00%).",
+            self.output.read_text(encoding="utf-8"),
+        )
+
+        result = self.run_script(
+            phase_baseline=phase_baseline,
+            enforce_phase_gates=True,
+            enforce_phase_timing_gates=True,
+        )
 
         self.assertEqual(1, result.returncode)
         self.assertIn("phase_gate_failures=1", result.stdout)
@@ -729,6 +778,89 @@ class RenderBenchmarkDeltasTests(unittest.TestCase):
             "Current comparison row is missing NLua",
             self.output.read_text(encoding="utf-8"),
         )
+
+    def test_phase_gate_fails_when_both_rows_omit_nlua(self) -> None:
+        phase_baseline = self.work_dir / "phase-a0-baseline.json"
+        self.write_report(
+            self.comparison_root,
+            "LuaPerformanceBenchmarks",
+            [
+                self.comparison_benchmark("NovaSharp Execute", 100, 120, 80),
+                self.comparison_benchmark("MoonSharp Execute", 90, 110, 40),
+            ],
+        )
+        self.assertEqual(0, self.run_script(write_phase_baseline=phase_baseline).returncode)
+
+        result = self.run_script(phase_baseline=phase_baseline, enforce_phase_gates=True)
+
+        self.assertEqual(1, result.returncode)
+        self.assertIn("phase_gate_failures=1", result.stdout)
+        self.assertIn(
+            "Both the current comparison row and phase baseline row are missing NLua",
+            self.output.read_text(encoding="utf-8"),
+        )
+
+    def test_phase_timing_flag_alone_enforces_shape_gate(self) -> None:
+        phase_baseline = self.work_dir / "phase-a0-baseline.json"
+        self.write_report(
+            self.comparison_root,
+            "LuaPerformanceBenchmarks",
+            [
+                self.comparison_benchmark("NovaSharp Execute", 100, 100, 80),
+                self.comparison_benchmark("NLua Execute", 50, 50, 24),
+            ],
+        )
+        self.assertEqual(0, self.run_script(write_phase_baseline=phase_baseline).returncode)
+        self.write_report(
+            self.comparison_root,
+            "LuaPerformanceBenchmarks",
+            [self.comparison_benchmark("NovaSharp Execute", 100, 100, 80)],
+        )
+
+        result = self.run_script(
+            phase_baseline=phase_baseline,
+            enforce_phase_timing_gates=True,
+        )
+
+        self.assertEqual(1, result.returncode)
+        self.assertIn("phase_gate_failures=1", result.stdout)
+        self.assertIn("error=phase gate failures: 1", result.stderr)
+        self.assertIn(
+            "Current comparison row is missing NLua",
+            self.output.read_text(encoding="utf-8"),
+        )
+
+    def test_phase_timing_flag_alone_enforces_timing(self) -> None:
+        phase_baseline = self.work_dir / "phase-a0-baseline.json"
+        self.write_report(
+            self.comparison_root,
+            "LuaPerformanceBenchmarks",
+            [
+                self.comparison_benchmark("NovaSharp Execute", 100, 100, 80),
+                self.comparison_benchmark("NLua Execute", 50, 50, 24),
+            ],
+        )
+        self.assertEqual(0, self.run_script(write_phase_baseline=phase_baseline).returncode)
+        self.write_report(
+            self.comparison_root,
+            "LuaPerformanceBenchmarks",
+            [
+                self.comparison_benchmark("NovaSharp Execute", 250, 100, 80),
+                self.comparison_benchmark("NLua Execute", 50, 50, 24),
+            ],
+        )
+
+        result = self.run_script(
+            phase_baseline=phase_baseline,
+            enforce_phase_timing_gates=True,
+        )
+
+        self.assertEqual(1, result.returncode)
+        self.assertIn("phase_gate_failures=1", result.stdout)
+        self.assertIn("error=phase gate failures: 1", result.stderr)
+        report = self.output.read_text(encoding="utf-8")
+        self.assertIn("Phase A0 enforced gate failures: 1", report)
+        self.assertIn("Cross-run timing ratio regressions (enforced", report)
 
 
 if __name__ == "__main__":

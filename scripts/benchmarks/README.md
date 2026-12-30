@@ -177,7 +177,7 @@ python3 scripts/benchmarks/render-benchmark-deltas.py \
 
 Use `--enforce-phase-gates` only after the baseline was produced from a representative run and reviewed. The checked-in Phase A0 baseline should come from GitHub Actions benchmark artifacts, or a runner that intentionally matches the CI environment, because the hard gate checks same-run NovaSharp/NLua mean and P95 catastrophic regression with a 100% default tolerance only when NovaSharp's own timing metric also crosses that tolerance, and checks NovaSharp allocated B/op regression with a small runner-noise tolerance against the checked-in phase baseline. Precise ratio changes remain visible in the scoreboard for review. Reference `lua` CLI rows remain wall-time-only context and are excluded from allocation gates.
 
-When a passing main-branch benchmark run improves rows on a hosted runner, download that run's `benchmark-results` artifact and refresh the checked-in baseline from its extracted `artifacts/benchmarkdotnet/comparison-download` tree with the same `--write-phase-baseline` invocation; rerun with `--enforce-phase-gates` against the refreshed file and review the delta before committing. Hosted-runner wall-clock timing is gated with tolerances because VM speed and load vary; deterministic hot-path instructions are ratcheted separately by the callgrind lane and its durable `instruction-count-baseline` branch. When that lane gains a scenario the accepted baseline predates, the workflow keeps shared scenarios gated, runs the new scenarios through a marked null-arm stability check, and advances the accepted baseline after the passing run so the next run gates the full scenario set.
+When a passing main-branch benchmark run improves rows on a hosted runner, download that run's `benchmark-results` artifact and refresh the checked-in baseline from its extracted `artifacts/benchmarkdotnet/comparison-download` tree with the same `--write-phase-baseline` invocation; rerun with `--enforce-phase-gates` against the refreshed file and review the delta before committing. `--enforce-phase-gates` enforces NovaSharp allocated B/op regressions; cross-run NovaSharp/NLua timing ratios are rendered as informational signals because hosted runner VM speed and load vary. `--enforce-phase-timing-gates` is available for manual forensic runs and also enforces the phase allocation/shape gates, but CI uses the paired same-runner timing ratchet instead. Deterministic hot-path instructions and allocations are ratcheted separately by the callgrind lane and its durable `instruction-count-baseline` and `performance-budget-baseline` branches. When that lane gains a scenario the accepted baseline predates, the workflow keeps shared scenarios gated, runs the new scenarios through a marked null-arm stability check, and advances the accepted baseline after the passing run so the next run gates the full scenario set.
 
 The comparison suite's `Compile` rows create a fresh runtime state for each engine before loading the scenario. `Execute` rows use each engine's prepared public execution surface to reflect the host API NovaSharp is trying to compete with; add a separate normalized-result-read suite before treating return-materialization cost as isolated interpreter cost.
 
@@ -211,9 +211,10 @@ is the deterministic scenario runner. It exercises twelve hot paths fixed on Lua
 - `TableChurn`: the comparison suite's `table.insert`/`table.remove` sequence churn workload.
 - `ClrInterop`: CLR-to-Lua two-argument calls plus Lua-to-CLR callback calls through the public facade.
 
-The runner writes a stable result JSON used for output-digest checks; its
-`elapsedMilliseconds` and `allocatedBytes` fields are stripped before comparing
-result digests. `allocatedBytes` is the deterministic
+The runner writes a stable result JSON used for output-digest checks, including
+a `workloadHash` that covers the scenario source, constants, iteration count, and
+compiled scenario-driver IL. Its `elapsedMilliseconds`, `allocatedBytes`, and
+provenance metadata are stripped before comparing functional result digests. `allocatedBytes` is the deterministic
 `GC.GetAllocatedBytesForCurrentThread()` delta over the timed loop, so the
 harness can ratchet allocations across hosts without depending on wall clock.
 
@@ -255,27 +256,46 @@ python3 scripts/benchmarks/count-instructions.py quiet-sum \
 
 ### `ab-arms.py`
 
-Wall-clock saved-binary A/B harness. Put arm A and arm B build output folders
-containing `WallstopStudios.NovaSharp.PerfScenarios.dll` under `<arms>/A/` and
-`<arms>/B/` before measuring; copy the same build into both for a null arm. It
-alternates runs, holds an advisory lock in the system temp directory
-(`/tmp/novasharp-heavy.lock` on Linux), samples host busy share over each child
-run net of the child's own CPU, guards per-arm CPU outliers, disables tiering
-and PGO, passes the runner's `--warmup` flag, verifies each run's JIT summary has
-`FullOpts` rows and no bare `MinOpts` fallback, scores the runner's scenario
-`elapsedMilliseconds` (retaining process wall time for load diagnostics), checks
-output digests with timing keys stripped, and applies the minimum/median
-agreement and reversed-order rules. Run
-`python3 scripts/benchmarks/ab-arms.py --self-test` for the rule cases.
+Paired, randomized wall-clock saved-binary A/B harness. Put arm A and arm B
+build output folders containing `WallstopStudios.NovaSharp.PerfScenarios.dll`
+under `<arms>/A/` and `<arms>/B/` before measuring; copy the same build into both
+for a null arm. Each pair runs A and B adjacent in time; `--pairs` with a seed
+shuffles balanced AB/BA orientations when `--order` is omitted. It holds an
+advisory lock in the system temp directory (`/tmp/novasharp-heavy.lock` on
+Linux), samples host busy share over each child run net of the child's own CPU,
+guards per-arm CPU outliers, disables tiering and PGO, passes `--warmup`,
+verifies each run's JIT summary has `FullOpts` rows and no bare `MinOpts`
+fallback, and scores the runner's scenario `elapsedMilliseconds` while stripping
+functional-output metadata (`workloadHash`, runtime/framework fields, and result
+schema) from the digest comparison; workload and runtime identity are checked
+separately.
+
+It refuses comparisons when output digests, workload hashes, or runtime versions
+differ (unless `--changing` is declared for output changes). It computes paired
+B/A ratio median, computes exact simultaneous distribution-free sign-order
+confidence intervals with tail error split across both bounds (95% by default;
+`series` applies 99% family-wise confidence across its scenario list with a
+Bonferroni adjustment and twelve pairs in CI), and reports
+`regression` only when the lower bound proves a slowdown
+above `--max-regression` (default 10%), `pass` when the upper bound proves
+non-inferiority inside that margin, `improvement` when the upper bound is below
+parity, and `inconclusive` when the host cannot resolve the margin. A null arm
+reports the resolved margin and warns when the host cannot resolve it. `series`
+runs the timing profile (`--timing-iterations`, roughly 25-55 ms of scenario work
+per run), writes markdown and JSON reports, and supports `--fail-inconclusive`
+for hosts that have demonstrated the needed resolution. Run
+`python3 scripts/benchmarks/ab-arms.py --self-test` for the statistical and
+provenance rules.
 
 ```bash
 python3 scripts/benchmarks/ab-arms.py run \
-  --arms artifacts/instruction-count/arms --order ABABBABA --tag r1 \
-  -- --scenario ExecIncr
-python3 scripts/benchmarks/ab-arms.py run \
-  --arms artifacts/instruction-count/arms --order BABAABAB --tag r2 \
-  -- --scenario ExecIncr
-python3 scripts/benchmarks/ab-arms.py verdict artifacts/ab/r1.json artifacts/ab/r2.json
+  --arms artifacts/instruction-count/arms --pairs 8 --seed 42 --tag r1 \
+  -- --scenario ExecIncr --iterations 16384
+python3 scripts/benchmarks/ab-arms.py series \
+  --arms artifacts/instruction-count/arms --scenarios ExecIncr NBody \
+  --pairs 8 --timing-iterations --output artifacts/timing-ratchet.md
+python3 scripts/benchmarks/ab-arms.py verdict artifacts/ab/r1.json \
+  --max-regression 0.10 --enforce
 ```
 
 ### `instruction-deltas.py`
@@ -293,12 +313,16 @@ when the median delta crosses the threshold but baseline variation prevents a
 confident regression decision. A separate native-instruction gate covers
 coreclr/JIT/libc code while refusing native baselines with more than 1% spread. A
 deterministic allocation gate fails when candidate `allocatedBytes` exceeds the
-baseline by more than `max(64 B, 0.1%)`; when the accepted baseline runner predates
-the allocation field, the report shows `n/a` and the gate activates after the
-baseline advances. Null-arm runs keep stability gates and reject unstable
-candidates. Scenario names are validated before any profile path is touched. Raw
-callgrind files are pruned after extracting method caches unless
-`--keep-profiles` is passed.
+baseline by more than `max(64 B, 0.1%)`, and missing or invalid candidate
+allocations fail even under reviewed regression acceptance; when the accepted
+baseline runner predates the allocation field, the report shows `n/a` and the
+gate activates after the baseline advances. Null-arm runs keep stability gates and reject unstable
+candidates. Scenario names are validated before any profile path is touched. A
+runner that supports `--print-workload-hash` has its fingerprint computed once
+outside callgrind and passed back through `--workload-hash`, so reflection, IL
+traversal, and hashing instructions do not enter the gated counts. Raw callgrind
+files are pruned after extracting method caches unless `--keep-profiles` is
+passed.
 
 ```bash
 python3 scripts/benchmarks/instruction-deltas.py \
@@ -308,14 +332,57 @@ python3 scripts/benchmarks/instruction-deltas.py \
 python3 scripts/benchmarks/instruction-deltas.py --self-test
 ```
 
+### `performance-budget.py`
+
+Monotonic, provenance-checked budgets shared by the deterministic instruction
+lane and the PR allocation lane. Each scenario entry records its own runtime
+provenance and workload hash, a fixed quiet-method exclusion set, quiet/total/
+native instruction caps, and an allocation cap. Passing main runs only tighten
+caps; a changed runtime or workload requires a reviewed refresh, raising a cap
+or retiring a scenario requires `accept_regression=true`, a consistent output
+change requires `accept_output_change=true`, a protocol refresh must observe
+every budgeted scenario before the global protocol advances, and every accepted
+entry must include a nonnegative allocation cap. The durable
+`performance-budget-baseline` branch stores this JSON and is published only
+from a passing main run.
+
+```bash
+python3 scripts/benchmarks/performance-budget.py --self-test
+```
+
+### `check-allocation-budget.py`
+
+Fast PR allocation ratchet that discovers every scenario from the runner,
+measures deterministic `allocatedBytes` without callgrind, and evaluates each
+against the accepted budget using `max(64 B, 0.1%)`. New scenarios must report
+a valid allocation measurement before they can initialize a budget cap. Provenance changes,
+allocation regressions, and missing budgeted scenarios fail closed, with a
+retry median for one-off runtime noise. The reviewed
+`performance-budget-refresh` label passed to `--approved-refresh` converts
+reviewed allocation/provenance/scenario-removal findings into explicit override
+warnings; missing or invalid measurements remain hard failures, and the
+post-merge manual budget refresh then updates the durable budget. `--canary-test` runs a real GC allocation
+injection through the same budget evaluator and fails if the rule misses it.
+The `Benchmarks` workflow runs this job on PRs, pushes, and manual dispatch; the
+`Instruction Count` workflow repeats the canary as an end-to-end positive
+control.
+
+```bash
+python3 scripts/benchmarks/check-allocation-budget.py \
+  --dll src/tooling/WallstopStudios.NovaSharp.PerfScenarios/bin/Release/net8.0/WallstopStudios.NovaSharp.PerfScenarios.dll \
+  --budget-file artifacts/instruction-count/performance-budget.json \
+  --output artifacts/allocation-ratchet.md
+python3 scripts/benchmarks/check-allocation-budget.py --self-test
+```
+
 When arm A was built before a scenario was added to the runner, pass the shared
 set explicitly, for example
 `--scenarios ExecIncr OneResultCall CoroutineResume TableGetSet`; once both arms
 support all deterministic scenarios, keep the default full set.
 
 The `.github/workflows/instruction-count.yml` lane runs nightly and on manual
-dispatch, uploads `instruction-deltas.md` and pruned profile caches, and can
-build a supplied `baseline_ref` as arm A; an empty manual input runs a marked
+dispatch, uploads the instruction/timing reports and pruned profile caches, and
+can build a supplied `baseline_ref` as arm A; an empty manual input runs a marked
 null arm without updating the accepted baseline, while an explicit ref that
 cannot be built fails instead of being replaced by the candidate. The scheduled
 lane builds arm A from the durable `instruction-count-baseline` branch commit
@@ -325,13 +392,32 @@ SDK when its `global.json` differs from the candidate, restores each arm with
 `--locked-mode`, pins each copied arm's runtimeconfig to the exact runtime
 version shipped with its own SDK with roll-forward disabled so the baseline and
 candidate execute on their intended runtimes, and advances the baseline branch
-to the current `main` commit only after a passing scheduled run so an instruction
-or deterministic-allocation regression cannot be skipped by later commits or an
-SDK/runtime-induced change can hide.
-A manual dispatch on `main` may advance the accepted baseline with an explicit
-`baseline_ref` and `accept_baseline=true` after reviewing the uploaded delta
-report; this is the audited recovery path when the accepted branch has gone
-stale, without weakening the scheduled regression gate.
+to the current `main` commit only after a passing scheduled run. It also loads
+the `performance-budget-baseline` branch, enforces its monotonic budgets
+(provenance and workload hashes included), and publishes the tightened budget
+only from a passing main run.
+
+The same job builds a pinned timing reference from the durable
+`performance-timing-baseline` branch and runs the paired timing ratchet over the
+shared scenarios with twelve randomized AB/BA pairs (auto-scaled if the
+family-wise confidence needs more), a 10% non-inferiority margin, and exact 99%
+family-wise simultaneous distribution-free median intervals (Bonferroni-adjusted
+per scenario); only a proven regression fails, while an inconclusive interval maps to
+a warning. It also runs a null arm in the same environment to measure the host's
+resolvable MDE. The reference advances only on bootstrap, a fully proven
+improvement across the shared family, a validated first baseline for newly added
+scenarios when every shared scenario is no slower, or an explicit reviewed
+`accept_baseline` refresh. When the pinned timing reference requires a different
+SDK or predates result schema 2, the scheduled timing gate fails closed until an
+explicit reviewed baseline refresh validates new scenarios and replaces it.
+
+A manual dispatch on `main` may advance the accepted baseline and budget with an
+explicit `baseline_ref` and `accept_baseline=true` after reviewing the uploaded
+delta report. `accept_regression=true` is the audited path for intentionally
+accepting reviewed regressions or removing a retired scenario; it replaces the
+budget with current measurements instead of silently loosening a scheduled
+ratchet. `accept_output_change=true` additionally permits a reviewed,
+arm-consistent output change while keeping existing caps enforced.
 
 ## Output
 

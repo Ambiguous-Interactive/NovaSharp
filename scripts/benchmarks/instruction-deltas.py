@@ -27,11 +27,12 @@ import statistics
 import subprocess
 import sys
 from dataclasses import dataclass
-from typing import Any, Sequence
+from typing import Any, Mapping, Sequence
 
 HERE = pathlib.Path(__file__).resolve().parent
 COUNT_INSTRUCTIONS = HERE / "count-instructions.py"
 AB_ARMS = HERE / "ab-arms.py"
+PERFORMANCE_BUDGET = HERE / "performance-budget.py"
 SCENARIOS = (
     "ExecIncr",
     "OneResultCall",
@@ -65,6 +66,7 @@ def load_module(name: str, path: pathlib.Path) -> Any:
 
 INSTRUCTIONS = load_module("novasharp_count_instructions", COUNT_INSTRUCTIONS)
 AB = load_module("novasharp_ab_arms", AB_ARMS)
+BUDGET = load_module("novasharp_performance_budget", PERFORMANCE_BUDGET)
 
 
 DEFAULT_MAX_EXCLUDED_NOISE = 0.01
@@ -82,6 +84,8 @@ class ScenarioOutcome:
     baseline_mean: float
     baseline_median: float
     candidate_median: float
+    candidate_total_median: float
+    candidate_native_median: float
     delta: float
     total_delta: float
     total_high_delta: float
@@ -92,11 +96,14 @@ class ScenarioOutcome:
     allocation_checked: bool
     baseline_allocated: int | None
     candidate_allocated: int | None
+    excluded_methods: tuple[str, ...]
+    candidate_runs: tuple[dict[str, int], ...]
     null_spread: float
     excluded_noise: float
     noisy_methods: int
     total_methods: int
     outputs_equal: bool
+    arms_outputs_consistent: bool
     baseline_digest: str
     candidate_digest: str
     top_changes: tuple[tuple[int, str], ...]
@@ -113,9 +120,24 @@ def read_allocated_bytes(path: pathlib.Path) -> int | None:
     value = payload.get("allocatedBytes")
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
-    if value < 0:
+    if not math.isfinite(value) or value < 0:
         return None
     return int(value)
+
+
+def read_result_metadata(path: pathlib.Path) -> dict[str, Any]:
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    return {
+        "provenance": BUDGET.result_provenance(payload),
+        "workloadHash": BUDGET.result_workload_hash(payload),
+    }
+
+
+def missing_budget_scenarios(
+    budget: Mapping[str, Any], available_scenarios: Sequence[str]
+) -> list[str]:
+    accepted = set((budget.get("scenarios") or {}).keys())
+    return sorted(accepted - set(available_scenarios))
 
 
 def evaluate_scenario(
@@ -217,11 +239,10 @@ def evaluate_scenario(
 
     all_baseline_digests = set(baseline_digests)
     all_candidate_digests = set(candidate_digests)
-    outputs_equal = (
-        len(all_baseline_digests) == 1
-        and len(all_candidate_digests) == 1
-        and all_baseline_digests == all_candidate_digests
+    arms_outputs_consistent = (
+        len(all_baseline_digests) == 1 and len(all_candidate_digests) == 1
     )
+    outputs_equal = arms_outputs_consistent and all_baseline_digests == all_candidate_digests
     baseline_digest = baseline_digests[0] if baseline_digests else ""
     candidate_digest = candidate_digests[0] if candidate_digests else ""
     allocation_checked = baseline_allocated is not None or candidate_allocated is not None
@@ -251,6 +272,8 @@ def evaluate_scenario(
         baseline_mean=baseline_mean,
         baseline_median=baseline_median,
         candidate_median=candidate_median,
+        candidate_total_median=candidate_total_median,
+        candidate_native_median=candidate_native_median,
         delta=delta,
         total_delta=total_delta,
         total_high_delta=total_high_delta,
@@ -261,11 +284,14 @@ def evaluate_scenario(
         allocation_checked=allocation_checked,
         baseline_allocated=baseline_alloc,
         candidate_allocated=candidate_alloc,
+        excluded_methods=tuple(sorted(noisy)),
+        candidate_runs=tuple(dict(counts) for counts in candidate_counters),
         null_spread=null_spread,
         excluded_noise=excluded_noise,
         noisy_methods=len(noisy),
         total_methods=len(set().union(*baseline_counters)),
         outputs_equal=outputs_equal,
+        arms_outputs_consistent=arms_outputs_consistent,
         baseline_digest=baseline_digest,
         candidate_digest=candidate_digest,
         top_changes=tuple(changes[:TOP_METHOD_CHANGES]),
@@ -281,9 +307,14 @@ def gate_status(
     max_native_spread: float = DEFAULT_MAX_NATIVE_SPREAD,
     native_noise: float = DEFAULT_NATIVE_NOISE,
     check_regression: bool = True,
+    accept_regression: bool = False,
+    allow_output_change: bool = False,
 ) -> tuple[str, str | None]:
     if not outcome.outputs_equal:
-        return "DIGEST-MISMATCH", "output digests differ between runs or arms"
+        if not allow_output_change or not check_regression:
+            return "DIGEST-MISMATCH", "output digests differ between runs or arms"
+        if not outcome.arms_outputs_consistent:
+            return "DIGEST-MISMATCH", "output digests vary within an arm"
     if outcome.excluded_noise > max_excluded_noise:
         return (
             "NOISY",
@@ -330,6 +361,13 @@ def gate_status(
                 "null-arm candidate differs from baseline beyond the allowed stable measurement spread",
             )
         return "PASS", None
+    if outcome.allocation_checked and outcome.candidate_allocated is None:
+        return (
+            "REGRESSION",
+            "candidate allocation measurement is missing or invalid",
+        )
+    if accept_regression:
+        return "PASS", None
     if outcome.delta > max_regression and outcome.total_delta > max_regression:
         return (
             "REGRESSION",
@@ -349,11 +387,6 @@ def gate_status(
         DEFAULT_ALLOCATION_TOLERANCE_BYTES,
         int((outcome.baseline_allocated or 0) * 0.001),
     )
-    if outcome.allocation_checked and outcome.candidate_allocated is None:
-        return (
-            "REGRESSION",
-            "candidate allocation measurement is missing or invalid",
-        )
     if (
         outcome.baseline_allocated is not None
         and outcome.candidate_allocated is not None
@@ -383,6 +416,9 @@ def format_report(
     max_regression: float,
     failures: Sequence[str],
     null_arm: bool = False,
+    budget_statuses: dict[str, str] | None = None,
+    accept_regression: bool = False,
+    allow_output_change: bool = False,
 ) -> str:
     lines = [
         "# Instruction-count deltas",
@@ -403,17 +439,34 @@ def format_report(
         lines.append(
             "- Baseline mode: **null arm** (A is a copy of B; regression gates are report-only, stability gates still apply)"
         )
-    lines.extend(
-        [
-            "",
-            "| Scenario | Baseline median | Candidate median | Delta | Total delta | Native delta | Allocation delta | Baseline spread | Null-arm spread | Excluded noise | Outputs | Gate |",
-            "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |",
-        ]
-    )
+    if budget_statuses is not None:
+        lines.append(
+            "- Budget mode: accepted monotonic budgets are enforced; main may only tighten them"
+        )
+        lines.extend(
+            [
+                "",
+                "| Scenario | Baseline median | Candidate median | Delta | Total delta | Native delta | Allocation delta | Baseline spread | Null-arm spread | Excluded noise | Outputs | Budget | Gate |",
+                "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- | --- |",
+            ]
+        )
+    else:
+        lines.extend(
+            [
+                "",
+                "| Scenario | Baseline median | Candidate median | Delta | Total delta | Native delta | Allocation delta | Baseline spread | Null-arm spread | Excluded noise | Outputs | Gate |",
+                "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |",
+            ]
+        )
     statuses: list[tuple[ScenarioOutcome, str]] = []
     for outcome in outcomes:
         status, _ = gate_status(
-            outcome, max_noise, max_regression, check_regression=not null_arm
+            outcome,
+            max_noise,
+            max_regression,
+            check_regression=not null_arm,
+            accept_regression=accept_regression,
+            allow_output_change=allow_output_change,
         )
         statuses.append((outcome, status))
         outputs = "equal" if outcome.outputs_equal else "DIFFER"
@@ -425,13 +478,16 @@ def format_report(
         else:
             allocation_delta = outcome.candidate_allocated - outcome.baseline_allocated
             allocation_display = f"{allocation_delta:+,} B"
+        budget_cell = ""
+        if budget_statuses is not None:
+            budget_cell = f" {budget_statuses.get(outcome.scenario, 'n/a')} |"
         lines.append(
             f"| `{outcome.scenario}` | {outcome.baseline_median:,.0f} | "
             f"{outcome.candidate_median:,.0f} | {outcome.delta:+.3%} | "
             f"{outcome.total_delta:+.3%} | {outcome.native_delta:+.3%} | "
             f"{allocation_display} | "
             f"{outcome.baseline_spread:.4%} | {outcome.null_spread:.4%} | "
-            f"{outcome.excluded_noise:.3%} | {outputs} | **{status}** |"
+            f"{outcome.excluded_noise:.3%} | {outputs} |{budget_cell} **{status}** |"
         )
     for outcome, _ in statuses:
         if outcome.top_changes:
@@ -509,11 +565,38 @@ def arm_dll(arms: pathlib.Path, arm: str) -> pathlib.Path:
     return dll
 
 
+def precomputed_workload_hash(
+    dll: pathlib.Path,
+    scenario: str,
+    iterations: int | None,
+) -> str | None:
+    """Ask a runner that supports it for the workload hash outside callgrind."""
+    command = [
+        "dotnet",
+        str(dll.resolve()),
+        "--scenario",
+        scenario,
+        "--print-workload-hash",
+    ]
+    if iterations is not None:
+        command.extend(["--iterations", str(iterations)])
+    completed = subprocess.run(command, capture_output=True, text=True, check=False)
+    if completed.returncode != 0:
+        return None
+    value = completed.stdout.strip()
+    if len(value) == 64 and all(
+        character in "0123456789abcdefABCDEF" for character in value
+    ):
+        return value
+    return None
+
+
 def run_profile(
     profile_dir: pathlib.Path,
     dll: pathlib.Path,
     scenario: str,
     iterations: int | None,
+    workload_hash: str | None = None,
 ) -> None:
     if profile_dir.exists():
         shutil.rmtree(profile_dir)
@@ -537,6 +620,8 @@ def run_profile(
     ]
     if iterations is not None:
         command.extend(["--iterations", str(iterations)])
+    if workload_hash is not None:
+        command.extend(["--workload-hash", workload_hash])
     completed = subprocess.run(command, capture_output=True, text=True, check=False)
     if completed.returncode != 0:
         raise RuntimeError(
@@ -621,6 +706,54 @@ def main(argv: Sequence[str]) -> int:
         action="store_true",
         help="record that arm A is the same build as B; suppress regression gates",
     )
+    parser.add_argument(
+        "--budget-file",
+        type=pathlib.Path,
+        default=None,
+        help="accepted monotonic performance budget JSON to enforce (missing file bootstraps)",
+    )
+    parser.add_argument(
+        "--candidate-scenarios-file",
+        type=pathlib.Path,
+        default=None,
+        help=(
+            "newline-delimited candidate runner scenario names; accepted budget "
+            "entries absent from this list fail unless reviewed retirement is enabled"
+        ),
+    )
+    parser.add_argument(
+        "--write-budget-proposal",
+        type=pathlib.Path,
+        default=None,
+        help="write the monotonic budget proposal for accepted main runs",
+    )
+    parser.add_argument(
+        "--allow-provenance-change",
+        action="store_true",
+        help="explicitly refresh a changed runtime or workload provenance instead of failing",
+    )
+    parser.add_argument(
+        "--accept-regression",
+        action="store_true",
+        help=(
+            "explicit reviewed re-baseline: record the current measured values even "
+            "when higher than the accepted budget and suppress regression gates"
+        ),
+    )
+    parser.add_argument(
+        "--accept-output-change",
+        action="store_true",
+        help="explicitly permit a reviewed, arm-consistent output change",
+    )
+    parser.add_argument(
+        "--prune-scenarios-not-in",
+        type=pathlib.Path,
+        default=None,
+        help=(
+            "with --accept-regression, retire budget entries whose scenarios are "
+            "absent from this newline-delimited scenario list"
+        ),
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -647,6 +780,9 @@ def main(argv: Sequence[str]) -> int:
 
     outcomes: list[ScenarioOutcome] = []
     failures: list[str] = []
+    candidate_provenances: list[dict[str, str] | None] = []
+    candidate_workloads: dict[str, list[str | None]] = {}
+    workload_hashes: dict[tuple[pathlib.Path, str, int | None], str | None] = {}
     work_dir_resolved = work_dir.resolve()
     for scenario in scenarios:
         scenario_dir = (work_dir_resolved / scenario).resolve()
@@ -665,12 +801,24 @@ def main(argv: Sequence[str]) -> int:
         for arm, index in order:
             dll = baseline_dll if arm == "A" else candidate_dll
             profile_dir = scenario_dir / f"{arm}-{index}"
+            hash_key = (dll.resolve(), scenario, args.iterations)
+            if hash_key not in workload_hashes:
+                workload_hashes[hash_key] = precomputed_workload_hash(
+                    dll, scenario, args.iterations
+                )
             try:
-                run_profile(profile_dir, dll, scenario, args.iterations)
+                run_profile(
+                    profile_dir,
+                    dll,
+                    scenario,
+                    args.iterations,
+                    workload_hashes[hash_key],
+                )
                 counts, native_counts = INSTRUCTIONS.profile_counts(profile_dir)
                 result_path = profile_dir / "result.json"
                 _, result_digest = strip_timing_and_digest(result_path)
                 allocated_bytes = read_allocated_bytes(result_path)
+                metadata = read_result_metadata(result_path)
             except Exception as error:  # noqa: BLE001 - surface the failed scenario clearly
                 print(f"{scenario} {arm}-{index}: {error}", file=sys.stderr)
                 return 1
@@ -684,6 +832,10 @@ def main(argv: Sequence[str]) -> int:
                 candidate_native.append(native_counts)
                 candidate_digests.append(result_digest)
                 candidate_allocated.append(allocated_bytes)
+                candidate_provenances.append(metadata["provenance"])
+                candidate_workloads.setdefault(scenario, []).append(
+                    metadata["workloadHash"]
+                )
             print(
                 f"{scenario} {arm}-{index} quiet-count ready ({result_digest[:12]})",
                 flush=True,
@@ -708,9 +860,219 @@ def main(argv: Sequence[str]) -> int:
             args.max_noise,
             args.max_regression,
             check_regression=not args.null_arm,
+            accept_regression=args.accept_regression,
+            allow_output_change=args.accept_output_change,
         )
         if reason is not None:
             failures.append(f"{scenario}: {reason}")
+
+    candidate_provenance: dict[str, str] | None = None
+    provenance_consistent = False
+    if candidate_provenances and all(item is not None for item in candidate_provenances):
+        unique_provenance = {
+            tuple(sorted(item.items())) for item in candidate_provenances if item is not None
+        }
+        if len(unique_provenance) == 1:
+            candidate_provenance = next(item for item in candidate_provenances if item is not None)
+            provenance_consistent = True
+
+    budget_exists = args.budget_file is not None and args.budget_file.exists()
+    budget: dict[str, Any] | None = None
+    budget_load_failed = False
+    if args.budget_file is not None:
+        if budget_exists:
+            try:
+                budget = BUDGET.load_budget(args.budget_file)
+            except Exception as error:  # noqa: BLE001 - fail closed with a useful message
+                failures.append(f"budget: unable to load {args.budget_file}: {error}")
+                budget_load_failed = True
+        else:
+            budget = BUDGET.empty_budget(candidate_provenance)
+
+    if args.candidate_scenarios_file is not None:
+        try:
+            available_scenarios = [
+                line.strip()
+                for line in args.candidate_scenarios_file.read_text(
+                    encoding="utf-8"
+                ).splitlines()
+                if line.strip()
+            ]
+        except OSError as error:
+            failures.append(
+                f"budget: unable to read candidate scenario list: {error}"
+            )
+        else:
+            if budget_exists and budget is not None:
+                retired_scenarios = missing_budget_scenarios(
+                    budget, available_scenarios
+                )
+                if retired_scenarios and not args.accept_regression:
+                    failures.append(
+                        "budget: accepted scenarios absent from candidate runner: "
+                        + ", ".join(retired_scenarios)
+                        + "; pass accept_regression to retire them"
+                    )
+                elif (
+                    retired_scenarios
+                    and args.accept_regression
+                    and args.prune_scenarios_not_in is None
+                ):
+                    failures.append(
+                        "budget: pass --prune-scenarios-not-in to retire accepted "
+                        "scenarios absent from the candidate runner"
+                    )
+
+    budget_statuses: dict[str, str] = {}
+    observations: dict[str, dict[str, Any]] = {}
+    if args.budget_file is not None or args.write_budget_proposal is not None:
+        for outcome in outcomes:
+            workload_entries = candidate_workloads.get(outcome.scenario, [])
+            hashes = {
+                value
+                for value in workload_entries
+                if isinstance(value, str) and value
+            }
+            workload_hash = (
+                next(iter(hashes))
+                if len(hashes) == 1
+                and len(workload_entries) > 0
+                and all(isinstance(value, str) and value for value in workload_entries)
+                else None
+            )
+            observation = {
+                "workloadHash": workload_hash,
+                "excludedMethods": list(outcome.excluded_methods),
+                "candidateRuns": [dict(counts) for counts in outcome.candidate_runs],
+                "totalInstructions": outcome.candidate_total_median,
+                "nativeInstructions": outcome.candidate_native_median,
+                "allocatedBytes": outcome.candidate_allocated,
+            }
+            observations[outcome.scenario] = observation
+            if args.budget_file is None:
+                continue
+            if budget_load_failed or budget is None:
+                budget_statuses[outcome.scenario] = "INVALID"
+                continue
+            if not budget_exists:
+                budget_statuses[outcome.scenario] = "BOOTSTRAP"
+                continue
+            if not provenance_consistent or candidate_provenance is None:
+                budget_statuses[outcome.scenario] = "PROVENANCE-MISMATCH"
+                failures.append(
+                    f"{outcome.scenario}: budget: candidate results lack consistent runtime provenance"
+                )
+                continue
+            if workload_hash is None:
+                budget_statuses[outcome.scenario] = "PROVENANCE-MISMATCH"
+                failures.append(
+                    f"{outcome.scenario}: budget: candidate results lack a consistent workload hash"
+                )
+                continue
+            status, reason = BUDGET.evaluate_budget(
+                budget,
+                outcome.scenario,
+                observation,
+                candidate_provenance,
+                instruction_tolerance=args.max_regression,
+                native_tolerance=args.max_regression + DEFAULT_NATIVE_NOISE,
+            )
+            budget_statuses[outcome.scenario] = status
+            if args.accept_regression:
+                budget_statuses[outcome.scenario] = "ACCEPTED (reviewed refresh)"
+                continue
+            if status == "PROVENANCE-MISMATCH":
+                if args.allow_provenance_change:
+                    metric_status, metric_reason = BUDGET.evaluate_budget(
+                        budget,
+                        outcome.scenario,
+                        observation,
+                        candidate_provenance,
+                        instruction_tolerance=args.max_regression,
+                        native_tolerance=args.max_regression + DEFAULT_NATIVE_NOISE,
+                        check_provenance=False,
+                    )
+                    if metric_status == "REGRESSION":
+                        failures.append(
+                            f"{outcome.scenario}: budget refresh would raise a cap: {metric_reason}; use accept_regression=true to accept it"
+                        )
+                        budget_statuses[outcome.scenario] = "REFRESH-REJECTED"
+                    else:
+                        budget_statuses[outcome.scenario] = "REFRESHED"
+                    continue
+                failures.append(f"{outcome.scenario}: budget: {reason}")
+                continue
+            if status == "REGRESSION":
+                failures.append(f"{outcome.scenario}: budget: {reason}")
+
+    budget_changes: list[str] = []
+    if args.write_budget_proposal is not None:
+        proposal_path = args.write_budget_proposal
+        try:
+            if budget_load_failed:
+                raise ValueError("proposal skipped because the accepted budget failed to load")
+            if proposal_path.exists():
+                proposal_base = BUDGET.load_budget(proposal_path)
+            elif budget is not None:
+                proposal_base = budget
+            else:
+                proposal_base = BUDGET.empty_budget(candidate_provenance)
+            if not provenance_consistent or candidate_provenance is None:
+                failures.append(
+                    "budget: cannot write a proposal without consistent candidate runtime provenance"
+                )
+            elif any(
+                observation.get("workloadHash") is None
+                for observation in observations.values()
+            ):
+                failures.append(
+                    "budget: cannot write a proposal without a workload hash for every scenario"
+                )
+            elif any(
+                observation.get("allocatedBytes") is None
+                for observation in observations.values()
+            ):
+                failures.append(
+                    "budget: cannot write a proposal without a candidate allocation measurement for every scenario"
+                )
+            else:
+                allowed: list[str] | None = None
+                prune_changes: list[str] = []
+                if args.prune_scenarios_not_in is not None:
+                    if not args.accept_regression:
+                        raise ValueError(
+                            "--prune-scenarios-not-in requires --accept-regression"
+                        )
+                    allowed = [
+                        line.strip()
+                        for line in args.prune_scenarios_not_in.read_text(
+                            encoding="utf-8"
+                        )
+                        .splitlines()
+                        if line.strip()
+                    ]
+                    proposal_base, prune_changes = BUDGET.prune_scenarios(
+                        proposal_base, allowed
+                    )
+                proposal, budget_changes = BUDGET.advance_budget(
+                    proposal_base,
+                    observations,
+                    candidate_provenance,
+                    allow_provenance_change=(
+                        args.allow_provenance_change or args.accept_regression
+                    ),
+                    accept_regression=args.accept_regression,
+                )
+                if allowed is not None:
+                    proposal, post_prune_changes = BUDGET.prune_scenarios(
+                        proposal, allowed
+                    )
+                    prune_changes.extend(post_prune_changes)
+                budget_changes = [*prune_changes, *budget_changes]
+                BUDGET.write_budget(proposal_path, proposal)
+                print(f"Wrote budget proposal {proposal_path}")
+        except ValueError as error:
+            failures.append(f"budget: {error}")
 
     report = format_report(
         outcomes,
@@ -721,10 +1083,15 @@ def main(argv: Sequence[str]) -> int:
         args.max_regression,
         failures,
         null_arm=args.null_arm,
+        budget_statuses=budget_statuses if args.budget_file is not None else None,
+        accept_regression=args.accept_regression,
+        allow_output_change=args.accept_output_change,
     )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(report, encoding="utf-8")
     print(report, end="")
+    for change in budget_changes:
+        print(f"budget: {change}")
     print(f"Wrote {args.output}")
 
     if args.enforce and failures:
@@ -748,6 +1115,28 @@ def self_test() -> int:
         failures.append(f"unexpected delta {outcome.delta}")
     if not outcome.outputs_equal:
         failures.append("equal digests should pass")
+    old_payload = {
+        "scenario": "ExecIncr",
+        "iterations": 64,
+        "result": 7,
+        "elapsedMilliseconds": 1.2,
+    }
+    new_payload = {
+        **old_payload,
+        "allocatedBytes": 216,
+        "resultSchema": 2,
+        "workloadHash": "work",
+        "runtimeVersion": "10.0",
+        "frameworkDescription": ".NET 10.0",
+        "processArchitecture": "X64",
+        "runtimeIdentifier": "linux-x64",
+    }
+    if AB.digest(AB.strip_timing(old_payload)) != AB.digest(AB.strip_timing(new_payload)):
+        failures.append("old and new result schemas must share a functional output digest")
+    if missing_budget_scenarios(
+        {"scenarios": {"ExecIncr": {}, "Retired": {}}}, ["ExecIncr"]
+    ) != ["Retired"]:
+        failures.append("budget scenarios absent from the candidate runner must be reported")
     allocation_regression = evaluate_scenario(
         "ExecIncr",
         baseline,
@@ -818,6 +1207,11 @@ def self_test() -> int:
     )
     if gate_status(candidate_missing, 0.001, 0.005)[0] != "REGRESSION":
         failures.append("a missing candidate allocation must fail when the baseline reports one")
+    if (
+        gate_status(candidate_missing, 0.001, 0.005, accept_regression=True)[0]
+        != "REGRESSION"
+    ):
+        failures.append("regression acceptance must not waive a missing allocation measurement")
     candidate_missing_bootstrap = evaluate_scenario(
         "ExecIncr",
         unchanged,
@@ -862,6 +1256,17 @@ def self_test() -> int:
     )
     if gate_status(null_noisy, 0.001, 0.005, check_regression=False)[0] != "NOISY":
         failures.append("a null arm outside the absolute allocation tolerance must be noisy")
+    if (
+        gate_status(
+            null_noisy,
+            0.001,
+            0.005,
+            check_regression=False,
+            accept_regression=True,
+        )[0]
+        != "NOISY"
+    ):
+        failures.append("regression acceptance must not waive null-arm stability")
     legacy_null = evaluate_scenario(
         "ExecIncr",
         unchanged,
@@ -898,6 +1303,98 @@ def self_test() -> int:
     )
     if gate_status(regression, 0.001, 0.005)[0] != "REGRESSION":
         failures.append("a 19% candidate increase must be a regression")
+    if gate_status(regression, 0.001, 0.005, accept_regression=True)[0] != "PASS":
+        failures.append("an explicit reviewed regression acceptance must bypass the gate")
+    reviewed_change = evaluate_scenario(
+        "ExecIncr",
+        [{"Hot": 100_000, "Steady": 10_000}] * 4,
+        [{"Hot": 100_000, "Steady": 10_000}],
+        ["old"] * 4,
+        ["new"],
+    )
+    if gate_status(reviewed_change, 0.001, 0.005)[0] != "DIGEST-MISMATCH":
+        failures.append("ordinary comparisons must refuse changed outputs")
+    if (
+        gate_status(
+            reviewed_change,
+            0.001,
+            0.005,
+            accept_regression=True,
+            allow_output_change=True,
+        )[0]
+        != "PASS"
+    ):
+        failures.append("reviewed refresh must accept a consistent changed output")
+    if (
+        gate_status(
+            reviewed_change,
+            0.001,
+            0.005,
+            accept_regression=True,
+        )[0]
+        != "DIGEST-MISMATCH"
+    ):
+        failures.append("regression acceptance alone must not waive output changes")
+    if (
+        gate_status(
+            reviewed_change,
+            0.001,
+            0.005,
+            check_regression=False,
+            allow_output_change=True,
+        )[0]
+        != "DIGEST-MISMATCH"
+    ):
+        failures.append("output-change acceptance must not waive a null-arm mismatch")
+    inconsistent_change = evaluate_scenario(
+        "ExecIncr",
+        [{"Hot": 100_000, "Steady": 10_000}] * 4,
+        [{"Hot": 100_000, "Steady": 10_000}],
+        ["old", "old", "old", "old"],
+        ["new"],
+    )
+    inconsistent_candidate = evaluate_scenario(
+        "ExecIncr",
+        [{"Hot": 100_000, "Steady": 10_000}] * 4,
+        [{"Hot": 100_000, "Steady": 10_000}] * 2,
+        ["old"] * 4,
+        ["new", "other"],
+    )
+    if (
+        gate_status(
+            inconsistent_candidate,
+            0.001,
+            0.005,
+            accept_regression=True,
+            allow_output_change=True,
+        )[0]
+        != "DIGEST-MISMATCH"
+    ):
+        failures.append("reviewed refresh must still refuse non-repeating arm outputs")
+    budget_report = format_report(
+        [regression],
+        pathlib.Path("arms"),
+        4,
+        1,
+        0.001,
+        0.005,
+        [],
+        budget_statuses={"ExecIncr": "REGRESSION"},
+    )
+    if "| Budget |" not in budget_report or "REGRESSION" not in budget_report:
+        failures.append("budget report must show the per-scenario budget status")
+    reviewed_report = format_report(
+        [regression],
+        pathlib.Path("arms"),
+        4,
+        1,
+        0.001,
+        0.005,
+        [],
+        accept_regression=True,
+    )
+    if "REGRESSION" in reviewed_report.split("| --- |")[-1]:
+        failures.append("reviewed report must reflect accepted regression status")
     noisy_baseline = [
         {"Hot": 100_000, "Steady": 5_000_000},
         {"Hot": 111_000, "Steady": 5_000_000},
