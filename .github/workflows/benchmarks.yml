@@ -312,10 +312,36 @@ jobs:
           project="src/tooling/WallstopStudios.NovaSharp.PerfScenarios/WallstopStudios.NovaSharp.PerfScenarios.csproj"
           dotnet restore "$project" --locked-mode
           dotnet build "$project" -c Release --no-restore
+          sdk_version="$(dotnet --version)"
+          dotnet_root="$(dirname "$(readlink -f "$(command -v dotnet)")")"
+          sdk_runtimeconfig="${dotnet_root}/sdk/${sdk_version}/dotnet.runtimeconfig.json"
+          runtime_version="$(python3 - "$sdk_runtimeconfig" <<'PY'
+          import json
+          import sys
+
+          data = json.loads(open(sys.argv[1], encoding="utf-8").read())
+          print(data["runtimeOptions"]["framework"]["version"])
+          PY
+          )"
+          python3 - "src/tooling/WallstopStudios.NovaSharp.PerfScenarios/bin/Release/net8.0/WallstopStudios.NovaSharp.PerfScenarios.runtimeconfig.json" "$runtime_version" <<'PY'
+          import json
+          import pathlib
+          import sys
+
+          runtimeconfig = pathlib.Path(sys.argv[1])
+          runtime_version = sys.argv[2]
+          data = json.loads(runtimeconfig.read_text(encoding="utf-8"))
+          runtime_options = data.setdefault("runtimeOptions", {})
+          framework = runtime_options.setdefault("framework", {})
+          framework["version"] = runtime_version
+          runtime_options["rollForward"] = "Disable"
+          runtimeconfig.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+          PY
 
       - name: Check deterministic allocation budgets
         shell: bash
         env:
+          DOTNET_ROLL_FORWARD: Disable
           APPROVED_REFRESH_FLAG: ${{ (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'performance-budget-refresh')) || (github.event_name == 'push' && steps.push_approval.outputs.approved == 'true') || false }}
         run: |
           set -euo pipefail

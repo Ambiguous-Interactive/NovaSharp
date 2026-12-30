@@ -393,6 +393,45 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 {
                     name += ":" + (field.FieldType.FullName ?? field.FieldType.Name);
                 }
+                else if (member is MethodBase calledMethod)
+                {
+                    name += "(";
+                    ParameterInfo[] parameters = calledMethod.GetParameters();
+                    for (int i = 0; i < parameters.Length; i++)
+                    {
+                        if (i > 0)
+                        {
+                            name += ",";
+                        }
+
+                        Type parameterType = parameters[i].ParameterType;
+                        name += parameterType.FullName ?? parameterType.Name;
+                    }
+
+                    name += ")";
+                    if (calledMethod.IsGenericMethod)
+                    {
+                        name += "<";
+                        Type[] genericArguments = calledMethod.GetGenericArguments();
+                        for (int i = 0; i < genericArguments.Length; i++)
+                        {
+                            if (i > 0)
+                            {
+                                name += ",";
+                            }
+
+                            name += genericArguments[i].FullName ?? genericArguments[i].Name;
+                        }
+
+                        name += ">";
+                    }
+
+                    if (calledMethod is MethodInfo calledInfo)
+                    {
+                        name +=
+                            ":" + (calledInfo.ReturnType.FullName ?? calledInfo.ReturnType.Name);
+                    }
+                }
 
                 return name;
             }

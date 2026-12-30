@@ -797,9 +797,7 @@ def main(argv: Sequence[str]) -> int:
             args.max_regression,
             check_regression=not args.null_arm,
             accept_regression=args.accept_regression,
-            allow_output_change=(
-                args.accept_regression or args.accept_output_change
-            ),
+            allow_output_change=args.accept_output_change,
         )
         if reason is not None:
             failures.append(f"{scenario}: {reason}")
@@ -1183,6 +1181,16 @@ def self_test() -> int:
         != "PASS"
     ):
         failures.append("reviewed refresh must accept a consistent changed output")
+    if (
+        gate_status(
+            reviewed_change,
+            0.001,
+            0.005,
+            accept_regression=True,
+        )[0]
+        != "DIGEST-MISMATCH"
+    ):
+        failures.append("regression acceptance alone must not waive output changes")
     inconsistent_change = evaluate_scenario(
         "ExecIncr",
         [{"Hot": 100_000, "Steady": 10_000}] * 4,

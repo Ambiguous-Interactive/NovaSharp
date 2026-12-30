@@ -738,7 +738,12 @@ def self_test() -> int:
         ),
         (
             "family confidence is conservatively adjusted",
-            lambda: family_confidence(0.99, 12) > 0.99 and family_confidence(0.99, 1) == 0.99,
+            lambda: (
+                family_confidence(0.99, 12) > 0.99
+                and family_confidence(0.99, 1) == 0.99
+                and minimum_pairs(0.99) == 8
+                and minimum_pairs(family_confidence(0.99, 42)) == 14
+            ),
             True,
         ),
         (
@@ -918,6 +923,16 @@ def family_confidence(confidence: float, scenario_count: int) -> float:
     return confidence ** (1.0 / scenario_count)
 
 
+def minimum_pairs(confidence: float) -> int:
+    """Smallest even pair count that can support the requested median confidence."""
+    pairs = 2
+    while pairs <= 256:
+        if median_bounds([1.0] * pairs, confidence) is not None:
+            return pairs
+        pairs += 2
+    raise ValueError(f"cannot establish {confidence:.6f} median confidence within 256 pairs")
+
+
 def series_exit_status(text: str, accept_regression: bool, strict: bool) -> int:
     """Exit status for one series verdict; acceptance never excuses refusals."""
     if text.startswith("refused"):
@@ -952,10 +967,13 @@ def run_series(
     out_dir.mkdir(parents=True, exist_ok=True)
     rows: list[dict[str, Any]] = []
     scenario_confidence = family_confidence(confidence, len(scenarios))
+    effective_pairs = max(pairs_count, minimum_pairs(scenario_confidence))
+    if effective_pairs % 2:
+        effective_pairs += 1
     lines = [
         "# Paired timing ratchet",
         "",
-        f"Arms: `{arms}`; pairs per scenario: {pairs_count}; margin: {margin:.2%}; "
+        f"Arms: `{arms}`; pairs per scenario: {effective_pairs}; margin: {margin:.2%}; "
         f"family-wise confidence: {confidence:.0%} one-sided "
         f"(per-scenario {scenario_confidence:.3%}) distribution-free median bounds.",
         "A passing deterministic instruction/allocation gate is authoritative; "
@@ -967,7 +985,7 @@ def run_series(
     worst_exit = 0
     for index, scenario in enumerate(scenarios):
         scenario_seed = seed + index * 1009
-        order = randomized_order(pairs_count, scenario_seed)
+        order = randomized_order(effective_pairs, scenario_seed)
         tag = f"{scenario}-s{scenario_seed}"
         verb = ["--scenario", scenario, *extra_verb]
         if timing_iterations:
@@ -1023,6 +1041,7 @@ def run_series(
                 "margin": margin,
                 "confidence": confidence,
                 "scenarioConfidence": scenario_confidence,
+                "pairs": effective_pairs,
                 "scenarios": rows,
             },
             indent=2,

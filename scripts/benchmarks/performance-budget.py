@@ -230,7 +230,7 @@ def evaluate_budget(
     ):
         return (
             "REGRESSION",
-            f"quiet instructions {quiet:,.0f} exceed budget {entry['quietInstructions']:,} while total instructions also increased",
+            f"quiet instructions {quiet:,.0f} exceed budget {entry['quietInstructions']:,} using the accepted exclusion set",
         )
     accepted_allocation = entry.get("allocatedBytes")
     observed_allocation = observed.get("allocatedBytes")

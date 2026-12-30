@@ -384,13 +384,17 @@ jobs:
               exit 1
             fi
           fi
+          candidate_runs=1
+          if [[ "${ACCEPT_OUTPUT_CHANGE_FLAG}" == "true" ]]; then
+            candidate_runs=4
+          fi
           run_report() {
             local output="$1"
             shift
             python3 scripts/benchmarks/instruction-deltas.py \
               --arms "$arms" \
               --runs 4 \
-              --candidate-runs 1 \
+              --candidate-runs "$candidate_runs" \
               --output "$output" \
               --enforce \
               "${budget_args[@]}" \
