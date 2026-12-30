@@ -60,8 +60,9 @@ actually resolve are gated statistically.
   margin), per-scenario normalized driver-IL hashing with stable compiler
   ordinal normalization, distinct metadata-refusal handling, allocation-required
   initialization for new scenarios, per-scenario protocol provenance,
-  retired-budget scenario detection, result-construction driver hashing,
-  non-waivable measurement failures including proposal writes, bootstrap
+  retired-budget scenario detection, result-construction and static-initializer
+  driver hashing, required positive scenario timing, non-waivable measurement
+  failures including proposal writes, bootstrap
   validation and canary validation, lazy opcode-map construction,
   outside-callgrind workload fingerprinting for instruction profiles,
   new-scenario null-arm failure propagation and reviewed-refresh validation,
@@ -73,7 +74,7 @@ actually resolve are gated statistically.
 
 - `python3 scripts/benchmarks/performance-budget.py --self-test` — 0 failures.
 - `python3 scripts/benchmarks/check-allocation-budget.py --self-test` — 0 failures.
-- `python3 scripts/benchmarks/ab-arms.py --self-test` — 43 of 43 rule cases pass, including simultaneous interval coverage on a variable timing distribution, family-wise confidence adjustment, and distinct missing/inconsistent versus stable cross-arm provenance refusal messages.
+- `python3 scripts/benchmarks/ab-arms.py --self-test` — 44 of 44 rule cases pass, including simultaneous interval coverage on a variable timing distribution, family-wise confidence adjustment, required positive scenario timing, and distinct missing/inconsistent versus stable cross-arm provenance refusal messages.
 - `python3 scripts/benchmarks/instruction-deltas.py --self-test` — passed.
 - `python3 scripts/benchmarks/count-instructions.py --self-test` — passed.
 - Live allocation canary against the built runner: normal 216 B, injected

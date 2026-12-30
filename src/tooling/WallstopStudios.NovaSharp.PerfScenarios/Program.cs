@@ -620,6 +620,22 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                     pending.Enqueue(called);
                 }
 
+                if (member is FieldInfo referencedField && referencedField.Module == module)
+                {
+                    ConstructorInfo initializer =
+                        referencedField.DeclaringType != null
+                            ? referencedField.DeclaringType.TypeInitializer
+                            : null;
+                    if (
+                        initializer != null
+                        && initializer.Module == module
+                        && StaticInitializerAssignsField(initializer, referencedField)
+                    )
+                    {
+                        pending.Enqueue(initializer);
+                    }
+                }
+
                 if (member is Type resolvedType)
                 {
                     return FormatTypeName(resolvedType);
@@ -713,6 +729,65 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                         $"Unsupported IL operand type {operandType}."
                     );
             }
+        }
+
+        private static bool StaticInitializerAssignsField(
+            ConstructorInfo initializer,
+            FieldInfo field
+        )
+        {
+            MethodBody body = initializer.GetMethodBody();
+            byte[] il = body != null ? body.GetILAsByteArray() : null;
+            if (il == null)
+            {
+                return false;
+            }
+
+            Dictionary<ushort, OpCode> opCodes = GetOpCodeMap();
+            int index = 0;
+            while (index < il.Length)
+            {
+                ushort value = il[index++];
+                if (value == 0xFE && index < il.Length)
+                {
+                    value = (ushort)(0xFE00 | il[index++]);
+                }
+
+                if (!opCodes.TryGetValue(value, out OpCode opCode))
+                {
+                    return false;
+                }
+
+                int size = OperandSize(il, index, opCode.OperandType);
+                if (index + size > il.Length)
+                {
+                    return false;
+                }
+
+                if (opCode.OperandType == OperandType.InlineField && opCode == OpCodes.Stsfld)
+                {
+                    int token = BitConverter.ToInt32(il, index);
+                    try
+                    {
+                        FieldInfo assigned = initializer.Module.ResolveField(token);
+                        if (
+                            assigned.Module == field.Module
+                            && assigned.MetadataToken == field.MetadataToken
+                        )
+                        {
+                            return true;
+                        }
+                    }
+                    catch (ArgumentException)
+                    {
+                        // Keep scanning; an unresolvable token cannot initialize this field.
+                    }
+                }
+
+                index += size;
+            }
+
+            return false;
         }
 
         private static void AppendNormalizedIl(

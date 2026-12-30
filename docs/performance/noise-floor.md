@@ -72,8 +72,9 @@ Measured on 2026-12-14 and refreshed on 2026-12-20 after the excluded-noise gate
   quiet cap comparable when a later run's noise mask changes, and the quiet cap
   is enforced independently of total instructions so a hot-subset regression
   cannot hide behind savings elsewhere. The workload hash includes the scenario
-  driver's compiled IL and exception-handler metadata as well as its Lua
-  source/constants, every accepted budget entry must carry a nonnegative
+  driver's compiled IL, exception-handler metadata, and referenced static
+  initializers as well as its Lua source/constants, every accepted budget entry
+  must carry a nonnegative
   allocation cap, and a new scenario must report a valid allocation measurement
   before budget initialization. A passing main run
   may tighten a cap, but never raise it: repeated sub-tolerance increases keep

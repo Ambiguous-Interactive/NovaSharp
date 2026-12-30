@@ -188,8 +188,12 @@ def runtime_signature(payload: dict[str, Any]) -> str:
 
 
 def scoring_time(run: Run) -> float:
-    """Scenario elapsed seconds when reported, otherwise process wall time."""
-    return run.scenario if run.scenario > 0.0 else run.wall
+    """Scenario elapsed seconds; missing scenario timing is a harness error."""
+    if run.scenario <= 0.0:
+        raise ValueError(
+            f"run {run.index} ({run.arm}) has no positive scenario timing"
+        )
+    return run.scenario
 
 
 def resolution(reading: Reading) -> float:
@@ -512,11 +516,18 @@ def run_round(
                 raise RuntimeError(f"run {index} ({arm}) did not compile optimized FullOpts code")
             cpu = (after.children_user - before.children_user) + (after.children_system - before.children_system)
             busy = external_busy_share(cpu_before, cpu_after, cpu, wall)
-            scenario = 0.0
             payload = json.loads(out.read_text(encoding="utf-8"))
             scenario_ms = payload.get("elapsedMilliseconds")
-            if isinstance(scenario_ms, (int, float)) and scenario_ms > 0:
-                scenario = scenario_ms / 1000.0
+            if (
+                isinstance(scenario_ms, bool)
+                or not isinstance(scenario_ms, (int, float))
+                or not math.isfinite(scenario_ms)
+                or scenario_ms <= 0
+            ):
+                raise RuntimeError(
+                    f"run {index} ({arm}) reported invalid elapsedMilliseconds: {scenario_ms!r}"
+                )
+            scenario = scenario_ms / 1000.0
             output = strip_timing(payload, keys)
             workload_hash = payload.get("workloadHash")
             runtime = runtime_signature(payload)
@@ -589,7 +600,7 @@ def fixture(
                 wall,
                 cpu,
                 (digests or ["same"] * len(order))[index],
-                0.0,
+                wall,
                 (workloads or ["workload"] * len(order))[index],
                 (runtimes or ["runtime"] * len(order))[index],
             )
@@ -633,6 +644,13 @@ def self_test() -> int:
     """Hand cases for each answer; each must be able to fail."""
     cases: list[tuple[str, Callable[[], object], object]] = [
         ("a split pair is refused", lambda: _raises(lambda: check_order("AABB")), True),
+        (
+            "missing scenario timing is a harness error",
+            lambda: _raises(
+                lambda: scoring_time(Run(0, "A", 0.1, 1.0, 0.1, "same"))
+            ),
+            True,
+        ),
         ("an odd order is refused", lambda: _raises(lambda: check_order("ABA")), True),
         ("the reverse swaps every arm", lambda: reversed_order("ABABBABA"), "BABAABAB"),
         (
@@ -792,18 +810,20 @@ def self_test() -> int:
             "inconclusive",
         ),
         (
-            "invalid timing pairs do not satisfy the minimum",
-            lambda: verdict(
-                [
-                    fixture(
-                        "ABABBABA",
-                        [0, 10, 10, 10, 10, 10, 10, 10],
-                        cpus=[10] * 8,
-                    )
-                ],
-                min_pairs=6,
-            ).split(":")[0],
-            "inconclusive",
+            "zero scenario timing is refused",
+            lambda: _raises(
+                lambda: verdict(
+                    [
+                        fixture(
+                            "ABABBABA",
+                            [0, 10, 10, 10, 10, 10, 10, 10],
+                            cpus=[10] * 8,
+                        )
+                    ],
+                    min_pairs=6,
+                )
+            ),
+            True,
         ),
         (
             "busy run is inconclusive",
