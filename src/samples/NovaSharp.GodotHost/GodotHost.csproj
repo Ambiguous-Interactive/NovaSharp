@@ -1,0 +1,24 @@
+<Project Sdk="Godot.NET.Sdk/4.8.0">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <EnableDynamicLoading>true</EnableDynamicLoading>
+        <AssemblyName>NovaSharp.GodotHost</AssemblyName>
+        <RootNamespace>NovaSharp.GodotHost</RootNamespace>
+        <IsPackable>false</IsPackable>
+        <LangVersion>latest</LangVersion>
+    </PropertyGroup>
+    <ItemGroup>
+        <Compile
+            Include="$(SrcRoot)samples/NovaSharp.HostSamples/HostConformance.cs"
+            Link="HostConformance.cs"
+        />
+    </ItemGroup>
+    <ItemGroup>
+        <ProjectReference Include="$(RuntimeRoot)WallstopStudios.NovaSharp.Interpreter/WallstopStudios.NovaSharp.Interpreter.csproj" />
+        <ProjectReference
+            Include="$(SrcRoot)interop/WallstopStudios.NovaSharp.Interop.Generator/WallstopStudios.NovaSharp.Interop.Generator.csproj"
+            OutputItemType="Analyzer"
+            ReferenceOutputAssembly="false"
+        />
+    </ItemGroup>
+</Project>

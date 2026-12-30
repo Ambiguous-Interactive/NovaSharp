@@ -416,7 +416,7 @@
       "name": "plan-maintenance",
       "description": "Keep NovaSharp PLAN.md as a lean execution queue by auditing active and future work, routing context and history to canonical artifacts, and removing completed or obsolete entries. Use when creating, reviewing, or updating plans, roadmaps, milestones, or session progress.",
       "file_path": ".llm/skills/plan-maintenance/SKILL.md",
-      "line_count": 75,
+      "line_count": 82,
       "category": "workflow",
       "related": [
         "systematic-investigation",

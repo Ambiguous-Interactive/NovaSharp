@@ -33,6 +33,13 @@ green — fits that budget. When a slice would overrun, cut it at a dependency
 boundary: finish the smaller scope, record the remainder as its own `Now` or
 issue entry, and hand off cleanly instead of leaving a half-finished branch.
 
+`Now` holds leaf outcomes, not epics, releases, research programs, or waiting
+gates. Each entry names one player- or host-observable result and a single exit
+check. Link the authoritative issue or design document for detail; keep only
+enough queue text to choose and verify the next action. When the ready queue
+runs low, run [issue triage](../../workflows/issue-triage.md) instead of
+inventing work or copying issue bodies into PLAN.
+
 ## Route information once
 
 | Information                                                            | Canonical destination               |

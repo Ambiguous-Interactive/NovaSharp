@@ -281,6 +281,9 @@ jobs:
           name: unity-package-pr
           path: artifacts/unity/
           retention-days: 7
+      - name: Build Godot host sample
+        run: dotnet build src/samples/NovaSharp.GodotHost/GodotHost.csproj -c Release -p:RestoreLockedMode=true
+        shell: bash
 
   lint-autofix:
     needs: lint

@@ -10,6 +10,40 @@ that is not recorded there.
 Everything under `WallstopStudios.NovaSharp.Interpreter.*` is internal.
 Repository tooling, tests, and the debuggers reach it as friend assemblies.
 
+## API authority
+
+`PublicAPI.Shipped.txt` and `PublicAPI.Unshipped.txt` are the machine-readable
+inventory of the runtime facade, and this document is its human-readable
+contract. The build gate described in
+[build safety gates](quality/build-gates.md#public-api) fails when a public
+member is added, removed, or reshaped without updating that inventory.
+
+NovaSharp is pre-adoption. Change the facade when a real host scenario requires
+it, update every repository-owned sample, test, and document in the same
+change, and delete superseded members instead of adding aliases or compatibility
+shims. The .NET and engine host samples consume only the root `NovaSharp`
+namespace; see [Host conformance](HostConformance.md).
+
+Do not generate public stubs, Lua language-server metadata, or reference docs
+from binding attributes or a private manifest. Generate them from the same
+facade baseline and only after the host samples that exercise the surface pass.
+
+## Facade map
+
+The public surface is intentionally small and lives only in the root namespace:
+
+- **Engine and values:** `LuaEngine`, `LuaEngineOptions`, `LuaVersion`,
+  `LuaChunk`, `LuaTable`, `LuaValue`, `LuaKind`, `LuaFunction`, `LuaCoroutine`,
+  `LuaCoroutineState`, and `LuaContext`.
+- **Host hooks and limits:** `ILuaScriptLoader`, `ILuaTimeProvider`,
+  `ILuaRandomProvider`, `LuaSandboxOptions`, `LuaSandboxException`, and
+  `LuaSandboxViolationKind`.
+- **Generated interop:** `LuaObjectAttribute`, `LuaMemberAttribute`,
+  `LuaMetamethodAttribute`, `LuaIgnoreAttribute`, `LuaMetamethodKind`,
+  `ILuaObject`, and `LuaObjectType<T>`.
+- **Errors and diagnostics:** `LuaException`, `LuaRuntimeException`,
+  `LuaSyntaxException`, `LuaMemoryStatistics`, and `LuaMemoryTrimLevel`.
+
 ## Binding CLR types
 
 Mark a partial type with `[LuaObject]` and its members with `[LuaMember]` or

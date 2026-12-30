@@ -7,6 +7,12 @@
         <IsPackable>false</IsPackable>
     </PropertyGroup>
     <ItemGroup>
+        <Compile
+            Include="$(SrcRoot)samples/NovaSharp.HostSamples/HostConformance.cs"
+            Link="HostConformance.cs"
+        />
+    </ItemGroup>
+    <ItemGroup>
         <ProjectReference Include="$(RuntimeRoot)WallstopStudios.NovaSharp.Interpreter/WallstopStudios.NovaSharp.Interpreter.csproj" />
         <ProjectReference
             Include="$(SrcRoot)interop/WallstopStudios.NovaSharp.Interop.Generator/WallstopStudios.NovaSharp.Interop.Generator.csproj"
