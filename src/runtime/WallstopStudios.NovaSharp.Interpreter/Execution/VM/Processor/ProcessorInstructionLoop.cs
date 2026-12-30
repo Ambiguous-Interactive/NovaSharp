@@ -1115,8 +1115,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                         break;
                     case OpCode.IndexSet:
-                        instructionPtr = i.HasValue
-                            ? ExecIndexSetBasicNamed(i, instructionPtr)
+                        instructionPtr =
+                            i.Symbol != null && !i.HasValue
+                                ? ExecIndexSetLocalIndex(in i, instructionPtr, currentFrame)
+                            : i.HasValue ? ExecIndexSetBasicNamed(i, instructionPtr)
                             : ExecIndexSetBasic(i, instructionPtr);
                         if (instructionPtr == YieldSpecialTrap)
                         {
@@ -1834,8 +1836,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
 
                         break;
                     case OpCode.IndexSet:
-                        instructionPtr = i.HasValue
-                            ? ExecIndexSetBasicNamed(i, instructionPtr)
+                        instructionPtr =
+                            i.Symbol != null && !i.HasValue
+                                ? ExecIndexSetLocalIndex(
+                                    in i,
+                                    instructionPtr,
+                                    _executionStack.Peek()
+                                )
+                            : i.HasValue ? ExecIndexSetBasicNamed(i, instructionPtr)
                             : ExecIndexSetBasic(i, instructionPtr);
                         if (instructionPtr == YieldSpecialTrap)
                         {
@@ -8740,6 +8748,88 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 originalIdx,
                 idx,
                 obj,
+                value,
+                stringKeyHash,
+                isNameIndex: false,
+                isMultiIndex: false,
+                skipTableLookup,
+                instructionPtr
+            );
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ExecIndexSetLocalIndex(
+            in Instruction i,
+            int instructionPtr,
+            CallStackItem frame
+        )
+        {
+            ValueSlot[] scope = frame.LocalScope;
+            ref readonly LuaValue baseValue = ref ValueSlot.GetValueReference(
+                ref scope[i.Symbol.IndexValue]
+            );
+            ref readonly LuaValue indexValue = ref ValueSlot.GetValueReference(
+                ref scope[i.NumVal - 1]
+            );
+            if (baseValue.Type == DataType.Table && indexValue.IsInteger)
+            {
+                long integerKey = indexValue.IntegerPayload;
+                if (integerKey >= 1 && integerKey <= int.MaxValue)
+                {
+                    ref readonly LuaValue value = ref _valueStack.PeekReference();
+                    if (value.Type is not (DataType.Tuple or DataType.Void))
+                    {
+                        Table table = baseValue.TableUnchecked;
+                        if (table.TrySetExistingIntegerValue((int)integerKey, in value))
+                        {
+                            return instructionPtr;
+                        }
+
+                        if (table.MetaTable == null)
+                        {
+                            table.SetIntegerValue((int)integerKey, in value);
+                            return instructionPtr;
+                        }
+
+                        return ExecIndexSetLocalIndexSlow(
+                            in i,
+                            instructionPtr,
+                            baseValue,
+                            indexValue,
+                            skipTableLookup: true
+                        );
+                    }
+                }
+            }
+
+            return ExecIndexSetLocalIndexSlow(
+                in i,
+                instructionPtr,
+                baseValue,
+                indexValue,
+                skipTableLookup: false
+            );
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private int ExecIndexSetLocalIndexSlow(
+            in Instruction i,
+            int instructionPtr,
+            LuaValue baseValue,
+            LuaValue indexValue,
+            bool skipTableLookup
+        )
+        {
+            LuaValue value = SelectResult(_valueStack.Peek(), 0);
+            LuaValue baseScalar = baseValue.ToScalar();
+            LuaValue idx = indexValue.ToScalar();
+            int stringKeyHash =
+                idx.Type == DataType.String ? TableStorage.ComputeStringHash(idx.String) : -1;
+            return ExecIndexSetSlow(
+                in i,
+                indexValue,
+                idx,
+                baseScalar,
                 value,
                 stringKeyHash,
                 isNameIndex: false,

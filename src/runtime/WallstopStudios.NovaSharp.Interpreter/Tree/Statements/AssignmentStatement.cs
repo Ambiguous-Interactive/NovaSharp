@@ -173,6 +173,28 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tree.Statements
                     return;
                 }
 
+                if (
+                    targets.Count == 1
+                    && valuesOnStack == 1
+                    && targetStackSlots == 0
+                    && targets[0].DirectVariable == null
+                    && !targets[0].IsNameIndex
+                    && !targets[0].IsExpList
+                    && targets[0].BaseOperand.Kind == AssignmentOperandKind.Symbol
+                    && targets[0].BaseOperand.Symbol.Type == SymbolRefType.Local
+                    && targets[0].IndexOperand.Kind == AssignmentOperandKind.Symbol
+                    && targets[0].IndexOperand.Symbol.Type == SymbolRefType.Local
+                )
+                {
+                    bc.EmitIndexSetLocalIndex(
+                        targets[0].BaseOperand.Symbol,
+                        targets[0].IndexOperand.Symbol,
+                        targets[0].BaseName
+                    );
+                    bc.EmitPop(1);
+                    return;
+                }
+
                 for (int i = targets.Count - 1; i >= 0; i--)
                 {
                     AssignmentTarget target = targets[i];

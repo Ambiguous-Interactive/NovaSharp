@@ -393,6 +393,27 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution
         }
 
         [global::TUnit.Core.Test]
+        public async Task EmitIndexSetLocalIndexEncodesBothLocalSlots()
+        {
+            ByteCode byteCode = new(new Script());
+            SymbolRef baseSymbol = SymbolRef.Local("values", 2);
+            SymbolRef indexSymbol = SymbolRef.Local("index", 1);
+
+            byteCode.EmitIndexSetLocalIndex(baseSymbol, indexSymbol, "local 'values'");
+
+            Instruction instruction = byteCode.Code[^1];
+            await Assert.That(instruction.OpCode).IsEqualTo(OpCode.IndexSet).ConfigureAwait(false);
+            await Assert
+                .That(instruction.Symbol)
+                .IsSameReferenceAs(baseSymbol)
+                .ConfigureAwait(false);
+            await Assert.That(instruction.NumVal).IsEqualTo(2).ConfigureAwait(false);
+            await Assert.That(instruction.NumVal2).IsEqualTo(0).ConfigureAwait(false);
+            await Assert.That(instruction.HasValue).IsFalse().ConfigureAwait(false);
+            await Assert.That(instruction.Name).IsEqualTo("local 'values'").ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua51)]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua52)]
         [global::TUnit.Core.Arguments(LuaCompatibilityVersion.Lua53)]

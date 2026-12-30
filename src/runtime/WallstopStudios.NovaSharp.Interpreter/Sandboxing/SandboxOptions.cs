@@ -95,7 +95,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.Sandboxing
         /// <c>__concat</c> metamethod is charged pairwise at that point, while a scalar suffix of
         /// the same chain can still fuse after the metamethod result is on the stack. A table read
         /// whose base and index expressions are direct locals is charged as one instruction rather
-        /// than separate local loads plus the index.
+        /// than separate local loads plus the index; a single-target table write with the same
+        /// local operands is likewise charged as one instruction.
         /// </remarks>
         public long MaxInstructions
         {

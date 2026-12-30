@@ -16,10 +16,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Execution.Proc
     {
         private const ulong DumpChunkMagic = 0x1A0D234E4F4F4D1D;
 
-        // Version 0x156: Index instructions can carry a local base symbol and local index slot;
+        // Version 0x157: IndexSet writes can carry local base and index symbols;
+        // 0x156: Index instructions can carry a local base symbol and local index slot;
         // 0x154 Lua compatibility version header; 0x153 table-constructor batches;
         // 0x152 fused loop instructions (ForLoop; IterCall and IterLoop)
-        private const int DumpChunkVersion = 0x156;
+        private const int DumpChunkVersion = 0x157;
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]

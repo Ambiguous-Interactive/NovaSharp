@@ -1026,6 +1026,28 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         }
 
         /// <summary>
+        /// Emits a single-target indexed write whose base and index are both local slots.
+        /// The assigned value remains the only operand on the stack; the write reads both
+        /// local slots when the store executes.
+        /// </summary>
+        /// <param name="baseSymbol">Local symbol holding the table.</param>
+        /// <param name="indexSymbol">Local symbol holding the index.</param>
+        /// <param name="baseName">Optional base variable description for error messages.</param>
+        public InstructionRef EmitIndexSetLocalIndex(
+            SymbolRef baseSymbol,
+            SymbolRef indexSymbol,
+            string baseName
+        )
+        {
+            return AppendInstruction(
+                OpCode.IndexSet,
+                numVal: indexSymbol.IndexValue + 1,
+                name: baseName,
+                symbol: baseSymbol
+            );
+        }
+
+        /// <summary>
         /// Emits the appropriate index set instruction for the access style.
         /// </summary>
         /// <param name="stackofs">Stack offset containing the table.</param>

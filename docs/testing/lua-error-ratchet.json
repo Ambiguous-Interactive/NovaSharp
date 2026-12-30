@@ -11945,6 +11945,61 @@
       "nova_error_sha256": "1ad6f15ead582a046e8d6632aef0e596497baf86a14aa9318e508a69dda79320",
       "lua_error_excerpt": "lua: ...sts/RequireReportsInvalidPreloadValueAsSearcherError.lua:<line>: module 'preload.invalid' not found: | \tnotafunction | \tno file '<search>/preload/invalid.lua' | \tno file...",
       "nova_error_excerpt": "LuaFixtures/LoadModuleTUnitTests/RequireReportsInvalidPreloadValueAsSearcherError.lua:(7,20-53): module 'preload.invalid' not found [compatibility: Lua 5.5]"
+    },
+    {
+      "file": "ScriptOptionsTUnitTests/IndexedWriteNilWithLuaCompatibleErrorsReturnsLocalVariableName.lua",
+      "lua_version": "5.1",
+      "classification": "unclassified",
+      "lua_rc_category": "nonzero",
+      "nova_rc_category": "nonzero",
+      "lua_error_sha256": "def39f3adf58eaa79eb79ea6ff961bc99b33f365de5cd98ccdc69a3640bb8042",
+      "nova_error_sha256": "85145cf5a17eaf1e576d66cfd412a924ad0f6fe9e99fa9e48e91eae8064f42b4",
+      "lua_error_excerpt": "lua: ...lWithLuaCompatibleErrorsReturnsLocalVariableName.lua:<line>: attempt to index local 'values' (a nil value) | stack traceback: | \t...lWithLuaCompatibleErrorsReturnsLocalV...",
+      "nova_error_excerpt": "LuaFixtures/ScriptOptionsTUnitTests/IndexedWriteNilWithLuaCompatibleErrorsReturnsLocalVariableName.lua:(6,37-54): attempt to index a nil value [compatibility: Lua 5.1]"
+    },
+    {
+      "file": "ScriptOptionsTUnitTests/IndexedWriteNilWithLuaCompatibleErrorsReturnsLocalVariableName.lua",
+      "lua_version": "5.2",
+      "classification": "unclassified",
+      "lua_rc_category": "nonzero",
+      "nova_rc_category": "nonzero",
+      "lua_error_sha256": "893371b78933bc7a365f926b1db513630cb6a43635b57a8dc7b5940eca025cee",
+      "nova_error_sha256": "3a5e91fdd32f7a3e4f4cc907280c713d85f5769d4270e1e503994f09fa474c15",
+      "lua_error_excerpt": "lua: ...teNilWithLuaCompatibleErrorsReturnsLocalVariableName.lua:<line>: attempt to index local 'values' (a nil value) | stack traceback: | \t...teNilWithLuaCompatibleErrorsRetur...",
+      "nova_error_excerpt": "LuaFixtures/ScriptOptionsTUnitTests/IndexedWriteNilWithLuaCompatibleErrorsReturnsLocalVariableName.lua:(6,37-54): attempt to index a nil value [compatibility: Lua 5.2]"
+    },
+    {
+      "file": "ScriptOptionsTUnitTests/IndexedWriteNilWithLuaCompatibleErrorsReturnsLocalVariableName.lua",
+      "lua_version": "5.3",
+      "classification": "unclassified",
+      "lua_rc_category": "nonzero",
+      "nova_rc_category": "nonzero",
+      "lua_error_sha256": "ec4b29bc2c6ef09af45503db0c04edf20329992601aad5bc72cb91de4ed08768",
+      "nova_error_sha256": "67a7fffa865fc2fe9a68d65597cd0fcafc1a391937d8f6a620f4c471b9baa9dd",
+      "lua_error_excerpt": "lua: ...teNilWithLuaCompatibleErrorsReturnsLocalVariableName.lua:<line>: attempt to index a nil value (local 'values') | stack traceback: | \t...teNilWithLuaCompatibleErrorsRetur...",
+      "nova_error_excerpt": "LuaFixtures/ScriptOptionsTUnitTests/IndexedWriteNilWithLuaCompatibleErrorsReturnsLocalVariableName.lua:(6,37-54): attempt to index a nil value [compatibility: Lua 5.3]"
+    },
+    {
+      "file": "ScriptOptionsTUnitTests/IndexedWriteNilWithLuaCompatibleErrorsReturnsLocalVariableName.lua",
+      "lua_version": "5.4",
+      "classification": "unclassified",
+      "lua_rc_category": "nonzero",
+      "nova_rc_category": "nonzero",
+      "lua_error_sha256": "ec4b29bc2c6ef09af45503db0c04edf20329992601aad5bc72cb91de4ed08768",
+      "nova_error_sha256": "ad71e4f1de55a522c18a209e2abde32cee9d803c04d7470e36e27b3c884ff880",
+      "lua_error_excerpt": "lua: ...teNilWithLuaCompatibleErrorsReturnsLocalVariableName.lua:<line>: attempt to index a nil value (local 'values') | stack traceback: | \t...teNilWithLuaCompatibleErrorsRetur...",
+      "nova_error_excerpt": "LuaFixtures/ScriptOptionsTUnitTests/IndexedWriteNilWithLuaCompatibleErrorsReturnsLocalVariableName.lua:(6,37-54): attempt to index a nil value [compatibility: Lua 5.4]"
+    },
+    {
+      "file": "ScriptOptionsTUnitTests/IndexedWriteNilWithLuaCompatibleErrorsReturnsLocalVariableName.lua",
+      "lua_version": "5.5",
+      "classification": "unclassified",
+      "lua_rc_category": "nonzero",
+      "nova_rc_category": "nonzero",
+      "lua_error_sha256": "ec4b29bc2c6ef09af45503db0c04edf20329992601aad5bc72cb91de4ed08768",
+      "nova_error_sha256": "5bf76b7d1bffc48f115a9db574da267bde1c7da759d1086e1f1e92380eae6c0b",
+      "lua_error_excerpt": "lua: ...teNilWithLuaCompatibleErrorsReturnsLocalVariableName.lua:<line>: attempt to index a nil value (local 'values') | stack traceback: | \t...teNilWithLuaCompatibleErrorsRetur...",
+      "nova_error_excerpt": "LuaFixtures/ScriptOptionsTUnitTests/IndexedWriteNilWithLuaCompatibleErrorsReturnsLocalVariableName.lua:(6,37-54): attempt to index a nil value [compatibility: Lua 5.5]"
     }
   ]
 }
