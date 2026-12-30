@@ -55,14 +55,16 @@ actually resolve are gated statistically.
   dynamic allocation scenario discovery, NLua shape gates, reviewed output-change
   handling, reviewed PR budget-refresh overrides, scenario retirement, family
   timing-reference advancement rules (including candidate null-arm checks for new
-  scenarios), per-scenario normalized driver-IL hashing, explicit output-change
-  approval, and read-only PR checkout credentials.
+  scenarios and bootstrap publication only after the null arm resolves the
+  margin), per-scenario normalized driver-IL hashing with stable compiler
+  ordinal normalization, distinct metadata-refusal handling, explicit
+  output-change approval, and read-only PR checkout credentials.
 
 ## Measurements and validation
 
 - `python3 scripts/benchmarks/performance-budget.py --self-test` — 0 failures.
 - `python3 scripts/benchmarks/check-allocation-budget.py --self-test` — 0 failures.
-- `python3 scripts/benchmarks/ab-arms.py --self-test` — 40 of 40 rule cases pass, including exact median-bound coverage on a variable timing distribution and family-wise confidence adjustment.
+- `python3 scripts/benchmarks/ab-arms.py --self-test` — 42 of 42 rule cases pass, including exact median-bound coverage on a variable timing distribution, family-wise confidence adjustment, and distinct missing/inconsistent versus stable cross-arm provenance refusal messages.
 - `python3 scripts/benchmarks/instruction-deltas.py --self-test` — passed.
 - `python3 scripts/benchmarks/count-instructions.py --self-test` — passed.
 - Live allocation canary against the built runner: normal 216 B, injected

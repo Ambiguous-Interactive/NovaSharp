@@ -283,6 +283,15 @@ def read_round(
     )
 
 
+def _arm_values_stable(runs: Sequence[Run], field: str) -> bool:
+    """True when both arms exist and each arm has one non-empty value for field."""
+    for arm in "AB":
+        values = [getattr(run, field) for run in runs if run.arm == arm]
+        if not values or len(set(values)) != 1 or not values[0]:
+            return False
+    return True
+
+
 def _verdict(
     rounds: Sequence[Round],
     margin: float,
@@ -306,10 +315,14 @@ def _verdict(
             return "refused: an arm's output differs between its own runs", reading
     elif not reading.outputs_equal:
         return "refused: outputs differ, so this is not a speed comparison", reading
-    if not reading.workloads_present or not reading.workloads_equal:
-        return "refused: workload hashes differ or are missing", reading
-    if not reading.runtimes_present or not reading.runtime_equal:
-        return "refused: runtime versions differ or are missing", reading
+    if not reading.workloads_present or not _arm_values_stable(runs, "workload_hash"):
+        return "refused: workload hashes missing or inconsistent within an arm", reading
+    if not reading.workloads_equal:
+        return "refused: workload hashes differ between arms", reading
+    if not reading.runtimes_present or not _arm_values_stable(runs, "runtime"):
+        return "refused: runtime versions missing or inconsistent within an arm", reading
+    if not reading.runtime_equal:
+        return "refused: runtime versions differ between arms", reading
     if reading.pairs < min_pairs:
         return (
             f"inconclusive: {reading.pairs} valid pair(s) is below the {min_pairs}-pair minimum",
@@ -844,16 +857,30 @@ def self_test() -> int:
         (
             "a changed workload hash refuses",
             lambda: verdict(
-                [fixture("ABABABABABAB", [10] * 12, workloads=["old"] * 6 + ["new"] * 6)]
-            ).split(":")[0],
-            "refused",
+                [fixture("ABABABABABAB", [10] * 12, workloads=["old", "new"] * 6)]
+            ),
+            "refused: workload hashes differ between arms",
+        ),
+        (
+            "missing workloads are not treated as a reviewed arm difference",
+            lambda: verdict(
+                [fixture("ABABABABABAB", [10] * 12, workloads=["workload", ""] * 6)]
+            ),
+            "refused: workload hashes missing or inconsistent within an arm",
+        ),
+        (
+            "inconsistent workloads within an arm are refused",
+            lambda: verdict(
+                [fixture("ABABABABABAB", [10] * 12, workloads=["old"] + ["new"] * 11)]
+            ),
+            "refused: workload hashes missing or inconsistent within an arm",
         ),
         (
             "mixed runtime versions or architectures refuse",
             lambda: (
                 verdict(
-                    [fixture("ABABABABABAB", [10] * 12, runtimes=["9.0"] * 6 + ["10.0"] * 6)]
-                ).split(":")[0],
+                    [fixture("ABABABABABAB", [10] * 12, runtimes=["9.0", "10.0"] * 6)]
+                ),
                 runtime_signature(
                     {
                         "runtimeVersion": "10.0",
@@ -871,7 +898,7 @@ def self_test() -> int:
                     }
                 ),
             ),
-            ("refused", True),
+            ("refused: runtime versions differ between arms", True),
         ),
         (
             "median bounds are exact and deterministic",

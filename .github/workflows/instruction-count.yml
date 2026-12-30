@@ -457,8 +457,9 @@ jobs:
           new_scenarios=()
           extra=()
           if [[ "${ACCEPT_REGRESSION_FLAG}" == "true" ]]; then
-            extra+=(--accept-regression --changing)
-          elif [[ "${ACCEPT_OUTPUT_CHANGE_FLAG}" == "true" ]]; then
+            extra+=(--accept-regression)
+          fi
+          if [[ "${ACCEPT_OUTPUT_CHANGE_FLAG}" == "true" ]]; then
             extra+=(--changing)
           fi
           if [[ -f "$arms/NULL" ]]; then
@@ -500,6 +501,20 @@ jobs:
             --confidence 0.99 \
             --timing-iterations \
             "${extra[@]}" || timing_status=$?
+          bootstrap_timing_ok="$(python3 - "$timing_status" <<'PY'
+          import json
+          import pathlib
+          import sys
+          status = int(sys.argv[1])
+          report = pathlib.Path("artifacts/timing-ratchet.json")
+          if status != 0 or not report.exists():
+              print("false")
+          else:
+              rows = json.loads(report.read_text(encoding="utf-8")).get("scenarios", [])
+              print("true" if rows and all(row.get("verdict") == "pass" for row in rows) else "false")
+          PY
+          )"
+          echo "timing_bootstrap_ok=${bootstrap_timing_ok}" >> "$GITHUB_OUTPUT"
           if [[ $timing_status -ne 0 && ( "${ACCEPT_PROVENANCE_FLAG}" == "true" || "${ACCEPT_REGRESSION_FLAG}" == "true" ) ]]; then
             disallowed_timing="$(python3 - <<'PY'
           import json
@@ -519,9 +534,9 @@ jobs:
                       disallowed += 1
                   elif verdict == "regression" and not accept_regression:
                       disallowed += 1
-                  elif verdict == "refused" and not (
-                      "workload hashes differ" in detail
-                      or "runtime versions differ" in detail
+                  elif verdict == "refused" and detail not in (
+                      "refused: workload hashes differ between arms",
+                      "refused: runtime versions differ between arms",
                   ):
                       disallowed += 1
                   elif verdict not in (
@@ -648,9 +663,10 @@ jobs:
                   if row.get("verdict") != "pass":
                       print(f"::warning title=Timing null arm resolution::{row['scenario']}: {row.get('detail', row.get('error', ''))}")
           PY
-          # A null-arm calibration is diagnostic; only a hard harness error fails.
+          # An unresolved null arm is diagnostic and returns zero; refusals and harness errors fail.
           if [[ $null_status -ne 0 ]]; then
-            echo "::warning::Timing null-arm calibration returned ${null_status}; inspect artifacts/timing-null-arm.md."
+            echo "::error::Timing null-arm calibration failed with exit status ${null_status}; inspect artifacts/timing-null-arm.md."
+            exit "$null_status"
           fi
 
       - name: Record accepted main baseline
@@ -669,10 +685,16 @@ jobs:
           success() && github.ref == 'refs/heads/main' &&
           (
             (github.event_name == 'schedule' &&
-              (steps.resolve_baseline.outputs.timing_sha == '' ||
-               steps.timing_ratchet.outputs.advance_reference == 'true')) ||
+              (
+                (steps.resolve_baseline.outputs.timing_sha == '' &&
+                 steps.timing_ratchet.outputs.timing_bootstrap_ok == 'true') ||
+                (steps.resolve_baseline.outputs.timing_sha != '' &&
+                 steps.timing_ratchet.outputs.advance_reference == 'true')
+              )) ||
             (github.event_name == 'workflow_dispatch' && inputs.accept_baseline &&
-            steps.resolve_baseline.outputs.mode == 'baseline')
+            steps.resolve_baseline.outputs.mode == 'baseline' &&
+            (steps.resolve_baseline.outputs.timing_sha != '' ||
+             steps.timing_ratchet.outputs.timing_bootstrap_ok == 'true'))
           )
         shell: bash
         run: |

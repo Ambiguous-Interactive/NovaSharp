@@ -329,8 +329,6 @@ def gate_status(
             f"baseline spread {outcome.baseline_spread:.4%} or null spread {outcome.null_spread:.4%} exceeds {max_noise:.4%}",
         )
     native_allowance = max(outcome.native_baseline_spread, native_noise)
-    if accept_regression:
-        return "PASS", None
     if not check_regression:
         if not outcome.allocation_checked:
             allocation_stable = True
@@ -355,6 +353,8 @@ def gate_status(
                 "NOISY",
                 "null-arm candidate differs from baseline beyond the allowed stable measurement spread",
             )
+        return "PASS", None
+    if accept_regression:
         return "PASS", None
     if outcome.delta > max_regression and outcome.total_delta > max_regression:
         return (
@@ -1141,6 +1141,17 @@ def self_test() -> int:
     )
     if gate_status(null_noisy, 0.001, 0.005, check_regression=False)[0] != "NOISY":
         failures.append("a null arm outside the absolute allocation tolerance must be noisy")
+    if (
+        gate_status(
+            null_noisy,
+            0.001,
+            0.005,
+            check_regression=False,
+            accept_regression=True,
+        )[0]
+        != "NOISY"
+    ):
+        failures.append("regression acceptance must not waive null-arm stability")
     legacy_null = evaluate_scenario(
         "ExecIncr",
         unchanged,

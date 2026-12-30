@@ -386,6 +386,143 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 || name == nameof(ApplyCanary);
         }
 
+        private static int AppendNormalizedOrdinalIfPaired(
+            string name,
+            int index,
+            StringBuilder builder
+        )
+        {
+            int digitsEnd = index;
+            while (digitsEnd < name.Length && char.IsDigit(name[digitsEnd]))
+            {
+                digitsEnd++;
+            }
+
+            if (
+                digitsEnd > index
+                && digitsEnd + 1 < name.Length
+                && name[digitsEnd] == '_'
+                && char.IsDigit(name[digitsEnd + 1])
+            )
+            {
+                builder.Append('#');
+                return digitsEnd;
+            }
+
+            return index;
+        }
+
+        private static string NormalizeGeneratedName(string name)
+        {
+            if (
+                string.IsNullOrEmpty(name)
+                || (
+                    name.IndexOf('<', StringComparison.Ordinal) < 0
+                    && name.IndexOf('>', StringComparison.Ordinal) < 0
+                )
+            )
+            {
+                return name;
+            }
+
+            StringBuilder builder = new(name.Length);
+            int index = 0;
+            while (index < name.Length)
+            {
+                if (
+                    index + "DisplayClass".Length <= name.Length
+                    && string.CompareOrdinal(name, index, "DisplayClass", 0, "DisplayClass".Length)
+                        == 0
+                )
+                {
+                    builder.Append("DisplayClass");
+                    index += "DisplayClass".Length;
+                    index = AppendNormalizedOrdinalIfPaired(name, index, builder);
+                    continue;
+                }
+
+                if (index + 1 < name.Length && name[index] == '_' && name[index + 1] == '_')
+                {
+                    builder.Append("__");
+                    index += 2;
+                    index = AppendNormalizedOrdinalIfPaired(name, index, builder);
+                    continue;
+                }
+
+                if (name[index] == '|')
+                {
+                    builder.Append('|');
+                    index++;
+                    index = AppendNormalizedOrdinalIfPaired(name, index, builder);
+                    continue;
+                }
+
+                if (
+                    index > 0
+                    && name[index - 1] == '>'
+                    && index + 2 < name.Length
+                    && name[index] == 'd'
+                    && name[index + 1] == '_'
+                    && name[index + 2] == '_'
+                )
+                {
+                    builder.Append("d__");
+                    index += 3;
+                    int digitsStart = index;
+                    while (index < name.Length && char.IsDigit(name[index]))
+                    {
+                        index++;
+                    }
+
+                    if (index > digitsStart)
+                    {
+                        builder.Append('#');
+                    }
+                    else
+                    {
+                        builder.Append(name, digitsStart, index - digitsStart);
+                    }
+
+                    continue;
+                }
+
+                builder.Append(name[index]);
+                index++;
+            }
+
+            return builder.ToString();
+        }
+
+        private static string FormatTypeName(Type type)
+        {
+            if (type == null)
+            {
+                return string.Empty;
+            }
+
+            string typeName = NormalizeGeneratedName(type.FullName ?? type.Name);
+            if (type.IsGenericType)
+            {
+                StringBuilder builder = new(typeName);
+                builder.Append('<');
+                Type[] typeArguments = type.GetGenericArguments();
+                for (int i = 0; i < typeArguments.Length; i++)
+                {
+                    if (i > 0)
+                    {
+                        builder.Append(',');
+                    }
+
+                    builder.Append(FormatTypeName(typeArguments[i]));
+                }
+
+                builder.Append('>');
+                typeName = builder.ToString();
+            }
+
+            return typeName;
+        }
+
         private static string ResolveTokenName(
             MethodBase context,
             int token,
@@ -407,31 +544,17 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
 
                 if (member is Type resolvedType)
                 {
-                    string typeName = resolvedType.FullName ?? resolvedType.Name;
-                    if (resolvedType.IsGenericType)
-                    {
-                        typeName += "<";
-                        Type[] typeArguments = resolvedType.GetGenericArguments();
-                        for (int i = 0; i < typeArguments.Length; i++)
-                        {
-                            if (i > 0)
-                            {
-                                typeName += ",";
-                            }
-
-                            typeName += typeArguments[i].FullName ?? typeArguments[i].Name;
-                        }
-
-                        typeName += ">";
-                    }
-
-                    return typeName;
+                    return FormatTypeName(resolvedType);
                 }
 
-                string name = (member.DeclaringType?.FullName ?? string.Empty) + "." + member.Name;
+                string declaringType =
+                    member.DeclaringType != null
+                        ? FormatTypeName(member.DeclaringType)
+                        : string.Empty;
+                string name = declaringType + "." + NormalizeGeneratedName(member.Name);
                 if (member is FieldInfo field)
                 {
-                    name += ":" + (field.FieldType.FullName ?? field.FieldType.Name);
+                    name += ":" + FormatTypeName(field.FieldType);
                 }
                 else if (member is MethodBase calledMethod)
                 {
@@ -444,8 +567,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                             name += ",";
                         }
 
-                        Type parameterType = parameters[i].ParameterType;
-                        name += parameterType.FullName ?? parameterType.Name;
+                        name += FormatTypeName(parameters[i].ParameterType);
                     }
 
                     name += ")";
@@ -460,7 +582,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                                 name += ",";
                             }
 
-                            name += genericArguments[i].FullName ?? genericArguments[i].Name;
+                            name += FormatTypeName(genericArguments[i]);
                         }
 
                         name += ">";
@@ -468,8 +590,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
 
                     if (calledMethod is MethodInfo calledInfo)
                     {
-                        name +=
-                            ":" + (calledInfo.ReturnType.FullName ?? calledInfo.ReturnType.Name);
+                        name += ":" + FormatTypeName(calledInfo.ReturnType);
                     }
                 }
 
@@ -611,9 +732,13 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                     continue;
                 }
 
+                string declaringType =
+                    method.DeclaringType != null
+                        ? FormatTypeName(method.DeclaringType)
+                        : string.Empty;
                 hash.AppendData(
                     Encoding.UTF8.GetBytes(
-                        (method.DeclaringType?.FullName ?? string.Empty) + "." + method.Name + "|"
+                        declaringType + "." + NormalizeGeneratedName(method.Name) + "|"
                     )
                 );
                 MethodBody body = method.GetMethodBody();

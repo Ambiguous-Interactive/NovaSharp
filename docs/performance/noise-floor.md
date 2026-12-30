@@ -186,16 +186,20 @@ With a worst observed quiet spread of 0.0014%, the deterministic lane gates at:
 The scheduled instruction workflow builds the candidate and a pinned timing
 reference from the durable `performance-timing-baseline` branch for a paired
 wall-clock comparison on one runner. Passing scheduled runs do not advance that
-reference when any shared scenario is slower; it moves only on bootstrap, when
-the whole family is a proven improvement, when a newly added scenario passes its candidate null-arm
-resolution check and every shared scenario is no slower, or on an explicit reviewed
-`accept_baseline` refresh. Successive sub-margin slowdowns therefore cannot
-accumulate into a large hidden regression. Each shared scenario runs twelve adjacent
-AB/BA pairs (auto-scaled if the family-wise confidence needs more) with shuffled
-balanced orientation; the harness holds an advisory
-heavy lock, disables tiering/PGO, warms the runner, checks `FullOpts` JIT
-summaries, verifies matching output digests, workload hashes, and runtime
-versions, and records scenario time separately from process startup. It reports
+reference when any shared scenario is slower; it moves only on bootstrap when
+every candidate null-arm scenario resolves the margin, when the whole family is
+a proven improvement, when a newly added scenario passes its candidate null-arm
+resolution check and every shared scenario is no slower, or on an explicit
+reviewed `accept_baseline` refresh. Successive sub-margin slowdowns therefore
+cannot accumulate into a large hidden regression. Each shared scenario runs
+twelve adjacent AB/BA pairs (auto-scaled if the family-wise confidence needs
+more) with shuffled balanced orientation; the harness holds an advisory heavy
+lock, disables tiering/PGO, warms the runner, checks `FullOpts` JIT summaries,
+verifies matching output digests, workload hashes, and runtime versions, and
+records scenario time separately from process startup. Stable workload-hash or
+runtime differences between arms are reviewable provenance mismatches only
+under an explicit acceptance refresh; missing or within-arm-inconsistent
+metadata is always refused. It reports
 the median B/A pair ratio and exact distribution-free sign-order confidence
 bounds (99% Bonferroni family-wise across scenarios in CI, with 95% available for local use); the bounds are
 derived from the binomial sign distribution rather than a bootstrap assumption.
@@ -211,8 +215,9 @@ A null arm (the candidate build copied into both A and B) runs in the same job
 for four representative scenarios and records the host's resolvable minimum
 detectable effect alongside the same confidence interval. If the null arm
 cannot resolve the 10% margin, the workflow emits a resolution warning so
-reviewers know the timing result is advisory; deterministic instruction and
-allocation budgets remain authoritative. `--fail-inconclusive` is available for
+reviewers know the timing result is advisory while harness refusals and errors
+fail the job; deterministic instruction and allocation budgets remain
+authoritative. `--fail-inconclusive` is available for
 hosts that have demonstrated the required resolution, but ordinary hosted VM
 runs keep proven regressions blocking and inconclusive intervals advisory.
 

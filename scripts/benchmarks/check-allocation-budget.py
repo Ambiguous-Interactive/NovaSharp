@@ -377,10 +377,10 @@ def main(argv: Sequence[str]) -> int:
             results[scenario] = measure_median(args.dll, scenario, args.out_dir)
         if retry_scenarios:
             failures, statuses, warnings = evaluate(
-            args.budget_file,
-            results,
-            require_complete_scenarios=args.scenarios is None,
-        )
+                args.budget_file,
+                results,
+                require_complete_scenarios=args.scenarios is None,
+            )
     except Exception as error:  # noqa: BLE001 - surface runner failures clearly
         print(f"allocation measurement failed: {error}", file=sys.stderr)
         return 1
