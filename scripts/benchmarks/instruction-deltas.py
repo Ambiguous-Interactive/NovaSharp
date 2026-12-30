@@ -311,7 +311,7 @@ def gate_status(
     allow_output_change: bool = False,
 ) -> tuple[str, str | None]:
     if not outcome.outputs_equal:
-        if not allow_output_change:
+        if not allow_output_change or not check_regression:
             return "DIGEST-MISMATCH", "output digests differ between runs or arms"
         if not outcome.arms_outputs_consistent:
             return "DIGEST-MISMATCH", "output digests vary within an arm"
@@ -1335,6 +1335,17 @@ def self_test() -> int:
         != "DIGEST-MISMATCH"
     ):
         failures.append("regression acceptance alone must not waive output changes")
+    if (
+        gate_status(
+            reviewed_change,
+            0.001,
+            0.005,
+            check_regression=False,
+            allow_output_change=True,
+        )[0]
+        != "DIGEST-MISMATCH"
+    ):
+        failures.append("output-change acceptance must not waive a null-arm mismatch")
     inconsistent_change = evaluate_scenario(
         "ExecIncr",
         [{"Hot": 100_000, "Steady": 10_000}] * 4,

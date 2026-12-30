@@ -61,8 +61,9 @@ actually resolve are gated statistically.
   ordinal normalization, distinct metadata-refusal handling, allocation-required
   initialization for new scenarios, per-scenario protocol provenance,
   retired-budget scenario detection, result-construction and static-initializer
-  driver hashing, required positive scenario timing, non-waivable measurement
-  failures including proposal writes, bootstrap
+  driver hashing with iterator/async state machines, required positive scenario
+  timing, non-waivable null-arm output and measurement failures including
+  proposal writes, bootstrap
   validation and canary validation, lazy opcode-map construction,
   outside-callgrind workload fingerprinting for instruction profiles,
   new-scenario null-arm failure propagation and reviewed-refresh validation,

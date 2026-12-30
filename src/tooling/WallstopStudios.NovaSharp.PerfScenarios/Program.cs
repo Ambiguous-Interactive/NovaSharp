@@ -904,9 +904,45 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
 
                 AppendNormalizedIl(hash, method, il, pending);
                 AppendExceptionHandlers(hash, body);
+                EnqueueStateMachineBodies(method, pending);
             }
 
             return Convert.ToHexString(hash.GetHashAndReset());
+        }
+
+        private static void EnqueueStateMachineBodies(MethodBase method, Queue<MethodBase> pending)
+        {
+            foreach (CustomAttributeData attribute in method.GetCustomAttributesData())
+            {
+                Type attributeType = attribute.AttributeType;
+                if (
+                    attributeType != typeof(IteratorStateMachineAttribute)
+                    && attributeType != typeof(AsyncStateMachineAttribute)
+                    && attributeType != typeof(AsyncIteratorStateMachineAttribute)
+                )
+                {
+                    continue;
+                }
+
+                if (
+                    attribute.ConstructorArguments.Count == 1
+                    && attribute.ConstructorArguments[0].Value is Type stateMachineType
+                )
+                {
+                    foreach (
+                        MethodInfo candidate in stateMachineType.GetMethods(
+                            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic
+                        )
+                    )
+                    {
+                        if (candidate.Name == "MoveNext" && candidate.Module == method.Module)
+                        {
+                            pending.Enqueue(candidate);
+                            break;
+                        }
+                    }
+                }
+            }
         }
 
         private static void AppendExceptionHandlers(IncrementalHash hash, MethodBody body)
