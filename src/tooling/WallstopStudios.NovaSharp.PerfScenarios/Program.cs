@@ -109,6 +109,11 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 Console.Error.WriteLine(exception.Message);
                 return 1;
             }
+            catch (InvalidOperationException exception)
+            {
+                Console.Error.WriteLine(exception.Message);
+                return 1;
+            }
         }
 
         private static int Run(string[] args)
@@ -1025,7 +1030,9 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
             string driverName = DispatchedDriverName(scenario);
             if (string.IsNullOrEmpty(driverName))
             {
-                driverName = "Run" + scenario;
+                throw new InvalidOperationException(
+                    $"Unable to resolve the dispatched driver for scenario '{scenario}'."
+                );
             }
 
             MethodInfo root = typeof(Program).GetMethod(
@@ -1034,8 +1041,8 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
             );
             if (root == null)
             {
-                return Convert.ToHexString(
-                    SHA256.HashData(Encoding.UTF8.GetBytes("missing-driver:" + scenario))
+                throw new InvalidOperationException(
+                    $"Dispatched driver '{driverName}' for scenario '{scenario}' was not found."
                 );
             }
 

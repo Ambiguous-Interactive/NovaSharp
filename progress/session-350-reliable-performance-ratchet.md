@@ -65,7 +65,8 @@ actually resolve are gated statistically.
   hashing, race-free baseline/timing/budget ref fetches, required positive scenario
   timing, fail-closed skipped timing comparators and reviewed-refresh
   inconclusive validation, non-waivable null-arm output and measurement
-  failures including proposal writes, bootstrap
+  failures including proposal writes, dynamic allocation-canary scenario
+  selection, fail-closed dispatcher resolution, bootstrap
   validation and canary validation, lazy opcode-map construction,
   outside-callgrind workload fingerprinting for instruction profiles,
   new-scenario null-arm failure propagation and reviewed-refresh validation,
@@ -77,7 +78,7 @@ actually resolve are gated statistically.
 
 - `python3 scripts/benchmarks/performance-budget.py --self-test` — 0 failures.
 - `python3 scripts/benchmarks/check-allocation-budget.py --self-test` — 0 failures.
-- `python3 scripts/benchmarks/ab-arms.py --self-test` — 44 of 44 rule cases pass, including simultaneous interval coverage on a variable timing distribution, family-wise confidence adjustment, required positive scenario timing, and distinct missing/inconsistent versus stable cross-arm provenance refusal messages.
+- `python3 scripts/benchmarks/ab-arms.py --self-test` — 45 of 45 rule cases pass, including simultaneous interval coverage on a variable timing distribution, family-wise confidence adjustment, required positive scenario timing, and distinct missing/inconsistent versus stable cross-arm provenance refusal messages.
 - `python3 scripts/benchmarks/instruction-deltas.py --self-test` — passed.
 - `python3 scripts/benchmarks/count-instructions.py --self-test` — passed.
 - Live allocation canary against the built runner: normal 216 B, injected

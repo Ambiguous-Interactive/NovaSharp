@@ -323,10 +323,10 @@ def _verdict(
         return "refused: outputs differ, so this is not a speed comparison", reading
     if not reading.workloads_present or not _arm_values_stable(runs, "workload_hash"):
         return "refused: workload hashes missing or inconsistent within an arm", reading
-    if not reading.workloads_equal:
-        return "refused: workload hashes differ between arms", reading
     if not reading.runtimes_present or not _arm_values_stable(runs, "runtime"):
         return "refused: runtime versions missing or inconsistent within an arm", reading
+    if not reading.workloads_equal:
+        return "refused: workload hashes differ between arms", reading
     if not reading.runtime_equal:
         return "refused: runtime versions differ between arms", reading
     if reading.pairs < min_pairs:
@@ -896,6 +896,20 @@ def self_test() -> int:
                 [fixture("ABABABABABAB", [10] * 12, workloads=["old"] + ["new"] * 11)]
             ),
             "refused: workload hashes missing or inconsistent within an arm",
+        ),
+        (
+            "missing runtime provenance is refused before workload differences",
+            lambda: verdict(
+                [
+                    fixture(
+                        "ABABABABABAB",
+                        [10] * 12,
+                        workloads=["old", "new"] * 6,
+                        runtimes=["", "10.0"] * 6,
+                    )
+                ]
+            ),
+            "refused: runtime versions missing or inconsistent within an arm",
         ),
         (
             "mixed runtime versions or architectures refuse",

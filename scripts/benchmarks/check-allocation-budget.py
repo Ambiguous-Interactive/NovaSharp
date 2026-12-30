@@ -332,7 +332,17 @@ def run_canary(dll: pathlib.Path, out_dir: pathlib.Path) -> int:
 
     with tempfile.TemporaryDirectory() as directory:
         budget_path = pathlib.Path(directory) / "canary-budget.json"
-        normal = measure(dll, "ExecIncr", out_dir)
+        available_scenarios = discover_scenarios(dll)
+        if not available_scenarios:
+            print(
+                "canary check FAILED: runner reports no scenarios for the positive control",
+                file=sys.stderr,
+            )
+            return 1
+        scenario = (
+            "ExecIncr" if "ExecIncr" in available_scenarios else available_scenarios[0]
+        )
+        normal = measure(dll, scenario, out_dir)
         normal_bytes = normal.get("allocatedBytes")
         normal_provenance = BUDGET.result_provenance(normal)
         normal_workload = BUDGET.result_workload_hash(normal)
@@ -349,7 +359,7 @@ def run_canary(dll: pathlib.Path, out_dir: pathlib.Path) -> int:
         budget, _ = BUDGET.advance_budget(
             BUDGET.empty_budget(),
             {
-                "ExecIncr": {
+                scenario: {
                     "workloadHash": normal_workload,
                     "excludedMethods": [],
                     "quietInstructions": 0,
@@ -362,15 +372,15 @@ def run_canary(dll: pathlib.Path, out_dir: pathlib.Path) -> int:
         )
         BUDGET.write_budget(budget_path, budget)
         normal_failures, normal_statuses, _ = evaluate(
-            budget_path, {"ExecIncr": normal}
+            budget_path, {scenario: normal}
         )
-        if normal_failures or normal_statuses["ExecIncr"][0] not in ("PASS", "IMPROVEMENT"):
+        if normal_failures or normal_statuses[scenario][0] not in ("PASS", "IMPROVEMENT"):
             print(
-                f"canary check FAILED: normal run does not pass its own budget ({normal_statuses['ExecIncr']})",
+                f"canary check FAILED: normal run does not pass its own budget ({normal_statuses[scenario]})",
                 file=sys.stderr,
             )
             return 1
-        canary = measure(dll, "ExecIncr", out_dir, canary="allocations")
+        canary = measure(dll, scenario, out_dir, canary="allocations")
         canary_bytes = canary.get("allocatedBytes")
         canary_provenance = BUDGET.result_provenance(canary)
         canary_workload = BUDGET.result_workload_hash(canary)
@@ -386,16 +396,16 @@ def run_canary(dll: pathlib.Path, out_dir: pathlib.Path) -> int:
                 file=sys.stderr,
             )
             return 1
-        failures, statuses, _ = evaluate(budget_path, {"ExecIncr": canary})
+        failures, statuses, _ = evaluate(budget_path, {scenario: canary})
         detected = (
-            statuses["ExecIncr"][0] == "REGRESSION"
+            statuses[scenario][0] == "REGRESSION"
             and bool(failures)
             and int(canary_bytes) > int(normal_bytes)
         )
         tolerance = BUDGET.allocation_tolerance(int(normal_bytes))
         print(
-            f"allocation canary: normal {normal_bytes} B, canary {canary_bytes} B, "
-            f"tolerance {tolerance} B, budget status {statuses['ExecIncr'][0]} -> "
+            f"allocation canary ({scenario}): normal {normal_bytes} B, canary {canary_bytes} B, "
+            f"tolerance {tolerance} B, budget status {statuses[scenario][0]} -> "
             f"{'DETECTED' if detected else 'MISSED'}"
         )
         return 0 if detected else 1
