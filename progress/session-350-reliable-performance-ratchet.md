@@ -34,8 +34,10 @@ actually resolve are gated statistically.
   10% non-inferiority margin; only a proven regression fails, while an
   inconclusive interval produces a warning instead of a false pass. A same-job
   null arm measures the host's resolvable minimum detectable effect. The timing
-  reference lives on a durable `performance-timing-baseline` branch that
-  scheduled passes do not advance, so sub-margin slowdowns cannot accumulate.
+  reference lives on a durable `performance-timing-baseline` branch that moves
+  only on bootstrap, fully proven family improvement, a validated first baseline
+  for new scenarios, or a reviewed refresh, so sub-margin slowdowns cannot
+  accumulate.
 - **Phase A0 timing becomes informational.** `render-benchmark-deltas.py
   --enforce-phase-gates` now gates allocation and shape regressions. Cross-run
   NovaSharp/NLua timing ratios are reported as `phase_timing_signals` and remain

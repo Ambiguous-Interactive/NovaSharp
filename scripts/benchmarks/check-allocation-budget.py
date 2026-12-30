@@ -4,9 +4,10 @@
 Runs the saved `PerfScenarios` runner without callgrind and compares each
 scenario's deterministic `GC.GetAllocatedBytesForCurrentThread()` value with
 the accepted monotonic allocation budget. Workload and runtime provenance are
-reported; a changed provenance is a reviewable warning here because the
-authoritative budget promotion happens only from an accepted main run, while an
-allocation regression above tolerance is a hard failure.
+fail-closed; ordinary PR runs fail on provenance changes, allocation regressions,
+or missing budgeted scenarios. The reviewed `performance-budget-refresh` label
+converts those findings into explicit override warnings, after which the
+post-merge manual budget refresh updates the accepted branch.
 """
 
 from __future__ import annotations
@@ -133,6 +134,7 @@ def allocation_only_result(
 def evaluate(
     budget_path: pathlib.Path,
     results: dict[str, dict[str, Any]],
+    require_complete_scenarios: bool = True,
 ) -> tuple[list[str], dict[str, tuple[str, str | None]], int]:
     budget_exists = budget_path.exists()
     budget = (
@@ -177,11 +179,9 @@ def evaluate(
                 failures.append(f"{scenario}: {message}")
                 statuses[scenario] = ("REGRESSION", message)
             else:
-                statuses[scenario] = (
-                    "PROVENANCE-MISMATCH",
-                    "result lacks runtime provenance or workload hash"
-                    + (f"; {fallback_reason}" if fallback_reason else ""),
-                )
+                message = "result lacks runtime provenance or workload hash"
+                failures.append(f"{scenario}: {message}")
+                statuses[scenario] = ("PROVENANCE-MISMATCH", message)
             continue
         status, reason = BUDGET.evaluate_budget(
             budget, scenario, observation, result_provenance
@@ -199,12 +199,13 @@ def evaluate(
                 failures.append(f"{scenario}: {message}")
                 statuses[scenario] = ("REGRESSION", message)
             else:
+                failures.append(f"{scenario}: {reason}")
                 statuses[scenario] = (status, reason)
             continue
         if status == "REGRESSION":
             failures.append(f"{scenario}: {reason}")
         statuses[scenario] = (status, reason)
-    if budget_exists:
+    if budget_exists and require_complete_scenarios:
         accepted_scenarios = set((budget.get("scenarios") or {}).keys())
         measured_scenarios = set(results.keys())
         for scenario in sorted(accepted_scenarios - measured_scenarios):
@@ -359,7 +360,11 @@ def main(argv: Sequence[str]) -> int:
             scenario: measure(args.dll, scenario, args.out_dir)
             for scenario in scenarios
         }
-        failures, statuses, warnings = evaluate(args.budget_file, results)
+        failures, statuses, warnings = evaluate(
+            args.budget_file,
+            results,
+            require_complete_scenarios=args.scenarios is None,
+        )
         retry_scenarios = {
             scenario
             for scenario, (status, _) in statuses.items()
@@ -371,7 +376,11 @@ def main(argv: Sequence[str]) -> int:
             # remains above budget.
             results[scenario] = measure_median(args.dll, scenario, args.out_dir)
         if retry_scenarios:
-            failures, statuses, warnings = evaluate(args.budget_file, results)
+            failures, statuses, warnings = evaluate(
+            args.budget_file,
+            results,
+            require_complete_scenarios=args.scenarios is None,
+        )
     except Exception as error:  # noqa: BLE001 - surface runner failures clearly
         print(f"allocation measurement failed: {error}", file=sys.stderr)
         return 1
@@ -447,8 +456,8 @@ def self_test() -> int:
             failures.append("allocation within 64 B must pass")
         changed_workload = dict(payload, workloadHash="different")
         failures_list, statuses, warnings = evaluate(path, {"ExecIncr": changed_workload})
-        if failures_list or statuses["ExecIncr"][0] != "PROVENANCE-MISMATCH" or not warnings:
-            failures.append("changed workload within budget must warn without hard failing")
+        if not failures_list or statuses["ExecIncr"][0] != "PROVENANCE-MISMATCH":
+            failures.append("changed workload provenance must fail closed")
         changed_workload_regression = dict(
             payload, workloadHash="different", allocatedBytes=256
         )
@@ -472,15 +481,22 @@ def self_test() -> int:
         failures_list, statuses, warnings = evaluate(
             path, {"ExecIncr": missing_provenance}
         )
-        if failures_list or statuses["ExecIncr"][0] != "PROVENANCE-MISMATCH" or not warnings:
-            failures.append("missing provenance within budget must warn")
+        if not failures_list or statuses["ExecIncr"][0] != "PROVENANCE-MISMATCH":
+            failures.append("missing provenance must fail closed")
         changed_runtime = dict(payload, runtimeVersion="10.0.2")
         failures_list, statuses, warnings = evaluate(path, {"ExecIncr": changed_runtime})
-        if failures_list or statuses["ExecIncr"][0] != "PROVENANCE-MISMATCH" or not warnings:
-            failures.append("changed runtime within budget must warn")
+        if not failures_list or statuses["ExecIncr"][0] != "PROVENANCE-MISMATCH":
+            failures.append("changed runtime provenance must fail closed")
         failures_list, statuses, _ = evaluate(path, {"Other": payload})
         if not failures_list or statuses["ExecIncr"][0] != "MISSING":
             failures.append("accepted budget scenarios omitted from results must fail")
+        failures_list, statuses, _ = evaluate(
+            path,
+            {"ExecIncr": payload},
+            require_complete_scenarios=False,
+        )
+        if failures_list or statuses["ExecIncr"][0] not in ("PASS", "IMPROVEMENT"):
+            failures.append("explicitly selected scenarios must not require omitted budget rows")
         missing = pathlib.Path(directory) / "missing.json"
         failures_list, statuses, _ = evaluate(missing, {"ExecIncr": payload})
         if failures_list or statuses["ExecIncr"][0] != "BOOTSTRAP":

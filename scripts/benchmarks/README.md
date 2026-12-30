@@ -327,6 +327,45 @@ python3 scripts/benchmarks/instruction-deltas.py \
 python3 scripts/benchmarks/instruction-deltas.py --self-test
 ```
 
+### `performance-budget.py`
+
+Monotonic, provenance-checked budgets shared by the deterministic instruction
+lane and the PR allocation lane. Each scenario entry records its own runtime
+provenance and workload hash, a fixed quiet-method exclusion set, quiet/total/
+native instruction caps, and an allocation cap. Passing main runs only tighten
+caps; a changed runtime or workload requires a reviewed refresh, raising a cap
+or retiring a scenario requires `accept_regression=true`, and a consistent
+output change requires `accept_output_change=true`. The durable
+`performance-budget-baseline` branch stores this JSON and is published only
+from a passing main run.
+
+```bash
+python3 scripts/benchmarks/performance-budget.py --self-test
+```
+
+### `check-allocation-budget.py`
+
+Fast PR allocation ratchet that discovers every scenario from the runner,
+measures deterministic `allocatedBytes` without callgrind, and evaluates each
+against the accepted budget using `max(64 B, 0.1%)`. Provenance changes,
+allocation regressions, and missing budgeted scenarios fail closed, with a
+retry median for one-off runtime noise. The reviewed
+`performance-budget-refresh` label passed to `--approved-refresh` converts those
+findings into explicit override warnings; the post-merge manual budget refresh
+then updates the durable budget. `--canary-test` runs a real GC allocation
+injection through the same budget evaluator and fails if the rule misses it.
+The `Benchmarks` workflow runs this job on PRs, pushes, and manual dispatch; the
+`Instruction Count` workflow repeats the canary as an end-to-end positive
+control.
+
+```bash
+python3 scripts/benchmarks/check-allocation-budget.py \
+  --dll src/tooling/WallstopStudios.NovaSharp.PerfScenarios/bin/Release/net8.0/WallstopStudios.NovaSharp.PerfScenarios.dll \
+  --budget-file artifacts/instruction-count/performance-budget.json \
+  --output artifacts/allocation-ratchet.md
+python3 scripts/benchmarks/check-allocation-budget.py --self-test
+```
+
 When arm A was built before a scenario was added to the runner, pass the shared
 set explicitly, for example
 `--scenarios ExecIncr OneResultCall CoroutineResume TableGetSet`; once both arms
@@ -350,16 +389,18 @@ the `performance-budget-baseline` branch, enforces its monotonic budgets
 only from a passing main run.
 
 The same job builds a pinned timing reference from the durable
-`performance-timing-baseline` branch (advanced only on bootstrap or an explicit
-reviewed `accept_baseline` refresh, never on every passing main run) and runs the
-paired timing ratchet over the shared scenarios with twelve randomized AB/BA
-pairs, a 10% non-inferiority margin, and exact 99% family-wise one-sided
-distribution-free median bounds (Šidák-adjusted per scenario); only a proven
-regression fails, while an inconclusive interval maps to a warning. It also runs
-a null arm in the same environment to measure the host's resolvable MDE. When
-the pinned timing reference requires a different SDK or predates result schema 2,
-the timing comparison is skipped with a warning until an explicit reviewed
-baseline refresh.
+`performance-timing-baseline` branch and runs the paired timing ratchet over the
+shared scenarios with twelve randomized AB/BA pairs (auto-scaled if the
+family-wise confidence needs more), a 10% non-inferiority margin, and exact 99%
+family-wise one-sided distribution-free median bounds (Šidák-adjusted per
+scenario); only a proven regression fails, while an inconclusive interval maps to
+a warning. It also runs a null arm in the same environment to measure the host's
+resolvable MDE. The reference advances only on bootstrap, a fully proven
+improvement across the shared family, a validated first baseline for newly added
+scenarios when every shared scenario is no slower, or an explicit reviewed
+`accept_baseline` refresh. When the pinned timing reference requires a different
+SDK or predates result schema 2, the timing comparison is skipped with a warning
+until an explicit reviewed baseline refresh.
 
 A manual dispatch on `main` may advance the accepted baseline and budget with an
 explicit `baseline_ref` and `accept_baseline=true` after reviewing the uploaded

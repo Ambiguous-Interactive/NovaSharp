@@ -388,6 +388,29 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                     pending.Enqueue(called);
                 }
 
+                if (member is Type resolvedType)
+                {
+                    string typeName = resolvedType.FullName ?? resolvedType.Name;
+                    if (resolvedType.IsGenericType)
+                    {
+                        typeName += "<";
+                        Type[] typeArguments = resolvedType.GetGenericArguments();
+                        for (int i = 0; i < typeArguments.Length; i++)
+                        {
+                            if (i > 0)
+                            {
+                                typeName += ",";
+                            }
+
+                            typeName += typeArguments[i].FullName ?? typeArguments[i].Name;
+                        }
+
+                        typeName += ">";
+                    }
+
+                    return typeName;
+                }
+
                 string name = (member.DeclaringType?.FullName ?? string.Empty) + "." + member.Name;
                 if (member is FieldInfo field)
                 {
