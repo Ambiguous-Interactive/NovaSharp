@@ -39,8 +39,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         /// - 0x155: Clean instructions carry the to-be-closed locals declared after the label
         /// - 0x156: Index/IndexSetN instructions can carry a local base symbol; Index also carries
         ///   a local index slot
+        /// - 0x157: single-target IndexSet writes can carry local base and index symbols
         /// </summary>
-        private const int DumpChunkVersion = 0x156;
+        private const int DumpChunkVersion = 0x157;
 
         /// <summary>
         /// Determines whether the provided stream contains a NovaSharp chunk header.
@@ -677,6 +678,33 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                             {
                                 throw new ArgumentException(
                                     "Invalid NovaSharp chunk: invalid indexed local operand"
+                                );
+                            }
+                        }
+
+                        break;
+                    case OpCode.IndexSet:
+                        if (instruction.Symbol != null)
+                        {
+                            if (instruction.Symbol.Type == SymbolRefType.Local)
+                            {
+                                ValidateRequiredSymbol(instruction, SymbolRefType.Local);
+                                if (
+                                    pending[i]._hasValue
+                                    || instruction.NumVal <= 0
+                                    || instruction.NumVal > ownerLocalCount
+                                    || instruction.NumVal2 != 0
+                                )
+                                {
+                                    throw new ArgumentException(
+                                        "Invalid NovaSharp chunk: invalid fused local index write"
+                                    );
+                                }
+                            }
+                            else if (!pending[i]._hasValue)
+                            {
+                                throw new ArgumentException(
+                                    "Invalid NovaSharp chunk: invalid fused local index write"
                                 );
                             }
                         }

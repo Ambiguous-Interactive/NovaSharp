@@ -28,7 +28,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         Local = 11,
         StoreUpv = 12,
         UpValue = 13,
-        IndexSet = 14,
+        IndexSet = 14, // Stores into an indexed table; a single-target write may carry a local base Symbol and local index slot (NumVal = slot + 1) with the value on top of the stack.
         Index = 15,
         IndexSetN = 16,
         IndexN = 17,

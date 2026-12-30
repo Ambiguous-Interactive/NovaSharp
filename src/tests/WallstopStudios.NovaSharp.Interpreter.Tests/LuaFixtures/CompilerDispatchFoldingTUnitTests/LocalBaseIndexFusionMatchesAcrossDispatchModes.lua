@@ -85,6 +85,93 @@ local savedFirst = first
 first.n, first = 10, second
 rec(savedFirst.n .. ":" .. first.n)
 
+-- Dynamic local-index writes exercise the fused single-target path.
+local dynamicIndex = 1
+local dynamicTable = {}
+dynamicTable[dynamicIndex] = 101
+rec(dynamicTable[1])
+
+-- Tuple and void right-hand sides resolve their first value on the fused path.
+local function pair()
+    return 51, 52
+end
+local function none() end
+local tupleTarget = {}
+local tupleIndex = 1
+tupleTarget[tupleIndex] = pair()
+rec(tupleTarget[1])
+tupleTarget[tupleIndex] = none()
+rec(tupleTarget[1] == nil)
+
+-- Fused writes read the deferred local base and index after the right-hand side.
+local deferredBase = { [1] = 0 }
+local originalBase = deferredBase
+deferredBase[dynamicIndex] = (function()
+    deferredBase = { [1] = 2 }
+    return 8
+end)()
+rec(originalBase[1] .. ":" .. deferredBase[1])
+
+local deferredIndex = 1
+local deferredIndexTable = { [1] = 0, [2] = 0 }
+deferredIndexTable[deferredIndex] = (function()
+    deferredIndex = 2
+    return 9
+end)()
+rec(deferredIndexTable[1] .. ":" .. deferredIndexTable[2])
+
+-- Non-integer local indexes use the fused handler's conversion fallback.
+local stringIndex = "a"
+local stringTable = { a = 1 }
+stringTable[stringIndex] = 12
+rec(stringTable.a)
+local booleanIndex = true
+local booleanTable = { [true] = 1 }
+booleanTable[booleanIndex] = 13
+rec(booleanTable[true])
+local floatIndex = 2.0
+local floatTable = { [2] = 1 }
+floatTable[floatIndex] = 14
+rec(floatTable[2])
+
+-- Metatable stores with a dynamic local index reach __newindex.
+local metaKey = "dyn"
+local metaTable = setmetatable({}, {
+    __newindex = function(target, key, value)
+        rawset(target, "w_" .. tostring(key), value)
+        calls = calls + 1
+    end,
+})
+metaTable[metaKey] = 43
+rec(rawget(metaTable, "w_dyn"))
+rec(calls)
+
+-- Non-table bases raise the normal index error without leaking stack entries.
+local numberBase = 5
+local okNumber = pcall(function()
+    numberBase[dynamicIndex] = 1
+end)
+rec(okNumber)
+
+-- Upvalue bases and non-simple index expressions keep the stack fallback.
+local capturedWrite = {}
+local function writeCaptured(key, value)
+    capturedWrite[key] = value
+end
+writeCaptured("z", 15)
+rec(capturedWrite.z)
+local expressionIndex = 1
+local expressionTable = { [1] = 0, [2] = 0 }
+expressionTable[expressionIndex + 1] = 16
+rec(expressionTable[2])
+
+-- Multi-assignment keeps its stack form and conflict handling.
+local multiTable = { [1] = 0 }
+local multiIndex = 1
+local multiValue = 0
+multiTable[multiIndex], multiValue = 17, 18
+rec(multiTable[1] .. ":" .. multiValue)
+
 local summary = table.concat(out, "|")
 print(summary)
 return summary

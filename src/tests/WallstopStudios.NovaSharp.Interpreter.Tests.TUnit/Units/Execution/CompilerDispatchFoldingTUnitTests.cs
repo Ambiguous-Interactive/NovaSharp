@@ -88,6 +88,50 @@ return x, a, b"
 
         [Test]
         [AllLuaVersions]
+        public async Task SingleTargetLocalIndexedWriteEmitsFusedIndexSet(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            script.LoadString(
+                """
+                local values = {}
+                local index = 1
+                values[index] = 1
+                values[index], index = 2, 2
+                return values
+                """
+            );
+
+            InstructionStore code = script.GetByteCodeForTests().Code;
+            int fusedWrites = 0;
+            int stackWrites = 0;
+            for (int index = 0; index < code.Count; index++)
+            {
+                if (code[index].OpCode != OpCode.IndexSet)
+                {
+                    continue;
+                }
+
+                if (code[index].Symbol != null)
+                {
+                    fusedWrites++;
+                    await Assert.That(code[index].HasValue).IsFalse().ConfigureAwait(false);
+                    await Assert.That(code[index].NumVal).IsGreaterThan(0).ConfigureAwait(false);
+                    await Assert.That(code[index].NumVal2).IsEqualTo(0).ConfigureAwait(false);
+                }
+                else
+                {
+                    stackWrites++;
+                }
+            }
+
+            await Assert.That(fusedWrites).IsEqualTo(1).ConfigureAwait(false);
+            await Assert.That(stackWrites).IsEqualTo(1).ConfigureAwait(false);
+        }
+
+        [Test]
+        [AllLuaVersions]
         public async Task ParenthesizedScalarAndLocalStore(LuaCompatibilityVersion version)
         {
             const string expected = "ok";
@@ -638,7 +682,8 @@ return b"
         {
             LuaFixtureHelper fixtures =
                 LuaFixtureHelper.ForCallingTest<CompilerDispatchFoldingTUnitTests>();
-            const string Expected = "1|10|1|2:11|1|3|5|7|8|9|21|21|22|true|31|41|6|0:7|10:2";
+            const string Expected =
+                "1|10|1|2:11|1|3|5|7|8|9|21|21|22|true|31|41|6|0:7|10:2|101|51|true|0:8|0:9|12|13|14|43|7|false|15|16|17:18";
 
             Script plain = new(version, CoreModulePresets.Complete);
             List<string> plainOutput = new();

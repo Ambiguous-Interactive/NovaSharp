@@ -149,7 +149,11 @@ query/fetch errors fail closed, and manual dispatch can build a specific
 `baseline_ref` or run a marked null arm without advancing the accepted
 baseline. A manual dispatch on `main` may pass `accept_baseline=true` together
 with the reviewed `baseline_ref` comparison to advance the accepted baseline when
-the durable branch has gone stale.
+the durable branch has gone stale. After a PR that changes the scenario runner's
+workload (its driver or scenario source) merges, dispatch that refresh on `main`
+before the next scheduled run; the new runner's fixed JIT-compile cost normally
+requires the audited `accept_regression=true` flag, and the workload-hash check
+otherwise fails closed.
 
 With a worst observed quiet spread of 0.0014%, the deterministic lane gates at:
 

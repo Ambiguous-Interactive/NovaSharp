@@ -417,7 +417,11 @@ delta report. `accept_regression=true` is the audited path for intentionally
 accepting reviewed regressions or removing a retired scenario; it replaces the
 budget with current measurements instead of silently loosening a scheduled
 ratchet. `accept_output_change=true` additionally permits a reviewed,
-arm-consistent output change while keeping existing caps enforced.
+arm-consistent output change while keeping existing caps enforced. Refresh the
+accepted baseline and budget on `main` right after merging a PR that changes the
+scenario runner workload, before the next scheduled run; the runner's changed
+JIT-compile cost normally needs `accept_regression=true`, and the workload-hash
+provenance check otherwise fails closed.
 
 ## Output
 
