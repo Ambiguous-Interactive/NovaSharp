@@ -395,6 +395,7 @@ jobs:
               --arms "$arms" \
               --runs 4 \
               --candidate-runs "$candidate_runs" \
+              --candidate-scenarios-file "$candidate_list" \
               --output "$output" \
               --enforce \
               "${budget_args[@]}" \
@@ -424,6 +425,7 @@ jobs:
             --runs 4 \
             --candidate-runs 1 \
             --scenarios "${new_scenarios[@]}" \
+            --candidate-scenarios-file "$candidate_list" \
             --output artifacts/instruction-deltas-new.md \
             --enforce \
             "${budget_args[@]}" \

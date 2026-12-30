@@ -455,7 +455,6 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
             string name = method.Name;
             return name == nameof(ComputeWorkloadHash)
                 || name == nameof(DriverIlHash)
-                || name == nameof(CreateResult)
                 || name == nameof(MaybeAddAllocationCanary)
                 || name == nameof(ApplyCanary);
         }

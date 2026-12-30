@@ -59,7 +59,8 @@ actually resolve are gated statistically.
   scenarios and bootstrap publication only after the null arm resolves the
   margin), per-scenario normalized driver-IL hashing with stable compiler
   ordinal normalization, distinct metadata-refusal handling, allocation-required
-  initialization for new scenarios, protocol-refresh observation completeness,
+  initialization for new scenarios, per-scenario protocol provenance,
+  retired-budget scenario detection, result-construction driver hashing,
   non-waivable measurement failures including proposal writes, bootstrap
   validation and canary validation, lazy opcode-map construction,
   outside-callgrind workload fingerprinting for instruction profiles,

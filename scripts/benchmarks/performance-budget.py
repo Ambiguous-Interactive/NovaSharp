@@ -80,6 +80,8 @@ def validate_budget(payload: Any) -> None:
             raise ValueError(f"scenario {name!r} budget must be an object")
         if not isinstance(entry.get("workloadHash"), str) or not entry["workloadHash"]:
             raise ValueError(f"scenario {name!r} budget is missing its workload hash")
+        if not isinstance(entry.get("protocol"), dict):
+            raise ValueError(f"scenario {name!r} budget is missing its protocol provenance")
         validate_provenance(entry.get("provenance"), f"scenario {name!r} budget")
         excluded = entry.get("excludedMethods")
         if not isinstance(excluded, list) or any(
@@ -132,9 +134,9 @@ def result_workload_hash(payload: Mapping[str, Any]) -> str | None:
     return None
 
 
-def protocol_mismatches(budget: Mapping[str, Any]) -> list[str]:
+def protocol_mismatches(entry: Mapping[str, Any]) -> list[str]:
     mismatches: list[str] = []
-    protocol = budget.get("protocol") or {}
+    protocol = entry.get("protocol") or {}
     for key, expected in PROTOCOL.items():
         if protocol.get(key) != expected:
             mismatches.append(f"protocol.{key} {protocol.get(key)!r} != {expected!r}")
@@ -203,7 +205,7 @@ def evaluate_budget(
     if entry is None:
         return "NEW", None
     if check_provenance:
-        protocol_issues = protocol_mismatches(budget)
+        protocol_issues = protocol_mismatches(entry)
         if protocol_issues:
             return "PROVENANCE-MISMATCH", "; ".join(protocol_issues)
         mismatches = provenance_mismatches(entry, provenance)
@@ -281,6 +283,7 @@ def _new_entry(
     if allocation is None:
         raise ValueError("cannot initialize a budget without a valid allocation measurement")
     return {
+        "protocol": copy.deepcopy(PROTOCOL),
         "provenance": dict(provenance),
         "workloadHash": workload_hash,
         "excludedMethods": excluded,
@@ -311,17 +314,7 @@ def advance_budget(
         raise ValueError("cannot advance a budget without candidate provenance")
     validate_provenance(provenance, "candidate")
     updated = copy.deepcopy(dict(budget))
-    existing_scenarios = set((updated.get("scenarios") or {}).keys())
-    if updated.get("protocol") != PROTOCOL and existing_scenarios:
-        missing_scenarios = sorted(existing_scenarios - set(observations))
-        if missing_scenarios:
-            raise ValueError(
-                "protocol change requires every budgeted scenario to be observed; "
-                + "missing: "
-                + ", ".join(missing_scenarios)
-            )
     updated["schema"] = SCHEMA
-    updated["protocol"] = copy.deepcopy(PROTOCOL)
     scenarios = updated.setdefault("scenarios", {})
     for scenario, observed in observations.items():
         workload_hash = observed.get("workloadHash")
@@ -334,6 +327,7 @@ def advance_budget(
             continue
         prov_changed = entry.get("provenance") != provenance
         hash_changed = entry.get("workloadHash") != workload_hash
+        protocol_changed = entry.get("protocol") != PROTOCOL
         if accept_regression:
             replacement = _new_entry(
                 observed,
@@ -344,9 +338,11 @@ def advance_budget(
             scenarios[scenario] = replacement
             changes.append(f"{scenario}: accepted refreshed budget")
             continue
-        if prov_changed or hash_changed:
+        if prov_changed or hash_changed or protocol_changed:
             if not allow_provenance_change:
-                raise ValueError(f"{scenario}: provenance or workload hash changed")
+                raise ValueError(
+                    f"{scenario}: provenance, workload hash, or protocol changed"
+                )
             metric_status, reason = evaluate_budget(
                 updated,
                 scenario,
@@ -361,7 +357,10 @@ def advance_budget(
                 )
             entry["provenance"] = dict(provenance)
             entry["workloadHash"] = workload_hash
-            changes.append(f"{scenario}: refreshed provenance without raising caps")
+            entry["protocol"] = copy.deepcopy(PROTOCOL)
+            changes.append(
+                f"{scenario}: refreshed provenance or protocol without raising caps"
+            )
         quiet = quiet_measurement(observed, entry.get("excludedMethods"))
         metrics: dict[str, int | None] = {
             "quietInstructions": quiet,
@@ -392,6 +391,8 @@ def advance_budget(
             changes.append(
                 f"{scenario}: tightened allocatedBytes {current_allocation} -> {int(allocation):,}"
             )
+    if all(entry.get("protocol") == PROTOCOL for entry in scenarios.values()):
+        updated["protocol"] = copy.deepcopy(PROTOCOL)
     return updated, changes
 
 
@@ -435,6 +436,8 @@ def self_test() -> int:
     entry = budget["scenarios"]["ExecIncr"]
     if entry["quietInstructions"] != 1500 or entry["totalInstructions"] != 1500:
         failures.append("first acceptance must initialize the budget")
+    if entry.get("protocol") != PROTOCOL:
+        failures.append("first acceptance must initialize per-scenario protocol provenance")
     missing_cap = copy.deepcopy(budget)
     missing_cap["scenarios"]["ExecIncr"]["allocatedBytes"] = None
     try:
@@ -517,6 +520,9 @@ def self_test() -> int:
 
     protocol_changed_budget = copy.deepcopy(budget)
     protocol_changed_budget["protocol"]["id"] = "changed-protocol"
+    protocol_changed_budget["scenarios"]["ExecIncr"]["protocol"]["id"] = (
+        "changed-protocol"
+    )
     status, _ = evaluate_budget(
         protocol_changed_budget, "ExecIncr", observation, provenance
     )
@@ -621,27 +627,32 @@ def self_test() -> int:
     )
     changed_protocol = copy.deepcopy(partial_budget)
     changed_protocol["protocol"]["id"] = "legacy-protocol"
-    try:
-        advance_budget(
-            changed_protocol,
-            {"ExecIncr": observation},
-            provenance,
-            allow_provenance_change=True,
-        )
-        failures.append("protocol changes must observe every budgeted scenario")
-    except ValueError:
-        pass
-    protocol_refreshed, _ = advance_budget(
+    for entry in changed_protocol["scenarios"].values():
+        entry["protocol"]["id"] = "legacy-protocol"
+    partial_protocol, _ = advance_budget(
         changed_protocol,
+        {"ExecIncr": observation},
+        provenance,
+        allow_provenance_change=True,
+    )
+    if partial_protocol["scenarios"]["ExecIncr"]["protocol"] != PROTOCOL:
+        failures.append("protocol refresh must update the observed scenario")
+    if partial_protocol["scenarios"]["Other"]["protocol"] != changed_protocol[
+        "scenarios"
+    ]["Other"]["protocol"]:
+        failures.append("protocol refresh must leave unobserved scenario protocol untouched")
+    if partial_protocol["protocol"] != changed_protocol["protocol"]:
+        failures.append("partial protocol refresh must not relabel the global protocol")
+    protocol_refreshed, _ = advance_budget(
+        partial_protocol,
         {
-            "ExecIncr": observation,
             "Other": dict(observation, workloadHash="other", candidateRuns=runs),
         },
         provenance,
         allow_provenance_change=True,
     )
-    if protocol_refreshed["protocol"] != PROTOCOL or "protocol" not in protocol_refreshed:
-        failures.append("a full observation refresh must update the protocol")
+    if protocol_refreshed["protocol"] != PROTOCOL:
+        failures.append("a full observation refresh must update the global protocol")
     reset, _ = advance_budget(
         partial_budget,
         {"ExecIncr": observation},

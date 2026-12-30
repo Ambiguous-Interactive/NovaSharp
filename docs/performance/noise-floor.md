@@ -67,7 +67,7 @@ Measured on 2026-12-14 and refreshed on 2026-12-20 after the excluded-noise gate
   allocation ratchet is independent of hosted-runner VM speed and load.
 - The durable `performance-budget-baseline` branch stores monotonic per-scenario
   quiet/total/native instruction caps and allocation caps together with
-  protocol, per-scenario runtime provenance, workload hash, and the fixed
+  per-scenario protocol provenance, runtime provenance, workload hash, and the fixed
   excluded-method set used for the quiet sum. The fixed exclusion set keeps the
   quiet cap comparable when a later run's noise mask changes, and the quiet cap
   is enforced independently of total instructions so a hot-subset regression

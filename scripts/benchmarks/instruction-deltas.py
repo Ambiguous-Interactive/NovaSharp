@@ -27,7 +27,7 @@ import statistics
 import subprocess
 import sys
 from dataclasses import dataclass
-from typing import Any, Sequence
+from typing import Any, Mapping, Sequence
 
 HERE = pathlib.Path(__file__).resolve().parent
 COUNT_INSTRUCTIONS = HERE / "count-instructions.py"
@@ -131,6 +131,13 @@ def read_result_metadata(path: pathlib.Path) -> dict[str, Any]:
         "provenance": BUDGET.result_provenance(payload),
         "workloadHash": BUDGET.result_workload_hash(payload),
     }
+
+
+def missing_budget_scenarios(
+    budget: Mapping[str, Any], available_scenarios: Sequence[str]
+) -> list[str]:
+    accepted = set((budget.get("scenarios") or {}).keys())
+    return sorted(accepted - set(available_scenarios))
 
 
 def evaluate_scenario(
@@ -706,6 +713,15 @@ def main(argv: Sequence[str]) -> int:
         help="accepted monotonic performance budget JSON to enforce (missing file bootstraps)",
     )
     parser.add_argument(
+        "--candidate-scenarios-file",
+        type=pathlib.Path,
+        default=None,
+        help=(
+            "newline-delimited candidate runner scenario names; accepted budget "
+            "entries absent from this list fail unless reviewed retirement is enabled"
+        ),
+    )
+    parser.add_argument(
         "--write-budget-proposal",
         type=pathlib.Path,
         default=None,
@@ -872,6 +888,40 @@ def main(argv: Sequence[str]) -> int:
                 budget_load_failed = True
         else:
             budget = BUDGET.empty_budget(candidate_provenance)
+
+    if args.candidate_scenarios_file is not None:
+        try:
+            available_scenarios = [
+                line.strip()
+                for line in args.candidate_scenarios_file.read_text(
+                    encoding="utf-8"
+                ).splitlines()
+                if line.strip()
+            ]
+        except OSError as error:
+            failures.append(
+                f"budget: unable to read candidate scenario list: {error}"
+            )
+        else:
+            if budget_exists and budget is not None:
+                retired_scenarios = missing_budget_scenarios(
+                    budget, available_scenarios
+                )
+                if retired_scenarios and not args.accept_regression:
+                    failures.append(
+                        "budget: accepted scenarios absent from candidate runner: "
+                        + ", ".join(retired_scenarios)
+                        + "; pass accept_regression to retire them"
+                    )
+                elif (
+                    retired_scenarios
+                    and args.accept_regression
+                    and args.prune_scenarios_not_in is None
+                ):
+                    failures.append(
+                        "budget: pass --prune-scenarios-not-in to retire accepted "
+                        "scenarios absent from the candidate runner"
+                    )
 
     budget_statuses: dict[str, str] = {}
     observations: dict[str, dict[str, Any]] = {}
@@ -1083,6 +1133,10 @@ def self_test() -> int:
     }
     if AB.digest(AB.strip_timing(old_payload)) != AB.digest(AB.strip_timing(new_payload)):
         failures.append("old and new result schemas must share a functional output digest")
+    if missing_budget_scenarios(
+        {"scenarios": {"ExecIncr": {}, "Retired": {}}}, ["ExecIncr"]
+    ) != ["Retired"]:
+        failures.append("budget scenarios absent from the candidate runner must be reported")
     allocation_regression = evaluate_scenario(
         "ExecIncr",
         baseline,
