@@ -60,8 +60,9 @@ actually resolve are gated statistically.
   margin), per-scenario normalized driver-IL hashing with stable compiler
   ordinal normalization, distinct metadata-refusal handling, allocation-required
   initialization for new scenarios, per-scenario protocol provenance,
-  retired-budget scenario detection, result-construction and static-initializer
-  driver hashing with iterator/async state machines, required positive scenario
+  retired-budget scenario detection, dispatcher-selected driver,
+  result-construction, static-initializer, and iterator/async state-machine
+  hashing, race-free baseline/timing/budget ref fetches, required positive scenario
   timing, fail-closed skipped timing comparators and reviewed-refresh
   inconclusive validation, non-waivable null-arm output and measurement
   failures including proposal writes, bootstrap

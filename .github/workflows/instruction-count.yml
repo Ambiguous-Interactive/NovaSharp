@@ -63,8 +63,8 @@ jobs:
           budget_rc=$?
           set -e
           if [[ $budget_rc -eq 0 && -n "$budget_line" ]]; then
-            budget_parent="${budget_line%%[[:space:]]*}"
             git fetch origin "$budget_branch" --quiet
+            budget_parent="$(git rev-parse FETCH_HEAD)"
             if ! git cat-file -e "${budget_parent}:performance-budget.json" 2>/dev/null; then
               echo "::error::Budget branch ${budget_branch} does not contain performance-budget.json."
               exit 1
@@ -87,8 +87,8 @@ jobs:
           timing_rc=$?
           set -e
           if [[ $timing_rc -eq 0 && -n "$timing_line" ]]; then
-            timing_sha="${timing_line%%[[:space:]]*}"
             git fetch origin "$timing_branch" --quiet
+            timing_sha="$(git rev-parse FETCH_HEAD)"
             if ! git cat-file -e "${timing_sha}:${project_rel}" 2>/dev/null; then
               echo "::error::Timing reference ${timing_sha} has no scenario runner; cannot compare."
               exit 1
@@ -120,7 +120,7 @@ jobs:
             set -e
             if [[ $ls_rc -eq 0 && -n "$remote_line" ]]; then
               git fetch origin instruction-count-baseline --quiet
-              baseline_ref="${remote_line%%[[:space:]]*}"
+              baseline_ref="$(git rev-parse FETCH_HEAD)"
               echo "Comparing against accepted instruction-count-baseline ${baseline_ref}."
             elif [[ $ls_rc -eq 2 ]]; then
               echo "No durable instruction-count-baseline branch yet; running and reporting a bootstrap null arm."

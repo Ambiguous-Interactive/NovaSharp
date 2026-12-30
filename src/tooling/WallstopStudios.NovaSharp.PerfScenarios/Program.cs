@@ -865,10 +865,169 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
             }
         }
 
+        private static string DispatchedDriverName(string scenario)
+        {
+            MethodInfo dispatcher = typeof(Program).GetMethod(
+                nameof(RunScenario),
+                BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic
+            );
+            MethodBody body = dispatcher != null ? dispatcher.GetMethodBody() : null;
+            byte[] il = body != null ? body.GetILAsByteArray() : null;
+            if (il == null)
+            {
+                return null;
+            }
+
+            Dictionary<ushort, OpCode> opCodes = GetOpCodeMap();
+            List<(int Offset, OpCode OpCode, int OperandOffset, int Size)> instructions = new();
+            int index = 0;
+            while (index < il.Length)
+            {
+                int offset = index;
+                ushort value = il[index++];
+                if (value == 0xFE && index < il.Length)
+                {
+                    value = (ushort)(0xFE00 | il[index++]);
+                }
+
+                if (!opCodes.TryGetValue(value, out OpCode opCode))
+                {
+                    return null;
+                }
+
+                int size = OperandSize(il, index, opCode.OperandType);
+                if (index + size > il.Length)
+                {
+                    return null;
+                }
+
+                instructions.Add((offset, opCode, index, size));
+                index += size;
+            }
+
+            Dictionary<int, int> offsetToIndex = new();
+            for (
+                int instructionIndex = 0;
+                instructionIndex < instructions.Count;
+                instructionIndex++
+            )
+            {
+                offsetToIndex[instructions[instructionIndex].Offset] = instructionIndex;
+            }
+
+            for (
+                int instructionIndex = 0;
+                instructionIndex < instructions.Count;
+                instructionIndex++
+            )
+            {
+                (int Offset, OpCode OpCode, int OperandOffset, int Size) instruction = instructions[
+                    instructionIndex
+                ];
+                if (instruction.OpCode.OperandType != OperandType.InlineString)
+                {
+                    continue;
+                }
+
+                string text;
+                try
+                {
+                    text = dispatcher.Module.ResolveString(
+                        BitConverter.ToInt32(il, instruction.OperandOffset)
+                    );
+                }
+                catch (ArgumentException)
+                {
+                    continue;
+                }
+
+                if (!string.Equals(text, scenario, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                for (
+                    int branchIndex = instructionIndex + 1;
+                    branchIndex < instructions.Count && branchIndex <= instructionIndex + 6;
+                    branchIndex++
+                )
+                {
+                    (int Offset, OpCode OpCode, int OperandOffset, int Size) branch = instructions[
+                        branchIndex
+                    ];
+                    if (branch.OpCode != OpCodes.Brtrue && branch.OpCode != OpCodes.Brtrue_S)
+                    {
+                        continue;
+                    }
+
+                    int nextOffset = branch.OperandOffset + branch.Size;
+                    int delta =
+                        branch.OpCode.OperandType == OperandType.ShortInlineBrTarget
+                            ? (sbyte)il[branch.OperandOffset]
+                            : BitConverter.ToInt32(il, branch.OperandOffset);
+                    int targetOffset = nextOffset + delta;
+                    if (!offsetToIndex.TryGetValue(targetOffset, out int targetIndex))
+                    {
+                        break;
+                    }
+
+                    for (
+                        int targetInstructionIndex = targetIndex;
+                        targetInstructionIndex < instructions.Count
+                            && targetInstructionIndex <= targetIndex + 4;
+                        targetInstructionIndex++
+                    )
+                    {
+                        (int Offset, OpCode OpCode, int OperandOffset, int Size) target =
+                            instructions[targetInstructionIndex];
+                        if (
+                            target.OpCode.OperandType != OperandType.InlineMethod
+                            && target.OpCode.OperandType != OperandType.InlineTok
+                        )
+                        {
+                            continue;
+                        }
+
+                        try
+                        {
+                            MemberInfo member = dispatcher.Module.ResolveMember(
+                                BitConverter.ToInt32(il, target.OperandOffset),
+                                Type.EmptyTypes,
+                                Type.EmptyTypes
+                            );
+                            if (
+                                member is MethodBase called
+                                && called.Module == dispatcher.Module
+                                && called.DeclaringType == typeof(Program)
+                                && called.Name.StartsWith("Run", StringComparison.Ordinal)
+                            )
+                            {
+                                return called.Name;
+                            }
+                        }
+                        catch (ArgumentException)
+                        {
+                            // Ignore unrelated tokens while locating the dispatched driver.
+                        }
+                    }
+
+                    break;
+                }
+            }
+
+            return null;
+        }
+
         private static string DriverIlHash(string scenario)
         {
+            string driverName = DispatchedDriverName(scenario);
+            if (string.IsNullOrEmpty(driverName))
+            {
+                driverName = "Run" + scenario;
+            }
+
             MethodInfo root = typeof(Program).GetMethod(
-                "Run" + scenario,
+                driverName,
                 BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic
             );
             if (root == null)

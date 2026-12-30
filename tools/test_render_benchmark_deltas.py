@@ -552,6 +552,35 @@ class RenderBenchmarkDeltasTests(unittest.TestCase):
             self.output.read_text(encoding="utf-8"),
         )
 
+    def test_phase_gate_reports_detected_and_enforced_counts_separately(self) -> None:
+        phase_baseline = self.work_dir / "phase-a0-baseline.json"
+        self.write_report(
+            self.comparison_root,
+            "LuaPerformanceBenchmarks",
+            [
+                self.comparison_benchmark("NovaSharp Execute", 100, 120, 80),
+                self.comparison_benchmark("NLua Execute", 50, 60, 24),
+            ],
+        )
+        self.assertEqual(0, self.run_script(write_phase_baseline=phase_baseline).returncode)
+        self.write_report(
+            self.comparison_root,
+            "LuaPerformanceBenchmarks",
+            [
+                self.comparison_benchmark("NovaSharp Execute", 100, 120, 81),
+                self.comparison_benchmark("NLua Execute", 50, 60, 24),
+            ],
+        )
+
+        result = self.run_script(phase_baseline=phase_baseline)
+
+        self.assertEqual(0, result.returncode)
+        self.assertIn("phase_gate_failures=0", result.stdout)
+        self.assertIn("phase_gate_detected_failures=1", result.stdout)
+        report = self.output.read_text(encoding="utf-8")
+        self.assertIn("Phase A0 detected allocation/shape failures: 1", report)
+        self.assertIn("Phase A0 enforced gate failures: 0", report)
+
     def test_phase_gate_allows_large_row_allocation_noise(self) -> None:
         phase_baseline = self.work_dir / "phase-a0-baseline.json"
         self.write_report(

@@ -334,12 +334,8 @@ def main(argv: list[str]) -> int:
     print(f"missing_lua_cli_rows={len(missing_lua_cli_rows)}")
     print(f"self_rows={len(self_rows)}")
     print(f"phase_baseline_rows={len(phase_baseline)}")
-    enforced_failure_count = (
-        len(enforced_phase_failures)
-        if (args.enforce_phase_gates or args.enforce_phase_timing_gates)
-        else len(phase_gate_failures)
-    )
-    print(f"phase_gate_failures={enforced_failure_count}")
+    print(f"phase_gate_failures={len(enforced_phase_failures)}")
+    print(f"phase_gate_detected_failures={len(phase_gate_failures)}")
     print(f"phase_timing_signals={len(phase_timing_signals)}")
     if write_phase_baseline_path is not None:
         print(f"phase_baseline_output={repo_relative(write_phase_baseline_path)}")
