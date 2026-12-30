@@ -94,10 +94,14 @@ def validate_budget(payload: Any) -> None:
             if not isinstance(entry.get(metric), int) or isinstance(entry.get(metric), bool):
                 raise ValueError(f"scenario {name!r} budget is missing integer {metric}")
         allocated = entry.get("allocatedBytes")
-        if allocated is not None and (
-            not isinstance(allocated, int) or isinstance(allocated, bool)
+        if (
+            not isinstance(allocated, int)
+            or isinstance(allocated, bool)
+            or allocated < 0
         ):
-            raise ValueError(f"scenario {name!r} budget has invalid allocatedBytes")
+            raise ValueError(
+                f"scenario {name!r} budget must have a nonnegative integer allocatedBytes cap"
+            )
 
 
 def write_budget(path: pathlib.Path, budget: Mapping[str, Any]) -> None:
@@ -431,6 +435,13 @@ def self_test() -> int:
     entry = budget["scenarios"]["ExecIncr"]
     if entry["quietInstructions"] != 1500 or entry["totalInstructions"] != 1500:
         failures.append("first acceptance must initialize the budget")
+    missing_cap = copy.deepcopy(budget)
+    missing_cap["scenarios"]["ExecIncr"]["allocatedBytes"] = None
+    try:
+        validate_budget(missing_cap)
+        failures.append("budget validation must reject a missing allocation cap")
+    except ValueError:
+        pass
     status, _ = evaluate_budget(budget, "ExecIncr", observation, provenance)
     if status != "PASS":
         failures.append("identical observation must pass")

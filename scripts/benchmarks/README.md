@@ -340,8 +340,9 @@ provenance and workload hash, a fixed quiet-method exclusion set, quiet/total/
 native instruction caps, and an allocation cap. Passing main runs only tighten
 caps; a changed runtime or workload requires a reviewed refresh, raising a cap
 or retiring a scenario requires `accept_regression=true`, a consistent output
-change requires `accept_output_change=true`, and a protocol refresh must observe
-every budgeted scenario before the global protocol advances. The durable
+change requires `accept_output_change=true`, a protocol refresh must observe
+every budgeted scenario before the global protocol advances, and every accepted
+entry must include a nonnegative allocation cap. The durable
 `performance-budget-baseline` branch stores this JSON and is published only
 from a passing main run.
 
