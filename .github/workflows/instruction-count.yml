@@ -449,8 +449,62 @@ jobs:
           set -euo pipefail
           arms="artifacts/instruction-count/timing-arms"
           dll_name="WallstopStudios.NovaSharp.PerfScenarios.dll"
+          new_timing_ok=true
+          run_null_arm_validation() {
+            local label="$1"
+            shift
+            local validation_arms="artifacts/instruction-count/timing-${label}-arms"
+            local out_dir="artifacts/timing-${label}"
+            local output="artifacts/timing-${label}.md"
+            rm -rf "$validation_arms"
+            mkdir -p "$validation_arms/A" "$validation_arms/B"
+            cp -R "$arms/B/." "$validation_arms/A/"
+            cp -R "$arms/B/." "$validation_arms/B/"
+            local status=0
+            python3 scripts/benchmarks/ab-arms.py series \
+              --arms "$validation_arms" \
+              --scenarios "$@" \
+              --pairs 12 \
+              --seed "$(( ${GITHUB_RUN_ID:-1} + 1 ))" \
+              --out-dir "$out_dir" \
+              --output "$output" \
+              --max-regression 0.10 \
+              --confidence 0.99 \
+              --timing-iterations \
+              --null-arm || status=$?
+            new_timing_ok="$(python3 - "$status" "${output%.md}.json" <<'PY'
+          import json
+          import pathlib
+          import sys
+          status = int(sys.argv[1])
+          report = pathlib.Path(sys.argv[2])
+          if status != 0 or not report.exists():
+              print("false")
+          else:
+              rows = json.loads(report.read_text(encoding="utf-8")).get("scenarios", [])
+              print("true" if rows and all(row.get("verdict") == "pass" for row in rows) else "false")
+          PY
+          )"
+            if [[ "$new_timing_ok" != "true" ]]; then
+              echo "::warning::Candidate null-arm validation for ${label} did not pass; the timing reference will not advance automatically."
+            fi
+            if [[ $status -ne 0 ]]; then
+              echo "::error::Candidate null-arm validation for ${label} failed with exit status ${status}; inspect ${output}."
+              exit "$status"
+            fi
+          }
           if [[ -f "$arms/SKIP" ]]; then
-            echo "timing_new_ok=true" >> "$GITHUB_OUTPUT"
+            if [[ "${ACCEPT_PROVENANCE_FLAG}" == "true" && "${MODE}" == "baseline" ]]; then
+              mapfile -t skip_scenarios < <(dotnet "$arms/B/$dll_name" --list | LC_ALL=C sort -u)
+              if [[ ${#skip_scenarios[@]} -eq 0 ]]; then
+                echo "::error::Candidate runner reported no scenarios for reviewed timing refresh validation."
+                exit 1
+              fi
+              run_null_arm_validation skip-refresh "${skip_scenarios[@]}"
+              echo "timing_new_ok=${new_timing_ok}" >> "$GITHUB_OUTPUT"
+            else
+              echo "timing_new_ok=false" >> "$GITHUB_OUTPUT"
+            fi
             echo "::warning::Paired timing skipped because the pinned timing reference requires a different SDK; rerun with an explicit reviewed baseline refresh to advance it."
             exit 0
           fi
@@ -474,7 +528,14 @@ jobs:
             mapfile -t scenarios < <(LC_ALL=C comm -12 "$baseline_list" "$candidate_list")
             mapfile -t new_scenarios < <(LC_ALL=C comm -13 "$baseline_list" "$candidate_list")
             if [[ ${#scenarios[@]} -eq 0 ]]; then
-              echo "timing_new_ok=true" >> "$GITHUB_OUTPUT"
+              if [[ "${ACCEPT_PROVENANCE_FLAG}" == "true" && ${#new_scenarios[@]} -gt 0 ]]; then
+                run_null_arm_validation unshared-refresh "${new_scenarios[@]}"
+                echo "timing_new_ok=${new_timing_ok}" >> "$GITHUB_OUTPUT"
+              elif [[ ${#new_scenarios[@]} -eq 0 ]]; then
+                echo "timing_new_ok=true" >> "$GITHUB_OUTPUT"
+              else
+                echo "timing_new_ok=false" >> "$GITHUB_OUTPUT"
+              fi
               echo "::warning::No shared scenarios exist between the saved timing arms; skipping the paired timing gate until an explicit baseline refresh."
               exit 0
             fi
@@ -487,7 +548,14 @@ jobs:
           PY
           )"
             if [[ "$baseline_schema" != "2" ]]; then
-              echo "timing_new_ok=true" >> "$GITHUB_OUTPUT"
+              if [[ "${ACCEPT_PROVENANCE_FLAG}" == "true" && ${#new_scenarios[@]} -gt 0 ]]; then
+                run_null_arm_validation legacy-refresh "${new_scenarios[@]}"
+                echo "timing_new_ok=${new_timing_ok}" >> "$GITHUB_OUTPUT"
+              elif [[ ${#new_scenarios[@]} -eq 0 ]]; then
+                echo "timing_new_ok=true" >> "$GITHUB_OUTPUT"
+              else
+                echo "timing_new_ok=false" >> "$GITHUB_OUTPUT"
+              fi
               echo "::warning::Accepted timing reference predates provenance schema 2; skipping the paired timing gate until an explicit baseline refresh."
               exit 0
             fi
@@ -568,45 +636,8 @@ jobs:
                   if row.get("verdict") in ("inconclusive", "error"):
                       print(f"::warning title=Timing {row['verdict']}::{row['scenario']}: {row.get('detail', row.get('error', ''))}")
           PY
-          new_timing_ok=true
           if [[ ! -f "$arms/NULL" && ${#new_scenarios[@]} -gt 0 ]]; then
-            new_arms="artifacts/instruction-count/timing-new-arms"
-            rm -rf "$new_arms"
-            mkdir -p "$new_arms/A" "$new_arms/B"
-            cp -R "$arms/B/." "$new_arms/A/"
-            cp -R "$arms/B/." "$new_arms/B/"
-            new_status=0
-            python3 scripts/benchmarks/ab-arms.py series \
-              --arms "$new_arms" \
-              --scenarios "${new_scenarios[@]}" \
-              --pairs 12 \
-              --seed "$(( ${GITHUB_RUN_ID:-1} + 1 ))" \
-              --out-dir artifacts/timing-new-scenarios \
-              --output artifacts/timing-new-scenarios.md \
-              --max-regression 0.10 \
-              --confidence 0.99 \
-              --timing-iterations \
-              --null-arm || new_status=$?
-            new_timing_ok="$(python3 - "$new_status" <<'PY'
-          import json
-          import pathlib
-          import sys
-          status = int(sys.argv[1])
-          report = pathlib.Path("artifacts/timing-new-scenarios.json")
-          if status != 0 or not report.exists():
-              print("false")
-          else:
-              rows = json.loads(report.read_text(encoding="utf-8")).get("scenarios", [])
-              print("true" if rows and all(row.get("verdict") == "pass" for row in rows) else "false")
-          PY
-          )"
-            if [[ "$new_timing_ok" != "true" ]]; then
-              echo "::warning::New timing scenarios did not pass the candidate null-arm resolution check; the timing reference will not advance automatically."
-            fi
-            if [[ $new_status -ne 0 ]]; then
-              echo "::error::New-scenario null-arm calibration failed with exit status ${new_status}; inspect artifacts/timing-new-scenarios.md."
-              exit "$new_status"
-            fi
+            run_null_arm_validation new-scenarios "${new_scenarios[@]}"
           fi
           echo "timing_new_ok=${new_timing_ok}" >> "$GITHUB_OUTPUT"
           if [[ $timing_status -eq 0 && ! -f "$arms/NULL" ]]; then
@@ -625,7 +656,7 @@ jobs:
                   print("false")
               else:
                   no_slower = all(
-                      row.get("ratio", 2.0) <= 1.0
+                      row.get("upper", 2.0) <= 1.0
                       and row.get("verdict") in ("pass", "improvement")
                       for row in rows
                   )

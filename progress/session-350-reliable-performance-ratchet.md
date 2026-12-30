@@ -41,7 +41,8 @@ actually resolve are gated statistically.
 - **Phase A0 timing becomes informational.** `render-benchmark-deltas.py
   --enforce-phase-gates` now gates allocation and shape regressions. Cross-run
   NovaSharp/NLua timing ratios are reported as `phase_timing_signals` and remain
-  informational unless the manual `--enforce-phase-timing-gates` switch is set.
+  informational unless the manual `--enforce-phase-timing-gates` switch is set,
+  which also enforces the phase allocation/shape gates.
 - **Positive controls.** Added live `--canary allocations` injection and
   `--canary instructions|time` support in `PerfScenarios`; the instruction
   workflow runs the allocation canary end to end, and all three harness modules

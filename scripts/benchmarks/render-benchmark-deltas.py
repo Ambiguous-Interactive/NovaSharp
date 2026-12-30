@@ -214,9 +214,10 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         "--enforce-phase-timing-gates",
         action="store_true",
         help=(
-            "Also fail on cross-run NovaSharp/NLua timing ratio regressions. Hosted "
-            "runner VM jitter makes this unsuitable for ordinary CI; the paired "
-            "same-runner timing ratchet owns timing regression gates."
+            "Also enforce phase allocation/shape gates and fail on cross-run "
+            "NovaSharp/NLua timing ratio regressions. Hosted runner VM jitter makes "
+            "this unsuitable for ordinary CI; the paired same-runner timing ratchet "
+            "owns timing regression gates."
         ),
     )
     parser.add_argument(
@@ -272,7 +273,7 @@ def main(argv: list[str]) -> int:
         else []
     )
     enforced_phase_failures: list[PhaseGateFailure] = []
-    if args.enforce_phase_gates:
+    if args.enforce_phase_gates or args.enforce_phase_timing_gates:
         enforced_phase_failures.extend(phase_gate_failures)
     if args.enforce_phase_timing_gates:
         enforced_phase_failures.extend(phase_timing_signals)
@@ -317,7 +318,9 @@ def main(argv: list[str]) -> int:
             phase_timing_signals,
             current_without_baseline,
             baseline_without_current,
-            phase_gate_enforced=args.enforce_phase_gates,
+            phase_gate_enforced=(
+                args.enforce_phase_gates or args.enforce_phase_timing_gates
+            ),
             phase_timing_enforced=args.enforce_phase_timing_gates,
             phase_enforced_failure_count=len(enforced_phase_failures),
         ),
