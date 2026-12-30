@@ -608,7 +608,7 @@ jobs:
                   )
                   all_improved = all(row.get("verdict") == "improvement" for row in rows)
                   new_ok = bool(new_scenarios) and new_timing_ok
-                  print("true" if no_slower and (all_improved or new_ok) else "false")
+                  print("true" if no_slower and new_timing_ok and (all_improved or new_ok) else "false")
           PY
           )"
             echo "advance_reference=${advance_reference}" >> "$GITHUB_OUTPUT"
