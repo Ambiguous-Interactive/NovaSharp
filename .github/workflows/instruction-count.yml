@@ -19,6 +19,11 @@ on:
         required: false
         default: false
         type: boolean
+      accept_output_change:
+        description: 'With accept_baseline, explicitly permit a reviewed consistent change in scenario outputs'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -342,6 +347,7 @@ jobs:
           DOTNET_ROLL_FORWARD: Disable
           ACCEPT_BASELINE_FLAG: ${{ github.event_name == 'workflow_dispatch' && inputs.accept_baseline || false }}
           ACCEPT_REGRESSION_FLAG: ${{ github.event_name == 'workflow_dispatch' && inputs.accept_baseline && inputs.accept_regression || false }}
+          ACCEPT_OUTPUT_CHANGE_FLAG: ${{ github.event_name == 'workflow_dispatch' && inputs.accept_baseline && inputs.accept_output_change || false }}
         run: |
           set -euo pipefail
           arms="artifacts/instruction-count/arms"
@@ -356,6 +362,9 @@ jobs:
           fi
           if [[ "${ACCEPT_REGRESSION_FLAG}" == "true" ]]; then
             budget_args+=(--accept-regression --prune-scenarios-not-in artifacts/instruction-count/candidate-scenarios.txt)
+          fi
+          if [[ "${ACCEPT_OUTPUT_CHANGE_FLAG}" == "true" ]]; then
+            budget_args+=(--accept-output-change)
           fi
           dll_name="WallstopStudios.NovaSharp.PerfScenarios.dll"
           baseline_list="artifacts/instruction-count/baseline-scenarios.txt"
@@ -431,6 +440,7 @@ jobs:
           MODE: ${{ steps.resolve_baseline.outputs.mode }}
           ACCEPT_PROVENANCE_FLAG: ${{ github.event_name == 'workflow_dispatch' && inputs.accept_baseline || false }}
           ACCEPT_REGRESSION_FLAG: ${{ github.event_name == 'workflow_dispatch' && inputs.accept_baseline && inputs.accept_regression || false }}
+          ACCEPT_OUTPUT_CHANGE_FLAG: ${{ github.event_name == 'workflow_dispatch' && inputs.accept_baseline && inputs.accept_output_change || false }}
         run: |
           set -euo pipefail
           arms="artifacts/instruction-count/timing-arms"
@@ -444,6 +454,8 @@ jobs:
           extra=()
           if [[ "${ACCEPT_REGRESSION_FLAG}" == "true" ]]; then
             extra+=(--accept-regression --changing)
+          elif [[ "${ACCEPT_OUTPUT_CHANGE_FLAG}" == "true" ]]; then
+            extra+=(--changing)
           fi
           if [[ -f "$arms/NULL" ]]; then
             extra+=(--null-arm)
@@ -546,7 +558,7 @@ jobs:
               --arms "$new_arms" \
               --scenarios "${new_scenarios[@]}" \
               --pairs 12 \
-              --seed "${GITHUB_RUN_ID:-1}-new" \
+              --seed "$(( ${GITHUB_RUN_ID:-1} + 1 ))" \
               --out-dir artifacts/timing-new-scenarios \
               --output artifacts/timing-new-scenarios.md \
               --max-regression 0.10 \

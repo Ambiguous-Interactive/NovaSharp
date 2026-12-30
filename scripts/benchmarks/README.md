@@ -364,8 +364,10 @@ baseline refresh.
 A manual dispatch on `main` may advance the accepted baseline and budget with an
 explicit `baseline_ref` and `accept_baseline=true` after reviewing the uploaded
 delta report. `accept_regression=true` is the audited path for intentionally
-accepting reviewed regressions or a provenance change; it replaces the budget
-with current measurements instead of silently loosening a scheduled ratchet.
+accepting reviewed regressions or removing a retired scenario; it replaces the
+budget with current measurements instead of silently loosening a scheduled
+ratchet. `accept_output_change=true` additionally permits a reviewed,
+arm-consistent output change while keeping existing caps enforced.
 
 ## Output
 

@@ -76,9 +76,10 @@ Measured on 2026-12-14 and refreshed on 2026-12-20 after the excluded-noise gate
   may tighten a cap, but never raise it: repeated sub-tolerance increases keep
   accumulating against the same accepted cap until the gate fails. A changed
   runtime or workload fails closed and requires a reviewed manual refresh; a
-  reviewed provenance refresh may accept a consistent output change while still
-  enforcing existing caps, while raising a cap or retiring a budgeted scenario
-  requires `accept_regression=true` on a manual main dispatch. An intentional PR
+  reviewed provenance refresh still enforces existing caps, a consistent output
+  change additionally requires `accept_output_change=true`, and raising a cap
+  or retiring a budgeted scenario requires `accept_regression=true` on a manual
+  main dispatch. An intentional PR
   allocation regression or scenario removal can pass the PR allocation job only
   with the reviewed `performance-budget-refresh` label; it is reported as an
   override warning and still requires the post-merge manual budget refresh.

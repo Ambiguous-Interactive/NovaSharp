@@ -6,6 +6,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
     using System.Globalization;
     using System.IO;
     using System.Reflection;
+    using System.Reflection.Emit;
     using System.Runtime.CompilerServices;
     using System.Runtime.InteropServices;
     using System.Security.Cryptography;
@@ -58,6 +59,8 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
 
         private static long CanarySink;
         private static byte[] CanaryBuffer;
+
+        private static readonly Dictionary<ushort, OpCode> OpCodesByValue = BuildOpCodeMap();
 
         private static readonly string[] ScenarioNames =
         {
@@ -333,58 +336,215 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
             return value;
         }
 
-        private static string DriverIlHash()
+        private static Dictionary<ushort, OpCode> BuildOpCodeMap()
         {
-            List<MethodInfo> methods = new();
-            foreach (Type type in typeof(Program).Assembly.GetTypes())
-            {
-                foreach (
-                    MethodInfo method in type.GetMethods(
-                        BindingFlags.Static
-                            | BindingFlags.Instance
-                            | BindingFlags.Public
-                            | BindingFlags.NonPublic
-                            | BindingFlags.DeclaredOnly
-                    )
+            Dictionary<ushort, OpCode> map = new();
+            foreach (
+                FieldInfo field in typeof(OpCodes).GetFields(
+                    BindingFlags.Public | BindingFlags.Static
                 )
+            )
+            {
+                if (field.FieldType == typeof(OpCode) && field.GetValue(null) is OpCode code)
                 {
-                    methods.Add(method);
+                    map[(ushort)code.Value] = code;
                 }
             }
 
-            methods.Sort(
-                static (left, right) =>
-                {
-                    int comparison = string.CompareOrdinal(
-                        left.DeclaringType?.FullName,
-                        right.DeclaringType?.FullName
-                    );
-                    if (comparison != 0)
-                    {
-                        return comparison;
-                    }
+            return map;
+        }
 
-                    comparison = string.CompareOrdinal(left.Name, right.Name);
-                    return comparison != 0
-                        ? comparison
-                        : left.MetadataToken.CompareTo(right.MetadataToken);
-                }
-            );
-            using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-            foreach (MethodInfo method in methods)
+        private static bool IsMetaDriverMethod(MethodInfo method)
+        {
+            if (method.DeclaringType != typeof(Program))
             {
-                byte[] body = method.GetMethodBody()?.GetILAsByteArray();
-                if (body == null)
+                return false;
+            }
+
+            string name = method.Name;
+            return name == nameof(ComputeWorkloadHash)
+                || name == nameof(DriverIlHash)
+                || name == nameof(CreateResult)
+                || name == nameof(MaybeAddAllocationCanary)
+                || name == nameof(ApplyCanary);
+        }
+
+        private static string ResolveTokenName(
+            MethodBase context,
+            int token,
+            Queue<MethodBase> pending
+        )
+        {
+            Module module = context.Module;
+            try
+            {
+                MemberInfo member = module.ResolveMember(
+                    token,
+                    context.DeclaringType?.GetGenericArguments() ?? Type.EmptyTypes,
+                    context.IsGenericMethod ? context.GetGenericArguments() : Type.EmptyTypes
+                );
+                if (member is MethodBase called && called.Module == module)
+                {
+                    pending.Enqueue(called);
+                }
+
+                string name = (member.DeclaringType?.FullName ?? string.Empty) + "." + member.Name;
+                if (member is FieldInfo field)
+                {
+                    name += ":" + (field.FieldType.FullName ?? field.FieldType.Name);
+                }
+
+                return name;
+            }
+            catch (ArgumentException)
+            {
+                return "token:" + token.ToString("X8", CultureInfo.InvariantCulture);
+            }
+        }
+
+        private static int OperandSize(byte[] il, int index, OperandType operandType)
+        {
+            switch (operandType)
+            {
+                case OperandType.InlineNone:
+                    return 0;
+                case OperandType.ShortInlineBrTarget:
+                case OperandType.ShortInlineI:
+                case OperandType.ShortInlineVar:
+                    return 1;
+                case OperandType.InlineVar:
+                    return 2;
+                case OperandType.InlineBrTarget:
+                case OperandType.InlineI:
+                case OperandType.InlineField:
+                case OperandType.InlineMethod:
+                case OperandType.InlineSig:
+                case OperandType.InlineString:
+                case OperandType.InlineTok:
+                case OperandType.InlineType:
+                case OperandType.ShortInlineR:
+                    return 4;
+                case OperandType.InlineI8:
+                case OperandType.InlineR:
+                    return 8;
+                case OperandType.InlineSwitch:
+                    int count = BitConverter.ToInt32(il, index);
+                    return 4 + (4 * count);
+                default:
+                    throw new InvalidOperationException(
+                        $"Unsupported IL operand type {operandType}."
+                    );
+            }
+        }
+
+        private static void AppendNormalizedIl(
+            IncrementalHash hash,
+            MethodBase method,
+            byte[] il,
+            Queue<MethodBase> pending
+        )
+        {
+            int index = 0;
+            while (index < il.Length)
+            {
+                int instructionStart = index;
+                ushort value = il[index++];
+                if (value == 0xFE && index < il.Length)
+                {
+                    value = (ushort)(0xFE00 | il[index++]);
+                }
+
+                if (!OpCodesByValue.TryGetValue(value, out OpCode opCode))
+                {
+                    hash.AppendData(il, instructionStart, il.Length - instructionStart);
+                    return;
+                }
+
+                hash.AppendData(BitConverter.GetBytes(value));
+                int size = OperandSize(il, index, opCode.OperandType);
+                if (index + size > il.Length)
+                {
+                    hash.AppendData(il, instructionStart, il.Length - instructionStart);
+                    return;
+                }
+
+                if (opCode.OperandType == OperandType.InlineString)
+                {
+                    int token = BitConverter.ToInt32(il, index);
+                    try
+                    {
+                        string text = method.Module.ResolveString(token);
+                        hash.AppendData(Encoding.UTF8.GetBytes(text));
+                    }
+                    catch (ArgumentException)
+                    {
+                        hash.AppendData(il, index, size);
+                    }
+                }
+                else if (
+                    opCode.OperandType == OperandType.InlineField
+                    || opCode.OperandType == OperandType.InlineMethod
+                    || opCode.OperandType == OperandType.InlineTok
+                    || opCode.OperandType == OperandType.InlineType
+                )
+                {
+                    int token = BitConverter.ToInt32(il, index);
+                    hash.AppendData(
+                        Encoding.UTF8.GetBytes(ResolveTokenName(method, token, pending))
+                    );
+                }
+                else
+                {
+                    hash.AppendData(il, index, size);
+                }
+
+                index += size;
+            }
+        }
+
+        private static string DriverIlHash(string scenario)
+        {
+            MethodInfo root = typeof(Program).GetMethod(
+                "Run" + scenario,
+                BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic
+            );
+            if (root == null)
+            {
+                return Convert.ToHexString(
+                    SHA256.HashData(Encoding.UTF8.GetBytes("missing-driver:" + scenario))
+                );
+            }
+
+            using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            HashSet<MethodBase> visited = new();
+            Queue<MethodBase> pending = new();
+            pending.Enqueue(root);
+            while (pending.Count > 0)
+            {
+                MethodBase method = pending.Dequeue();
+                if (!visited.Add(method))
+                {
+                    continue;
+                }
+
+                if (method is MethodInfo methodInfo && IsMetaDriverMethod(methodInfo))
                 {
                     continue;
                 }
 
                 hash.AppendData(
                     Encoding.UTF8.GetBytes(
-                        (method.DeclaringType?.FullName ?? string.Empty) + "." + method.Name
+                        (method.DeclaringType?.FullName ?? string.Empty) + "." + method.Name + "|"
                     )
                 );
-                hash.AppendData(body);
+                MethodBody body = method.GetMethodBody();
+                byte[] il = body?.GetILAsByteArray();
+                if (il == null)
+                {
+                    continue;
+                }
+
+                AppendNormalizedIl(hash, method, il, pending);
             }
 
             return Convert.ToHexString(hash.GetHashAndReset());
@@ -436,7 +596,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                         + "\n"
                         + "lua54-cacheoff"
                         + "\n"
-                        + DriverIlHash()
+                        + DriverIlHash(scenario)
                         + "\n"
                         + definition
                 )

@@ -53,7 +53,8 @@ actually resolve are gated statistically.
   dynamic allocation scenario discovery, NLua shape gates, reviewed output-change
   handling, reviewed PR budget-refresh overrides, scenario retirement, family
   timing-reference advancement rules (including candidate null-arm checks for new
-  scenarios), and read-only PR checkout credentials.
+  scenarios), per-scenario normalized driver-IL hashing, explicit output-change
+  approval, and read-only PR checkout credentials.
 
 ## Measurements and validation
 
