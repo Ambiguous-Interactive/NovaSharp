@@ -561,20 +561,17 @@ jobs:
           )"
             if [[ "$baseline_schema" != "2" ]]; then
               if [[ "${ACCEPT_PROVENANCE_FLAG}" == "true" && "${MODE}" == "baseline" ]]; then
-                if [[ ${#new_scenarios[@]} -gt 0 ]]; then
-                  run_null_arm_validation legacy-refresh "${new_scenarios[@]}"
-                else
-                  new_timing_ok=true
-                fi
+                legacy_scenarios=("${scenarios[@]}" "${new_scenarios[@]}")
+                run_null_arm_validation legacy-refresh "${legacy_scenarios[@]}"
                 echo "timing_new_ok=${new_timing_ok}" >> "$GITHUB_OUTPUT"
                 if [[ "$new_timing_ok" != "true" ]]; then
-                  echo "::error::Reviewed timing refresh requires new scenarios to pass null-arm resolution."
+                  echo "::error::Reviewed timing refresh requires every candidate scenario to pass null-arm resolution."
                   exit 1
                 fi
                 echo "::warning::Accepted timing reference predates provenance schema 2; candidate null-arm validation completed for the reviewed refresh."
                 exit 0
               fi
-              echo "::error::Accepted timing reference predates provenance schema 2; rerun workflow_dispatch with accept_baseline=true to validate new scenarios and replace it."
+              echo "::error::Accepted timing reference predates provenance schema 2; rerun workflow_dispatch with accept_baseline=true to validate candidate scenarios and replace it."
               exit 1
             fi
           fi
