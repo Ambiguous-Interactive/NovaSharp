@@ -1722,6 +1722,10 @@ def strip_csharp_comments_and_strings(source: str) -> str:
                 result.extend((" ", " ", " "))
                 index += 3
                 state = "raw"
+            elif character == "$" and source[index : index + 4] == '$"""':
+                result.extend((" ", " ", " ", " "))
+                index += 4
+                state = "interp_raw"
             elif character == "$" and following(1) == "@" and following(2) == '"':
                 result.extend((" ", " ", " "))
                 index += 3
@@ -1792,9 +1796,14 @@ def strip_csharp_comments_and_strings(source: str) -> str:
             else:
                 result.append(blank(character))
                 index += 1
-        elif state in ("interp_string", "interp_verbatim"):
+        elif state in ("interp_string", "interp_verbatim", "interp_raw"):
             verbatim = state == "interp_verbatim"
-            if not verbatim and character == "\\" and following(1):
+            raw = state == "interp_raw"
+            if raw and source[index : index + 3] == '"""':
+                result.extend((" ", " ", " "))
+                index += 3
+                state = "code"
+            elif not verbatim and not raw and character == "\\" and following(1):
                 result.extend((blank(character), blank(following(1))))
                 index += 2
             elif character == "{" and following(1) == "{":
@@ -1812,7 +1821,7 @@ def strip_csharp_comments_and_strings(source: str) -> str:
             elif verbatim and character == '"' and following(1) == '"':
                 result.extend((" ", " "))
                 index += 2
-            elif character == '"':
+            elif not raw and character == '"':
                 result.append(" ")
                 index += 1
                 state = "code"
@@ -1842,7 +1851,32 @@ def sample_source_violations(
     """Report sample source that leaves the public root NovaSharp facade."""
     code = strip_csharp_comments_and_strings(source)
     violations: list[str] = []
-    if IMPLEMENTATION_NAMESPACE_PATTERN.search(code):
+    namespace_aliases = dict(
+        re.findall(
+            r"(?m)^\s*(?:global\s+)?using\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*"
+            r"(?:global::)?([A-Za-z_][A-Za-z0-9_.]*)\s*;",
+            code,
+        )
+    )
+    for _ in range(len(namespace_aliases)):
+        changed = False
+        for alias, target in list(namespace_aliases.items()):
+            head, separator, remainder = target.partition(".")
+            if head in namespace_aliases and head != alias:
+                resolved = namespace_aliases[head] + (
+                    separator + remainder if separator else ""
+                )
+                if resolved != target:
+                    namespace_aliases[alias] = resolved
+                    changed = True
+        if not changed:
+            break
+    qualified_code = code
+    for alias, target in namespace_aliases.items():
+        qualified_code = re.sub(
+            rf"\b{re.escape(alias)}\b", target, qualified_code
+        )
+    if IMPLEMENTATION_NAMESPACE_PATTERN.search(qualified_code):
         violations.append("sample references an implementation namespace")
     if facade_types:
         aliases = set(global_root_aliases or ())
@@ -2250,6 +2284,23 @@ class FacadeContractTests(unittest.TestCase):
             sample_source_violations(
                 'internal static class Probe { string Value = '
                 '$"{WallstopStudios.NovaSharp.Interpreter.SomeType.Value}"; }\n',
+                facade_types,
+            ),
+        )
+        self.assertIn(
+            "sample references an implementation namespace",
+            sample_source_violations(
+                'internal static class Probe { string Value = '
+                '$"""{WallstopStudios.NovaSharp.Interpreter.SomeType.Value}"""; }\n',
+                facade_types,
+            ),
+        )
+        self.assertIn(
+            "sample references an implementation namespace",
+            sample_source_violations(
+                "using Core = WallstopStudios.NovaSharp;\n"
+                "internal static class Probe "
+                "{ object Value = typeof(Core.Interpreter.SomeType); }\n",
                 facade_types,
             ),
         )
