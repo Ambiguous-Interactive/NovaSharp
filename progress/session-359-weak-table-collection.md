@@ -17,8 +17,10 @@ across Lua 5.1–5.5.
   creation) and sweeps collected entries afterward. Reads, iteration, and
   `Table.Count` also lazily drop dead entries.
 - Added `TableStorage` weak-mode migration when `__mode` changes, length-cache
-  invalidation for weak tables, and weak-aware `TableStorage` dispatch without
-  changing the normal strong-table representation.
+  invalidation for weak tables, and weak-aware `TableStorage` dispatch. The
+  compact 64-byte table header size is preserved by storing the weak backing
+  store in the existing array reference slot with a mode flag, so the accepted
+  allocation baselines remain unchanged.
 - Added `WeakTableTUnitTests` C# coverage (including a host `WeakReference`
   collection test) and Lua differential fixtures under
   `LuaFixtures/WeakTableTUnitTests/`; updated
@@ -37,9 +39,11 @@ across Lua 5.1–5.5.
 - Focused `WeakTable` TUnit tests — 25 passed, 0 failed.
 - `./scripts/test/quick.sh --full` — 16,594 passed, 0 failed, 0 skipped.
 - Local `check-allocation-budget.py` against the accepted performance budget:
-  no allocation regression (largest observed delta `+64 B` on `EightQueens`,
-  within its `64 B` tolerance; local runtime provenance differs from the CI
-  `.NET 10` budget, so hosted CI remains the authority).
+  all scenarios at or below budget after keeping the 64-byte table header
+  unchanged (local runtime provenance differs from the CI `.NET 10` budget;
+  hosted CI remains the authority).
+- `dotnet build src/NovaSharp.sln -c Release -nologo` — passed, 0 warnings,
+  0 errors.
 - `bash ./scripts/dev/pre-commit.sh` — passed, including CSharpier, Markdown,
   PLAN hygiene, naming audit, and VM hot-path allocation lint.
-- PR CI and merge — pending.
+- PR #536 CI and merge — pending.
