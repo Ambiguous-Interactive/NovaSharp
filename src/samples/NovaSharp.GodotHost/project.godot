@@ -1,0 +1,18 @@
+; Engine configuration file.
+; Edit through the Godot editor where possible.
+
+config_version=5
+
+[application]
+
+config/name="NovaSharp Godot Host"
+run/main_scene="res://HostConformance.tscn"
+config/features=PackedStringArray("4.8", "C#")
+
+[dotnet]
+
+project/assembly_name="NovaSharp.GodotHost"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"

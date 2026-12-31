@@ -107,6 +107,7 @@ MEMBER_ALLOWLIST_BY_PATH: dict[Path, set[str]] = {
     Path("src/runtime/WallstopStudios.NovaSharp.Interpreter/CoreLib/IoModule.cs"): {
         "__index_callback"
     },
+    Path("src/samples/NovaSharp.GodotHost/HostNode.cs"): {"_Ready"},
     Path(
         "src/runtime/WallstopStudios.NovaSharp.Interpreter/LuaPort/LuaStateInterop/LuaBase.cs"
     ): {"LUA_QL"},

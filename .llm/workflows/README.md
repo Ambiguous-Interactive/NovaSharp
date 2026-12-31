@@ -10,6 +10,8 @@ documentation-only edits may use the same stages with proportionate evidence.
 
 Use [github-interaction](github-interaction.md) before inventorying issues,
 reading pull requests or checks, polling CI, or writing any GitHub-hosted state.
+Use [issue-triage](issue-triage.md) when the ready queue is low or the backlog
+needs a batch review.
 
 ## Workflow Contract
 

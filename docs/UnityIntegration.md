@@ -193,7 +193,15 @@ nuget install unity-nuget -OutputDirectory tools # optional helper
 
 Document the NovaSharp version/hash alongside the package so consumers know which runtime they are using.
 
-The generated package includes an `IL2CPP Spot Check` sample. Import that sample, build the `IL2CPPSpotCheck` scene with IL2CPP, run the player, and inspect the player log for a line beginning with `NOVASHARP_IL2CPP_SPOTCHECK PASS`. Its `generated=42` field shows that the package's source generator bound a `[LuaObject]` type in the player, and its `stdio=ok` field shows the stdio-only `io` path ran against host-supplied standard streams. A failure emits one line beginning with `NOVASHARP_IL2CPP_SPOTCHECK FAIL` and includes single-line exception type and message fields. This is a stopwatch smoke test for the Unity player path, not a replacement for the BenchmarkDotNet comparison suite.
+The generated package includes an `IL2CPP Spot Check` sample. Import that sample, build the `IL2CPPSpotCheck` scene with IL2CPP, run the player, and inspect the player log for a line beginning with `NOVASHARP_IL2CPP_SPOTCHECK PASS`. Its `conformance=8/8` field shows that the shared host-conformance scenarios from `HostConformance.cs` passed across Lua 5.1–5.5, its `generated=42` field shows that the package's source generator bound a `[LuaObject]` type in the player, and its `stdio=ok` field shows the stdio-only `io` path ran against host-supplied standard streams. A failure emits one line beginning with `NOVASHARP_IL2CPP_SPOTCHECK FAIL` and includes single-line exception type and message fields. This is a stopwatch smoke test for the Unity player path, not a replacement for the BenchmarkDotNet comparison suite.
+
+The core runtime checks match the shared [host conformance](HostConformance.md)
+scenarios used by the .NET and Godot hosts. Unity Mono, IL2CPP, and WebGL
+execution evidence is tracked in
+[#294](https://github.com/Ambiguous-Interactive/NovaSharp/issues/294); a
+compiled UPM package or a .NET sample pass does not replace a player-log result.
+The supported Unity matrix is Unity 2021.3+ Mono with the runtime sample, and
+Unity 6+ when using the `[LuaObject]` source generator.
 
 ## 5. Keep Tests in .NET, Not Unity
 

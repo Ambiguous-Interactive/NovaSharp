@@ -95,6 +95,8 @@ PACKAGE_TEMPLATE_ROOT="$REPO_ROOT/src/unity/com.wallstop-studios.novasharp"
 SAMPLES_SOURCE="$PACKAGE_TEMPLATE_ROOT/Samples~"
 PACKAGE_ROOT="$OUTPUT_DIR/com.wallstop-studios.novasharp"
 SAMPLES_TARGET="$PACKAGE_ROOT/Samples~"
+SHARED_CONFORMANCE_SOURCE="$REPO_ROOT/src/samples/NovaSharp.HostSamples/HostConformance.cs"
+PACKAGED_CONFORMANCE="$SAMPLES_TARGET/IL2CPPSpotCheck/HostConformance.cs"
 
 if [[ ! -d "$SAMPLES_SOURCE" ]]; then
     echo "Missing Unity package sample templates: $SAMPLES_SOURCE" >&2
@@ -178,6 +180,7 @@ rm -f "$PACKAGE_ROOT/Runtime/Debuggers/ZString.dll" 2>/dev/null || true
 cp "$REPO_ROOT/README.md" "$PACKAGE_ROOT/Documentation~/README.md"
 cp "$REPO_ROOT/LICENSE" "$PACKAGE_ROOT/LICENSE"
 cp "$REPO_ROOT/docs/UnityIntegration.md" "$PACKAGE_ROOT/Documentation~/UnityIntegration.md"
+cp "$REPO_ROOT/docs/HostConformance.md" "$PACKAGE_ROOT/Documentation~/HostConformance.md"
 cp "$REPO_ROOT/docs/ThirdPartyLicenses.md" "$PACKAGE_ROOT/Documentation~/ThirdPartyLicenses.md"
 
 # Create package.json for Unity Package Manager
@@ -269,9 +272,19 @@ cat > "$PACKAGE_ROOT/Runtime/Debuggers/WallstopStudios.NovaSharp.Debuggers.asmde
 }
 EOF
 
-# Copy package samples from tracked templates.
+# Copy package samples from tracked templates and inject the canonical shared
+# host-conformance scenarios into the Unity smoke-test sample.
 rm -rf "$SAMPLES_TARGET"
 cp -R "$SAMPLES_SOURCE" "$PACKAGE_ROOT/"
+cp "$SHARED_CONFORMANCE_SOURCE" "$PACKAGED_CONFORMANCE"
+if ! cmp -s "$SHARED_CONFORMANCE_SOURCE" "$PACKAGED_CONFORMANCE"; then
+    echo "Unity package conformance check failed: packaged scenarios differ from the canonical source." >&2
+    exit 1
+fi
+if [[ ! -f "$PACKAGED_CONFORMANCE.meta" ]]; then
+    echo "Unity package conformance check failed: missing HostConformance.cs.meta." >&2
+    exit 1
+fi
 
 # Create CHANGELOG
 cat > "$PACKAGE_ROOT/CHANGELOG.md" << EOF

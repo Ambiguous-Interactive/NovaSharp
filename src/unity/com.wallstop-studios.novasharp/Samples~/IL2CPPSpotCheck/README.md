@@ -2,6 +2,7 @@
 
 This sample is a minimal Unity player smoke test for NovaSharp's Unity and IL2CPP path. The scene contains one `IL2CPPSpotCheckRunner` component that:
 
+- runs the shared host-conformance scenarios from `HostConformance.cs` across Lua 5.1–5.5 and reports `conformance=8/8` (the package build injects the canonical `src/samples/NovaSharp.HostSamples/HostConformance.cs` file);
 - compiles a small Lua chunk once;
 - warms the call path;
 - times pure Lua calls, table mutation, and a simple Lua-to-CLR callback;

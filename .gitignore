@@ -227,6 +227,9 @@ $RECYCLE.BIN/
 BenchmarkDotNet.Artifacts/
 artifacts/
 
+# Godot build cache from sample projects
+.godot/
+
 docs/coverage/latest/
 !docs/coverage/README.md
 !docs/audits/documentation_audit.log

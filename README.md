@@ -28,6 +28,9 @@ dotnet add package WallstopStudios.NovaSharp.Interpreter
 **Unity Package Manager:**
 See `docs/UnityIntegration.md` for detailed instructions, or add the package from disk using `scripts/packaging/build-unity-package.sh`.
 
+**Godot 4.8 (.NET 10 desktop):**
+Reference the NuGet package from a C# project; see `docs/GodotIntegration.md` for the support boundary, usage, and the runnable host sample.
+
 ## AI Warning
 
 In order to accomplish the above, I will be utilizing AI coding assistance. I will do my best to vet the quality of all code and this repo.
@@ -68,6 +71,8 @@ Additional documentation:
 - [Testing Guide](docs/Testing.md)
 - [Modernization Notes](docs/Modernization.md)
 - [Unity Integration](docs/UnityIntegration.md)
+- [Godot Integration](docs/GodotIntegration.md)
+- [Host Conformance](docs/HostConformance.md)
 - [Helper Scripts Index](scripts/README.md)
 - [Helper Scripts Index](scripts/README.md)
 
