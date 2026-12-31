@@ -975,7 +975,7 @@ def main(argv: Sequence[str]) -> int:
                 observation,
                 candidate_provenance,
                 instruction_tolerance=args.max_regression,
-                native_tolerance=args.max_regression + DEFAULT_NATIVE_NOISE,
+                native_tolerance=BUDGET.DEFAULT_NATIVE_TOLERANCE,
             )
             budget_statuses[outcome.scenario] = status
             if args.accept_regression:
@@ -989,7 +989,7 @@ def main(argv: Sequence[str]) -> int:
                         observation,
                         candidate_provenance,
                         instruction_tolerance=args.max_regression,
-                        native_tolerance=args.max_regression + DEFAULT_NATIVE_NOISE,
+                        native_tolerance=BUDGET.DEFAULT_NATIVE_TOLERANCE,
                         check_provenance=False,
                     )
                     if metric_status == "REGRESSION":

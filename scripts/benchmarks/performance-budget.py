@@ -37,7 +37,11 @@ PROVENANCE_KEYS = (
 ALLOCATION_ABSOLUTE_TOLERANCE = 64
 ALLOCATION_RELATIVE_TOLERANCE = 0.001
 DEFAULT_INSTRUCTION_TOLERANCE = 0.005
-DEFAULT_NATIVE_TOLERANCE = 0.01
+# Native instructions cover runtime startup and JIT-compiler work outside
+# attributed JIT methods. Their absolute count shifts with host CPU features and
+# fleet state even for identical binaries, so the cross-run budget allows 5%
+# drift. The same-run A/B native gate keeps the tight (~1%) JIT-growth check.
+DEFAULT_NATIVE_TOLERANCE = 0.05
 
 
 def empty_budget(provenance: Mapping[str, Any] | None = None) -> dict[str, Any]:
@@ -200,7 +204,12 @@ def evaluate_budget(
     native_tolerance: float = DEFAULT_NATIVE_TOLERANCE,
     check_provenance: bool = True,
 ) -> tuple[str, str | None]:
-    """Compare one scenario observation against the accepted monotonic budget."""
+    """Compare one scenario observation against the accepted monotonic budget.
+
+    Native instructions use a wider tolerance than JIT-attributed quiet/total
+    instructions because non-JIT runtime and JIT-compiler work shifts across
+    hosts even for identical binaries.
+    """
     entry = (budget.get("scenarios") or {}).get(scenario)
     if entry is None:
         return "NEW", None
@@ -467,6 +476,22 @@ def self_test() -> int:
     status, reason = evaluate_budget(budget, "ExecIncr", regressed, provenance)
     if status != "REGRESSION" or "total instructions" not in (reason or ""):
         failures.append("an instruction regression above tolerance must fail")
+    host_native_drift = dict(observation, nativeInstructions=520)
+    status, _ = evaluate_budget(budget, "ExecIncr", host_native_drift, provenance)
+    if status != "PASS":
+        failures.append("native host drift inside the budget tolerance must pass")
+    native_regressed = dict(
+        observation,
+        nativeInstructions=int(
+            observation["nativeInstructions"] * (1.0 + DEFAULT_NATIVE_TOLERANCE)
+        )
+        + 1,
+    )
+    status, reason = evaluate_budget(
+        budget, "ExecIncr", native_regressed, provenance
+    )
+    if status != "REGRESSION" or "native instructions" not in (reason or ""):
+        failures.append("a native instruction regression above tolerance must fail")
 
     # A fixed accepted exclusion set makes the quiet cap stable across run masks.
     noisy_observation = dict(
