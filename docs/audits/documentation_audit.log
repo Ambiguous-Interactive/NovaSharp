@@ -2,7 +2,7 @@
 
 _Generated via tools/DocumentationAudit/documentation_audit.py_
 
-Found 256 undocumented public/internal type declarations.
+Found 255 undocumented public/internal type declarations.
 
 - src/analyzers/WallstopStudios.NovaSharp.Analyzers/HotPathAllocationAnalyzer.cs
   - line 32: missing XML docs for `Initialize()`
@@ -304,5 +304,3 @@ Found 256 undocumented public/internal type declarations.
   - line 1095: missing XML docs for `Read()`
   - line 1100: missing XML docs for `Seek()`
   - line 1105: missing XML docs for `SetLength()`
-- src/tooling/WallstopStudios.NovaSharp.PerfScenarios/Program.cs
-  - line 1975: missing XML docs for `class ScenarioResult`

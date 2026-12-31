@@ -1963,15 +1963,18 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
         }
 
         /// <summary>
-        /// Serialized result of one deterministic scenario run.
+        /// Source-generated serialization metadata for deterministic result output.
+        /// Avoids the reflection metadata cache, whose conditional
+        /// ConcurrentDictionary JIT compilation made callgrind native instruction
+        /// counts bimodal between otherwise identical runs.
         /// </summary>
-        // Source-generated serialization avoids the reflection metadata cache,
-        // whose conditional ConcurrentDictionary JIT compilation made callgrind
-        // native instruction counts bimodal between otherwise identical runs.
         [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
         [JsonSerializable(typeof(ScenarioResult))]
         private sealed partial class ScenarioJsonContext : JsonSerializerContext { }
 
+        /// <summary>
+        /// Serialized result of one deterministic scenario run.
+        /// </summary>
         internal sealed class ScenarioResult
         {
             /// <summary>
