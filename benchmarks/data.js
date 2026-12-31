@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798680515628,
+  "lastUpdate": 1798701558593,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -19679,6 +19679,48 @@ window.BENCHMARK_DATA = {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarksB0FacadeCallOverhead.LuaFunctionCallFixedArity(Arity: 3)",
             "value": 140.725,
             "unit": "ns",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "a4259cf96be582e2030513c244735e3d2c14a6c7",
+          "message": "docs: align facade API contract with host samples (#533)\n\n## Summary\n\nAlign the public facade baseline, Host API documentation, and .NET/Godot\nhost samples.\n\n- Document `LuaCallback` and `LuaCoreModules` in the Host API facade\nmap.\n- Add a complete Host API facade member reference covering every public\nmember in `PublicAPI.Shipped.txt` and `PublicAPI.Unshipped.txt`,\nincluding previously undocumented memory, exception, provider,\ncoroutine, options, and generated-interop members.\n- Add `FacadeContractTests` to `scripts/quality/test_build_gates.py`\nwith positive controls. The gate fails when the baseline and Host API\ndrift, documented `Type.Member` references are stale, samples reference\nimplementation namespaces or omit the root `NovaSharp` namespace, or\nsample assemblies become runtime internals friends.\n- Record the gate in the Host API, build-gates guide, and quality\nscripts README.\n- Remove the completed item from `PLAN.md` and record evidence in\n`progress/session-356-facade-api-contract.md`.\n\n## Validation\n\n- `python3 scripts/quality/test_build_gates.py` — 21 passed.\n- `./scripts/build/quick.sh` — passed, 0 warnings, 0 errors.\n- `./scripts/test/quick.sh` — 16,569 passed, 0 failed.\n- `dotnet run --project\nsrc/samples/WallstopStudios.NovaSharp.B0Samples/WallstopStudios.NovaSharp.B0Samples.csproj\n-c Release --no-build` — all 8 scenarios passed for Lua 5.1–5.5.\n- `dotnet build\nsrc/samples/NovaSharp.GodotHost/NovaSharp.GodotHost.csproj -c Release` —\npassed.\n- `bash ./scripts/dev/pre-commit.sh` — passed.\n- Lua reference comparison: N/A (no runtime, compiler, interop, or Lua\nbehavior changes).",
+          "timestamp": "2026-12-30T23:13:09-08:00",
+          "tree_id": "4459bacddee24bed0fb42eefec0fa1a333d9c05a",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/a4259cf96be582e2030513c244735e3d2c14a6c7"
+        },
+        "date": 1798701558131,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarks.ExecuteScenario(ScenarioName: \"CoroutinePipeline\")",
+            "value": 362.346,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarks.ExecuteScenario(ScenarioName: \"NumericLoops\")",
+            "value": 252.634,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarks.ExecuteScenario(ScenarioName: \"TableMutation\")",
+            "value": 4.634,
+            "unit": "μs",
             "extra": ""
           }
         ]
