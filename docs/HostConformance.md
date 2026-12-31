@@ -54,7 +54,7 @@ The .NET and compilation gates run in CI:
 
 ```bash
 dotnet run --project src/samples/WallstopStudios.NovaSharp.B0Samples/WallstopStudios.NovaSharp.B0Samples.csproj -c Release
-dotnet build src/samples/NovaSharp.GodotHost/NovaSharp.GodotHost.csproj -c Release -p:RestoreLockedMode=true
+dotnet build src/samples/NovaSharp.GodotHost/NovaSharp.GodotHost.csproj -c Release
 ```
 
 The .NET sample prints one `conformance: <scenario>; passed=True` line per

@@ -20,6 +20,8 @@ Addressed review findings on PR #532 and the failing Windows `dotnet-tests` lane
   triggers/queue capacity, made `PLAN.md` Now/Next entries concrete leaves, and
   removed machine-local validation paths from progress notes.
 - Mirrored the new shared policy in `.github/copilot-instructions.md`.
+- Added the explicit Debug build step before the documented Godot headless run so
+  a clean checkout has the assembly the editor loads.
 
 ## Validation
 

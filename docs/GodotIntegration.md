@@ -93,18 +93,20 @@ project. It links the shared
 through the generator, and prints one machine-readable line:
 
 ```bash
+dotnet build src/samples/NovaSharp.GodotHost/NovaSharp.GodotHost.csproj -c Debug
 godot --headless --path src/samples/NovaSharp.GodotHost --quit-after 30
 ```
 
+The Debug build produces the assembly Godot loads from a clean checkout.
 Expected console output includes `NOVASHARP_GODOT_HOST PASS checks=8 generated=84`
 and per-scenario `CHECK ... PASS` lines. Failures emit
-`NOVASHARP_GODOT_HOST FAIL` and exit non-zero outside the editor.
+`NOVASHARP_GODOT_HOST FAIL` and exit non-zero, including in headless editor runs.
 
 CI compiles the sample with the pinned Godot SDK without needing the editor or
 export templates:
 
 ```bash
-dotnet build src/samples/NovaSharp.GodotHost/NovaSharp.GodotHost.csproj -c Release -p:RestoreLockedMode=true
+dotnet build src/samples/NovaSharp.GodotHost/NovaSharp.GodotHost.csproj -c Release
 ```
 
 Record an editor/export execution result in `progress/` with the Godot version,

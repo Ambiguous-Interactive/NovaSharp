@@ -282,7 +282,7 @@ jobs:
           path: artifacts/unity/
           retention-days: 7
       - name: Build Godot host sample
-        run: dotnet build src/samples/NovaSharp.GodotHost/NovaSharp.GodotHost.csproj -c Release -p:RestoreLockedMode=true
+        run: dotnet build src/samples/NovaSharp.GodotHost/NovaSharp.GodotHost.csproj -c Release
         shell: bash
 
   lint-autofix:

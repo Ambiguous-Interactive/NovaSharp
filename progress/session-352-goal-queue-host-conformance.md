@@ -35,7 +35,7 @@ Unity/Godot host quality bar concrete and runnable.
   [`src/samples/NovaSharp.GodotHost`](../src/samples/NovaSharp.GodotHost). It
   links the shared scenarios, exercises `[LuaObject]` generated interop, emits
   `NOVASHARP_GODOT_HOST PASS checks=8 generated=84`, and is built in CI on every
-  pull request with locked packages.
+  pull request with the pinned Godot SDK.
 - Documented the public API authority and full root-facade map in
   [`docs/HostApi.md`](../docs/HostApi.md), linked the engine guides from the
   README/docs index, and updated Unity guidance to require shared-scenario and
@@ -48,7 +48,7 @@ Unity/Godot host quality bar concrete and runnable.
 - `./scripts/test/quick.sh` — 16,569 tests passed, 0 failed.
 - `dotnet run --project src/samples/WallstopStudios.NovaSharp.B0Samples/WallstopStudios.NovaSharp.B0Samples.csproj -c Release` —
   all eight shared scenarios passed for Lua 5.1–5.5; generated interop passed.
-- `dotnet build src/samples/NovaSharp.GodotHost/NovaSharp.GodotHost.csproj -c Release -p:RestoreLockedMode=true` —
+- `dotnet build src/samples/NovaSharp.GodotHost/NovaSharp.GodotHost.csproj -c Release` —
   passed with 0 warnings and 0 errors.
 - `python3 scripts/lint/test_plan_hygiene.py`, `check-plan-hygiene.py`,
   markdown link check, spelling audit, namespace audit, naming audit, and

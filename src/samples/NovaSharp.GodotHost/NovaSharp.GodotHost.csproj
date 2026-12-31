@@ -6,6 +6,8 @@
         <RootNamespace>NovaSharp.GodotHost</RootNamespace>
         <IsPackable>false</IsPackable>
         <LangVersion>latest</LangVersion>
+        <!-- Godot adds GodotSharpEditor only in Debug, so a shared packages.lock.json cannot cover both editor and player builds. -->
+        <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
     </PropertyGroup>
     <ItemGroup>
         <Compile
