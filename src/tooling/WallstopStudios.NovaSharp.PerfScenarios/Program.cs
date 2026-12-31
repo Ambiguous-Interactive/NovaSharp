@@ -12,6 +12,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
     using System.Security.Cryptography;
     using System.Text;
     using System.Text.Json;
+    using System.Text.Json.Serialization;
     using global::NovaSharp;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
 
@@ -19,7 +20,7 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
     /// Deterministic hot-path scenario runner used by the callgrind instruction-count
     /// harness and saved-binary A/B workflows.
     /// </summary>
-    internal static class Program
+    internal static partial class Program
     {
         private const int ExecIncrInnerIterations = 256;
         private const int TableEntries = 64;
@@ -77,11 +78,6 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
             "FibonacciRecursive",
             "TableChurn",
             "ClrInterop",
-        };
-
-        private static readonly JsonSerializerOptions SerializerOptions = new()
-        {
-            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         };
 
         /// <summary>
@@ -261,7 +257,10 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
             CanaryMode = canary;
             ScenarioResult result = RunScenario(scenario, iterations);
             ApplyCanary(result);
-            string json = JsonSerializer.Serialize(result, SerializerOptions);
+            string json = JsonSerializer.Serialize(
+                result,
+                ScenarioJsonContext.Default.ScenarioResult
+            );
             if (string.IsNullOrWhiteSpace(outputPath))
             {
                 Console.WriteLine(json);
@@ -1962,6 +1961,16 @@ namespace WallstopStudios.NovaSharp.PerfScenarios
                 RuntimeIdentifier = RuntimeInformation.RuntimeIdentifier,
             };
         }
+
+        /// <summary>
+        /// Source-generated serialization metadata for deterministic result output.
+        /// Avoids the reflection metadata cache, whose conditional
+        /// ConcurrentDictionary JIT compilation made callgrind native instruction
+        /// counts bimodal between otherwise identical runs.
+        /// </summary>
+        [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
+        [JsonSerializable(typeof(ScenarioResult))]
+        private sealed partial class ScenarioJsonContext : JsonSerializerContext { }
 
         /// <summary>
         /// Serialized result of one deterministic scenario run.
