@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798701558593,
+  "lastUpdate": 1798739742922,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -19720,6 +19720,48 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarks.ExecuteScenario(ScenarioName: \"TableMutation\")",
             "value": 4.634,
+            "unit": "μs",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "df9511c488d90c537da5364bc2c7b77b2b4aa80f",
+          "message": "fix: tolerate host drift in native instruction budget (#534)\n\n## Summary\n\nFixes the failing scheduled `Instruction Count` run `52929380322` on\n`main` (`a4259cf9`).\n\n- Root cause: the uploaded delta artifact failed only `EightQueens` on\nthe accepted native-instruction budget (`1,534,360,046` vs\n`1,515,375,005`, `+1.253%`), while the same-run A/B native delta passed\nat `+0.728%`. The accepted cap from an earlier hosted run was `0.52%`\nbelow the same-run baseline built from identical `3d3cb2ad` source, so\ncross-run host drift in non-JIT runtime/JIT-compiler instructions\ncombined with the `#531` code delta crossed the budget's 1% tolerance.\n- Raised the cross-run budget native-instruction tolerance to 5% in\n`scripts/benchmarks/performance-budget.py` and passed that constant from\n`scripts/benchmarks/instruction-deltas.py`. The same-run A/B native gate\nkeeps its ~1% JIT-growth threshold, and repeated smaller increases still\naccumulate against the 5% monotonic budget cap.\n- Added self-test coverage proving 4% host drift passes and a regression\nabove the 5% tolerance fails closed; updated\n`docs/performance/noise-floor.md`, `scripts/benchmarks/README.md`, and\n`progress/session-357-native-budget-host-tolerance.md`.\n\n## Testing\n\n- `python3 scripts/benchmarks/performance-budget.py --self-test` — 0\nfailures.\n- `python3 scripts/benchmarks/instruction-deltas.py --self-test` —\npassed.\n- `python3 scripts/benchmarks/check-allocation-budget.py --self-test` —\n0 failures.\n- `python3 scripts/benchmarks/count-instructions.py --self-test` —\npassed.\n- `python3 scripts/benchmarks/ab-arms.py --self-test` — 45 of 45 cases\npass.\n- Replayed the failed CI `EightQueens` observation against the uploaded\naccepted budget: old 1% tolerance returned `REGRESSION`; new default\nreturned `IMPROVEMENT`.\n- Targeted saved-binary `instruction-deltas.py` run for `EightQueens`\n(A=4, B=1) against the uploaded accepted budget: quiet `+0.305%`, total\n`+0.323%`, native `+0.704%`, allocation `-96 B`, outputs equal, budget\n`IMPROVEMENT`, gate `PASS`.\n- `./scripts/build/quick.sh --all` — full solution release build passed\non Linux x64, 0 warnings, 0 errors.\n- `./scripts/test/quick.sh` — 16,569 passed, 0 failed, 0 skipped on\nLinux x64.\n- `bash ./scripts/dev/pre-commit.sh` — passed on Linux x64.\n- PR CI — all checks green; Lua comparison reported no unexpected deltas\nand benchmark comparison reported no Phase A0 gate failures or\nself-regression.\n- Lua reference comparison: not applicable locally (no Lua runtime or\nfixture behavior changed).\n\n## Analyzer Coverage\n\n- [x] Ran `./scripts/build/quick.sh --all` (full solution Release build;\nequivalent to the solution build gate).\n- Additional analyzer/build/test commands:\n  - `./scripts/test/quick.sh` — 16,569 passed, 0 failed, 0 skipped.\n\n## Checklist\n\n- [x] Updated relevant docs (`docs/performance/noise-floor.md`,\n`scripts/benchmarks/README.md`).\n- [x] Updated `scripts/benchmarks/README.md` alongside the benchmark\nhelper changes.\n- [x] Listed exact local verification commands and results.\n- [x] PR CI is green.\n- [x] Benchmark comparison/Lua comparison PR comments reviewed; no\nregression signals.",
+          "timestamp": "2026-12-31T09:50:13-08:00",
+          "tree_id": "31f6cb5805f82b41616ad3bdd518ccc4eaaee715",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/df9511c488d90c537da5364bc2c7b77b2b4aa80f"
+        },
+        "date": 1798739742440,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarks.ExecuteScenario(ScenarioName: \"CoroutinePipeline\")",
+            "value": 589.432,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarks.ExecuteScenario(ScenarioName: \"NumericLoops\")",
+            "value": 313.999,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarks.ExecuteScenario(ScenarioName: \"TableMutation\")",
+            "value": 5.846,
             "unit": "μs",
             "extra": ""
           }
