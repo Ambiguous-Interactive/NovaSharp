@@ -17,9 +17,11 @@ the .NET/Godot host samples.
   trimming, coroutine controls, and the generated-interop runtime hooks.
 - Added `FacadeContractTests` to `scripts/quality/test_build_gates.py` with
   positive controls. The tests fail when the baseline and Host API map/reference
-  drift, when a documented `Type.Member` reference is not in the baseline, when
-  a .NET/shared/Godot sample uses an implementation namespace or omits the root
-  `NovaSharp` namespace, or when a sample assembly becomes an internals friend.
+  drift, when a declared member is missing from its type's own reference entry
+  (including constructors, indexers, operators, and removal records), when a
+  documented `Type.Member` reference is not in the baseline, when a .NET/shared/
+  Godot sample uses an implementation namespace or omits the root `NovaSharp`
+  qualification, or when a sample assembly becomes an internals friend.
 - Documented the gate in the Host API, build-gates guide, and quality scripts
   README. No public member was removed and no legacy alias or obsolete public
   member remains; every baseline member is now documented.
@@ -27,7 +29,7 @@ the .NET/Godot host samples.
 
 ## Validation
 
-- `python3 scripts/quality/test_build_gates.py` — 21 tests passed, including 5
+- `python3 scripts/quality/test_build_gates.py` — 23 tests passed, including 7
   new `FacadeContractTests` cases.
 - `./scripts/build/quick.sh` — passed, 0 warnings, 0 errors.
 - `./scripts/test/quick.sh` — 16,569 passed, 0 failed.

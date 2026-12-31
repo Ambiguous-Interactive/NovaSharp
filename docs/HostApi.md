@@ -85,15 +85,15 @@ contract without opening the inventory.
   `SetMetatable`, `TryGetNext`, and `ToValue`. `TryGetNext` advances a Lua
   `next` traversal cursor without an iteration snapshot; `SetMetatable` is the
   host-side operation and bypasses `__metatable` protection.
-- `LuaValue` — `Nil`, `Kind`, `IsNil`, `IsNumber`, `IsString`, `IsFunction`,
-  `IsTable`, `AsBoolean`, `AsInteger`, `AsNumber`, `AsString`, `AsTable`,
-  `AsFunction`, `AsCoroutine`, `AsTuple`, `FromBoolean`, `FromInteger`,
-  `FromNumber`, `FromString`, implicit conversions from bool, int, long,
-  double, and string, `Read<T>`, `TryRead<T>`, `TryGetObject<T>`, `Equals`,
-  `GetHashCode`, `ToString`, and equality operators. `AsInteger` accepts
-  exactly representable numbers and negative zero. `Read<T>` and `TryRead<T>`
-  use the converter pipeline; `TryGetObject<T>` reads generated userdata without
-  reflection. `AsTuple` returns a copy of a Lua tuple's values.
+- `LuaValue` — default constructor, `Nil`, `Kind`, `IsNil`, `IsNumber`,
+  `IsString`, `IsFunction`, `IsTable`, `AsBoolean`, `AsInteger`, `AsNumber`,
+  `AsString`, `AsTable`, `AsFunction`, `AsCoroutine`, `AsTuple`, `FromBoolean`,
+  `FromInteger`, `FromNumber`, `FromString`, implicit conversions from bool,
+  int, long, double, and string, `Read<T>`, `TryRead<T>`, `TryGetObject<T>`,
+  `Equals`, `GetHashCode`, `ToString`, and equality operators. `AsInteger`
+  accepts exactly representable numbers and negative zero. `Read<T>` and
+  `TryRead<T>` use the converter pipeline; `TryGetObject<T>` reads generated
+  userdata without reflection. `AsTuple` returns a copy of a Lua tuple's values.
 - `LuaKind` — `Nil`, `Boolean`, `Integer`, `Float`, `String`, `Function`,
   `Table`, `Tuple`, `UserData`, and `Thread`. `Integer` and `Float` distinguish
   Lua 5.3+ numeric subtypes.
@@ -103,7 +103,8 @@ contract without opening the inventory.
   or a `ReadOnlySpan<LuaValue>`, `Close`, and `ToValue`.
 - `LuaCoroutineState` — `Unknown`, `Main`, `NotStarted`, `Suspended`,
   `ForceSuspended`, `Running`, and `Dead`.
-- `LuaContext` — `Engine`, `Equals`, `GetHashCode`, and equality operators.
+- `LuaContext` — default constructor, `Engine`, `Equals`, `GetHashCode`, and
+  equality operators.
 - `LuaCallback` — the `Invoke(LuaContext, ReadOnlySpan<LuaValue>)` host callback
   delegate registered through `LuaEngine.CreateCallback`.
 
@@ -123,8 +124,8 @@ contract without opening the inventory.
   `RestrictedFunctions`, `RestrictModule`, `RestrictModules`, `AllowModule`,
   `IsModuleRestricted`, `RestrictFunction`, `RestrictFunctions`, `AllowFunction`,
   and `IsFunctionRestricted`. The two `Restricted*` collections are snapshots.
-- `LuaSandboxException` — `ViolationKind`, `ConfiguredLimit`, `ActualValue`,
-  `DeniedAccessName`, `IsLimitViolation`, and `IsAccessDenied`.
+- `LuaSandboxException` — constructors, `ViolationKind`, `ConfiguredLimit`,
+  `ActualValue`, `DeniedAccessName`, `IsLimitViolation`, and `IsAccessDenied`.
 - `LuaSandboxViolationKind` — `Unknown`, `InstructionLimitExceeded`,
   `RecursionLimitExceeded`, `ModuleAccessDenied`, `FunctionAccessDenied`,
   `MemoryLimitExceeded`, and `CoroutineLimitExceeded`.
@@ -134,14 +135,15 @@ contract without opening the inventory.
 - `LuaObjectAttribute` — constructors and `Name`.
 - `LuaMemberAttribute` — constructors and `Name`.
 - `LuaMetamethodAttribute` — constructors, `Kind`, and `Name`.
-- `LuaIgnoreAttribute` — excludes a type or member from generated bindings.
+- `LuaIgnoreAttribute` — default constructor; excludes a type or member from
+  generated bindings.
 - `LuaMetamethodKind` — `Custom`, `Add`, `Subtract`, `Multiply`, `Modulo`,
   `Power`, `Divide`, `FloorDivide`, `BitwiseAnd`, `BitwiseOr`, `BitwiseXor`,
   `BitwiseNot`, `ShiftLeft`, `ShiftRight`, `UnaryMinus`, `Concat`, `Length`,
   `Equal`, `LessThan`, `LessThanOrEqual`, `Index`, `NewIndex`, `Call`, `Close`,
   `GarbageCollect`, `Mode`, `Name`, `Pairs`, and `ToString`.
 - `ILuaObject` — `CreateLuaValue`, implemented explicitly by generated bindings.
-- `LuaObjectType<T>` — `Name`, `CreateValue`, and the protected generation hooks
+- `LuaObjectType<T>` — constructors, `Name`, `CreateValue`, and the protected generation hooks
   `GetMethod`, `TryGetMember`, `TrySetMember`, `TryGetMetamethod`, `Invoke`,
   `CreateTable`, `GetTable`, `GetSelf`, `GetInstance`, `GetInstanceReference`,
   `GetObjectArgument`, and `CreateObjectValue`. The generator emits one subclass
@@ -154,9 +156,9 @@ contract without opening the inventory.
   text snapshot and is empty when no Lua frame was captured.
 - `LuaRuntimeException` — Lua runtime failure constructors.
 - `LuaSyntaxException` — constructors and `IsIncompleteInput`.
-- `LuaMemoryStatistics` — `RetainedPoolCount`, `EstimatedRetainedBytes`,
-  `PeakRetainedBytes`, `TrimCount`, `DroppedCount`, `CompilationCacheEntryCount`,
-  `Equals`, `GetHashCode`, and equality operators.
+- `LuaMemoryStatistics` — default constructor, `RetainedPoolCount`,
+  `EstimatedRetainedBytes`, `PeakRetainedBytes`, `TrimCount`, `DroppedCount`,
+  `CompilationCacheEntryCount`, `Equals`, `GetHashCode`, and equality operators.
 - `LuaMemoryTrimLevel` — `Idle`, `MemoryPressure`, and `Critical`.
 
 ## Binding CLR types
