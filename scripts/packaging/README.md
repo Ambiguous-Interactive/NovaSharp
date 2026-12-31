@@ -58,15 +58,18 @@ artifacts/unity/com.wallstop-studios.novasharp/
     └── IL2CPPSpotCheck/
         ├── IL2CPPSpotCheck.unity
         ├── IL2CPPSpotCheckRunner.cs
+        ├── HostConformance.cs      # Canonical shared scenarios injected at package time
+        ├── HostConformance.cs.meta
         ├── SpotCheckCounter.cs     # [LuaObject] type bound by the generator
         └── README.md
 ```
 
 Tracked Unity sample sources live under `src/unity/com.wallstop-studios.novasharp/Samples~`,
-and the generator's `.meta` templates under `src/unity/com.wallstop-studios.novasharp/Analyzers`.
-Both package scripts copy them into the generated UPM package so Bash and PowerShell
-outputs stay aligned, and both fail when the generator, its `RoslynAnalyzer` label, or its
-all-platforms-disabled import settings are missing.
+the canonical host scenarios live under `src/samples/NovaSharp.HostSamples`, and the
+generator's `.meta` templates under `src/unity/com.wallstop-studios.novasharp/Analyzers`.
+Both package scripts inject the canonical conformance source into `IL2CPPSpotCheck` and
+verify the packaged copy and its `.meta`; they also fail when the generator, its
+`RoslynAnalyzer` label, or its all-platforms-disabled import settings are missing.
 
 ## NuGet Publishing
 

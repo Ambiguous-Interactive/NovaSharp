@@ -46,12 +46,14 @@ Write-Host ""
 
 $PackageTemplateRoot = Join-Path $RepoRoot "src/unity/com.wallstop-studios.novasharp"
 $SamplesSource = Join-Path $PackageTemplateRoot "Samples~"
+$SharedConformanceSource = Join-Path $RepoRoot "src/samples/NovaSharp.HostSamples/HostConformance.cs"
 $PackageRoot = Join-Path $OutputPath "com.wallstop-studios.novasharp"
 $RuntimeDir = Join-Path $PackageRoot "Runtime"
 $DebuggersDir = Join-Path $RuntimeDir "Debuggers"
 $EditorDir = Join-Path $PackageRoot "Editor"
 $DocsDir = Join-Path $PackageRoot "Documentation~"
 $SamplesRoot = Join-Path $PackageRoot "Samples~"
+$PackagedConformance = Join-Path $SamplesRoot "IL2CPPSpotCheck/HostConformance.cs"
 $PathTrimChars = [char[]]@([System.IO.Path]::DirectorySeparatorChar, [System.IO.Path]::AltDirectorySeparatorChar)
 
 function Test-PathWithinOrEqual {
@@ -256,12 +258,20 @@ $DebuggersAsmdef = @{
 }
 $DebuggersAsmdef | ConvertTo-Json -Depth 10 | Set-Content (Join-Path $DebuggersDir "WallstopStudios.NovaSharp.Debuggers.asmdef") -Encoding UTF8
 
-# Copy package samples from tracked templates.
+# Copy package samples from tracked templates and inject the canonical shared
+# host-conformance scenarios into the Unity smoke-test sample.
 if (Test-Path $SamplesRoot) {
     Remove-Item -LiteralPath $SamplesRoot -Recurse -Force
 }
 New-Item -ItemType Directory -Path $SamplesRoot -Force | Out-Null
 Copy-Item -Path (Join-Path $SamplesSource "*") -Destination $SamplesRoot -Recurse -Force
+Copy-Item $SharedConformanceSource $PackagedConformance -Force
+if ((Get-FileHash $SharedConformanceSource).Hash -ne (Get-FileHash $PackagedConformance).Hash) {
+    throw "Unity package conformance check failed: packaged scenarios differ from the canonical source."
+}
+if (-not (Test-Path "$PackagedConformance.meta")) {
+    throw "Unity package conformance check failed: missing HostConformance.cs.meta."
+}
 
 # Create CHANGELOG
 $Changelog = @"

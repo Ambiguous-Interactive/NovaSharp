@@ -5,6 +5,7 @@ namespace WallstopStudios.NovaSharp.Unity.Samples
     using System.IO;
     using System.Text;
     using global::NovaSharp;
+    using global::NovaSharp.HostSamples;
     using UnityEngine;
     using Stopwatch = System.Diagnostics.Stopwatch;
 
@@ -72,6 +73,7 @@ end
         {
             try
             {
+                string conformance = RunHostConformanceChecks();
                 EnsureScript();
 
                 int warmups = Math.Max(0, _warmupCount);
@@ -129,6 +131,8 @@ end
                         checksum.ToString("F0", CultureInfo.InvariantCulture),
                         " generated=",
                         generated,
+                        " conformance=",
+                        conformance,
                         " stdio=ok"
                     )
                 );
@@ -137,6 +141,37 @@ end
             {
                 Debug.Log(FormatFailure(ex));
             }
+        }
+
+        private static string RunHostConformanceChecks()
+        {
+            HostConformanceReport report = HostConformance.RunAll();
+            if (!report.Passed)
+            {
+                string failures = string.Empty;
+                for (int index = 0; index < report.Checks.Count; index++)
+                {
+                    HostConformanceCheck check = report.Checks[index];
+                    if (check.Passed)
+                    {
+                        continue;
+                    }
+
+                    failures = string.Concat(
+                        failures.Length == 0 ? string.Empty : "; ",
+                        check.Name,
+                        ": ",
+                        check.Detail
+                    );
+                }
+
+                throw new InvalidOperationException(
+                    string.Concat("Host conformance failed: ", failures)
+                );
+            }
+
+            string count = report.Checks.Count.ToString(CultureInfo.InvariantCulture);
+            return string.Concat(count, "/", count);
         }
 
         private static string FormatFailure(Exception exception)

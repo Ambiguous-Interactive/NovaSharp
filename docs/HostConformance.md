@@ -22,7 +22,9 @@ compatibility, not execution on an engine player.
 
 The canonical implementation is
 [`src/samples/NovaSharp.HostSamples/HostConformance.cs`](../src/samples/NovaSharp.HostSamples/HostConformance.cs).
-`B0Samples` and the Godot host sample link the same source file, and future host
+`B0Samples` and the Godot host sample link the same source file. The Unity
+package build copies the same canonical file into the `IL2CPPSpotCheck` sample
+and rejects a packaged copy that differs or lacks its `.meta`; future host
 samples reuse it instead of duplicating behavior checks.
 
 | Scenario            | Required observation                                                                                                       |
