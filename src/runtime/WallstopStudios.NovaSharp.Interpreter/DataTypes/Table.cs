@@ -1639,6 +1639,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         {
             get
             {
+                if (_storage.HasWeakStorage)
+                {
+                    _cachedLength = -1;
+                }
+
                 if (_cachedLength >= 0)
                 {
                     return _cachedLength;
@@ -1880,9 +1885,68 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             {
                 this.CheckScriptOwnership(value);
                 _metaTable = value;
+                if (value != null)
+                {
+                    WeakTableRegistry.Register(this);
+                }
+
+                RefreshWeakMode();
             }
         }
         private Table _metaTable;
+
+        /// Gets or sets whether this table is in the per-script weak-table registry.
+        internal bool WeakRegistryRegistered
+        {
+            get { return _storage.WeakRegistryRegistered; }
+            set { _storage.WeakRegistryRegistered = value; }
+        }
+
+        /// Reads the metatable __mode field and migrates storage to match.
+        internal void RefreshWeakMode()
+        {
+            byte mode = 0;
+            Table metaTable = _metaTable;
+            if (
+                metaTable != null
+                && metaTable.TryRawGet(Metamethods.Mode, out LuaValue modeValue)
+                && modeValue.Type == DataType.String
+            )
+            {
+                string text = modeValue.String;
+                if (text != null)
+                {
+                    for (int i = 0; i < text.Length; i++)
+                    {
+                        char c = text[i];
+                        if (c == 'k')
+                        {
+                            mode |= WeakTableStorage.ModeWeakKeys;
+                        }
+                        else if (c == 'v')
+                        {
+                            mode |= WeakTableStorage.ModeWeakValues;
+                        }
+                    }
+                }
+            }
+
+            if (_storage.SetWeakMode(mode, ResolveCompatibilityVersion()))
+            {
+                _cachedLength = -1;
+                SyncTrackedMemory();
+            }
+        }
+
+        /// Removes weak entries collected by the host collector.
+        internal void SweepWeakEntries()
+        {
+            if (_storage.SweepWeakEntries())
+            {
+                _cachedLength = -1;
+                SyncTrackedMemory();
+            }
+        }
 
         /// <summary>
         /// Enumerates the key/value pairs.

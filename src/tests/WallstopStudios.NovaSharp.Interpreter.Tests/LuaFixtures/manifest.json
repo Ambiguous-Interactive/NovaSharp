@@ -1,14 +1,14 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2083,
+  "total_snippets": 2087,
   "novasharp_only": 438,
-  "comparable": 1645,
+  "comparable": 1649,
   "by_version": {
-    "5.1": 1048,
-    "5.2": 790,
-    "5.3": 1045,
-    "5.4": 1165,
-    "5.5": 1215
+    "5.1": 1052,
+    "5.2": 794,
+    "5.3": 1049,
+    "5.4": 1169,
+    "5.5": 1219
   },
   "snippets": [
     {
@@ -23542,6 +23542,62 @@
       ],
       "novasharp_only": false,
       "expects_error": true
+    },
+    {
+      "path": "WeakTableTUnitTests/WeakKeyEntriesDropCollectedKeys.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/DataTypes/WeakTableTUnitTests.cs:68",
+      "test": "WeakTableTUnitTests.WeakKeyEntriesDropCollectedKeys",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "WeakTableTUnitTests/WeakKeysUseVersionedEphemeronRetention.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/DataTypes/WeakTableTUnitTests.cs:106",
+      "test": "WeakTableTUnitTests.WeakKeysUseVersionedEphemeronRetention",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "WeakTableTUnitTests/WeakModeChangesApplyAtCollection.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/DataTypes/WeakTableTUnitTests.cs:147",
+      "test": "WeakTableTUnitTests.WeakModeChangesApplyAtCollection",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "WeakTableTUnitTests/WeakValueEntriesDropCollectedValues.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/DataTypes/WeakTableTUnitTests.cs:22",
+      "test": "WeakTableTUnitTests.WeakValueEntriesDropCollectedValues",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
     }
   ]
 }

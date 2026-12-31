@@ -203,11 +203,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
             if (mode == null || mode == "collect" || mode == "restart")
             {
+                Script script = executionContext.GetScriptOrNull();
+                WeakTableRegistry.PrepareForCollection(script);
 #if PCL || ENABLE_DOTNET
                 GC.Collect();
 #else
                 GC.Collect(2, GCCollectionMode.Forced);
 #endif
+                WeakTableRegistry.SweepAfterCollection(script);
             }
 
             return LuaValue.Nil;

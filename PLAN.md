@@ -8,9 +8,6 @@ finish it, and replace it rather than accumulating status here.
 
 ## Now
 
-1. Fix weak-table collection semantics ([#415](https://github.com/Ambiguous-Interactive/NovaSharp/issues/415))
-   across Lua 5.1–5.5. Exit: weak keys/values do not retain collected objects
-   and differential fixtures pass against the matching reference interpreters.
 1. Truncate `io.open` file names at embedded NUL like C `fopen`
    ([#457](https://github.com/Ambiguous-Interactive/NovaSharp/issues/457)).
    Exit: Lua 5.1–5.5 differential fixtures match reference behavior for embedded

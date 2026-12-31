@@ -14,11 +14,11 @@ dispatch overhead or rewrite risk outweighs those capabilities.
 
 ## Host-GC and string fidelity
 
-Lua weak tables and version-specific `__gc` behavior must be designed explicitly
-over the managed host GC; silent omission is not acceptable. Evaluate weak
-reference/ephemeron storage and a deterministic finalization queue against Lua
-5.1–5.5. Strings must remain byte-faithful at Lua boundaries rather than inheriting
-UTF-16 semantics from the CLR.
+Lua weak tables now use weak-reference/ephemeron storage over the managed host GC
+(see [LuaCompatibility](../LuaCompatibility.md#metatables-gc-and-weak-tables)).
+Version-specific `__gc` behavior still requires a deterministic finalization
+queue evaluated against Lua 5.1–5.5. Strings must remain byte-faithful at Lua
+boundaries rather than inheriting UTF-16 semantics from the CLR.
 
 ## Machine-readable API authority
 
