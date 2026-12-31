@@ -1632,18 +1632,23 @@ def facade_documentation_violations(
                         f"Facade member reference for {type_name} mentions "
                         f"{signature_type} outside its baseline signatures"
                     )
+            member_claims = documented_member_claims(entry_text, non_member_tokens)
             for member_name in sorted(allowed_members):
                 if member_name == "constructors":
                     documented = "constructors" in tokens or "constructor" in tokens
-                else:
+                elif member_name == "indexers":
+                    documented = "indexers" in tokens or "indexer" in tokens
+                elif member_name == "operators":
+                    documented = "operators" in tokens or "operator" in tokens
+                elif member_name in {"implicit", "explicit"}:
                     documented = member_name in tokens
+                else:
+                    documented = member_name in member_claims
                 if not documented:
                     violations.append(
                         f"Facade member reference is missing {type_name}.{member_name}"
                     )
-            for claim in sorted(
-                documented_member_claims(entry_text, non_member_tokens)
-            ):
+            for claim in sorted(member_claims):
                 if claim not in allowed_members:
                     violations.append(
                         f"Facade member reference for {type_name} documents "
@@ -1673,24 +1678,43 @@ def facade_documentation_violations(
 
 
 def strip_csharp_comments_and_strings(source: str) -> str:
-    """Replace C# comments and literal contents with spaces, keeping newlines."""
+    """Blank C# comments/string text while keeping interpolation expressions."""
     result: list[str] = []
     index = 0
     length = len(source)
     state = "code"
+    interpolation_braces: list[int] = []
+    interpolation_return_states: list[str] = []
 
     def blank(character: str) -> str:
         return "\n" if character == "\n" else " "
 
+    def following(offset: int) -> str:
+        position = index + offset
+        return source[position] if position < length else ""
+
     while index < length:
         character = source[index]
-        following = source[index + 1] if index + 1 < length else ""
         if state == "code":
-            if character == "/" and following == "/":
+            if interpolation_braces:
+                if character == "{":
+                    result.append("{")
+                    interpolation_braces[-1] += 1
+                    index += 1
+                    continue
+                if character == "}":
+                    interpolation_braces[-1] -= 1
+                    if interpolation_braces[-1] == 0:
+                        interpolation_braces.pop()
+                        state = interpolation_return_states.pop()
+                    result.append("}")
+                    index += 1
+                    continue
+            if character == "/" and following(1) == "/":
                 result.extend((" ", " "))
                 index += 2
                 state = "line"
-            elif character == "/" and following == "*":
+            elif character == "/" and following(1) == "*":
                 result.extend((" ", " "))
                 index += 2
                 state = "block"
@@ -1698,22 +1722,22 @@ def strip_csharp_comments_and_strings(source: str) -> str:
                 result.extend((" ", " ", " "))
                 index += 3
                 state = "raw"
-            elif character == "@" and following == '"':
+            elif character == "$" and following(1) == "@" and following(2) == '"':
+                result.extend((" ", " ", " "))
+                index += 3
+                state = "interp_verbatim"
+            elif character == "@" and following(1) == "$" and following(2) == '"':
+                result.extend((" ", " ", " "))
+                index += 3
+                state = "interp_verbatim"
+            elif character == "$" and following(1) == '"':
+                result.extend((" ", " "))
+                index += 2
+                state = "interp_string"
+            elif character == "@" and following(1) == '"':
                 result.extend((" ", " "))
                 index += 2
                 state = "verbatim"
-            elif character == "$" and following == "@" and source[index + 2 : index + 3] == '"':
-                result.extend((" ", " ", " "))
-                index += 3
-                state = "verbatim"
-            elif character == "@" and following == "$" and source[index + 2 : index + 3] == '"':
-                result.extend((" ", " ", " "))
-                index += 3
-                state = "verbatim"
-            elif character == "$" and following == '"':
-                result.extend((" ", " "))
-                index += 2
-                state = "string"
             elif character == '"':
                 result.append(" ")
                 index += 1
@@ -1731,7 +1755,7 @@ def strip_csharp_comments_and_strings(source: str) -> str:
             if character == "\n":
                 state = "code"
         elif state == "block":
-            if character == "*" and following == "/":
+            if character == "*" and following(1) == "/":
                 result.extend((" ", " "))
                 index += 2
                 state = "code"
@@ -1747,10 +1771,8 @@ def strip_csharp_comments_and_strings(source: str) -> str:
                 result.append(blank(character))
                 index += 1
         elif state == "string":
-            if character == "\\" and following:
-                result.extend(
-                    (blank(character), blank(following))
-                )
+            if character == "\\" and following(1):
+                result.extend((blank(character), blank(following(1))))
                 index += 2
             elif character == '"':
                 result.append(" ")
@@ -1760,7 +1782,34 @@ def strip_csharp_comments_and_strings(source: str) -> str:
                 result.append(blank(character))
                 index += 1
         elif state == "verbatim":
-            if character == '"' and following == '"':
+            if character == '"' and following(1) == '"':
+                result.extend((" ", " "))
+                index += 2
+            elif character == '"':
+                result.append(" ")
+                index += 1
+                state = "code"
+            else:
+                result.append(blank(character))
+                index += 1
+        elif state in ("interp_string", "interp_verbatim"):
+            verbatim = state == "interp_verbatim"
+            if not verbatim and character == "\\" and following(1):
+                result.extend((blank(character), blank(following(1))))
+                index += 2
+            elif character == "{" and following(1) == "{":
+                result.extend((" ", " "))
+                index += 2
+            elif character == "}" and following(1) == "}":
+                result.extend((" ", " "))
+                index += 2
+            elif character == "{":
+                result.append("{")
+                interpolation_braces.append(1)
+                interpolation_return_states.append(state)
+                index += 1
+                state = "code"
+            elif verbatim and character == '"' and following(1) == '"':
                 result.extend((" ", " "))
                 index += 2
             elif character == '"':
@@ -1771,8 +1820,8 @@ def strip_csharp_comments_and_strings(source: str) -> str:
                 result.append(blank(character))
                 index += 1
         else:
-            if character == "\\" and following:
-                result.extend((blank(character), blank(following)))
+            if character == "\\" and following(1):
+                result.extend((blank(character), blank(following(1))))
                 index += 2
             elif character == "'":
                 result.append(" ")
@@ -1870,7 +1919,8 @@ INTERNALS_VISIBLE_TO_PATTERNS = (
 def declared_internals_visible_to(text: str) -> set[str]:
     assemblies: set[str] = set()
     for pattern in INTERNALS_VISIBLE_TO_PATTERNS:
-        assemblies.update(pattern.findall(text))
+        for value in pattern.findall(text):
+            assemblies.add(value.split(",", 1)[0].strip())
     return assemblies
 
 
@@ -2195,6 +2245,14 @@ class FacadeContractTests(unittest.TestCase):
                 facade_types,
             ),
         )
+        self.assertIn(
+            "sample references an implementation namespace",
+            sample_source_violations(
+                'internal static class Probe { string Value = '
+                '$"{WallstopStudios.NovaSharp.Interpreter.SomeType.Value}"; }\n',
+                facade_types,
+            ),
+        )
         self.assertEqual(
             [],
             sample_source_violations(
@@ -2250,6 +2308,8 @@ class FacadeContractTests(unittest.TestCase):
             '"QualifiedFriend")]\n'
             '[assembly: global::System.Runtime.CompilerServices.'
             'InternalsVisibleToAttribute("AttributeSuffixFriend")]\n'
+            '[assembly: InternalsVisibleTo('
+            '"StrongNamedFriend, PublicKey=0024000004800000")]\n'
             "<ItemGroup>"
             '<InternalsVisibleTo Include="ProjectFriend" />'
             "<InternalsVisibleTo Include='SingleQuoteFriend' />"
@@ -2262,6 +2322,7 @@ class FacadeContractTests(unittest.TestCase):
                 "ProjectFriend",
                 "QualifiedFriend",
                 "SingleQuoteFriend",
+                "StrongNamedFriend",
             },
             declared,
         )

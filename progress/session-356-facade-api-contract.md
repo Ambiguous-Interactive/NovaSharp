@@ -23,10 +23,13 @@ the .NET/Godot host samples.
   entry names an unknown type, a removed member (including special labels such
   as indexers), or a signature type outside that type's baseline signatures,
   when a .NET/shared/Godot sample uses an implementation namespace or omits the
-  root `NovaSharp` qualification (ignoring comments and strings, and accounting
-  for project-level global imports and aliases), or when a sample assembly
-  becomes an internals friend through any runtime source attribute or project
-  item in qualified, attribute-suffix, or single-quoted XML forms.
+  root `NovaSharp` qualification (ignoring comments and string text while still
+  scanning interpolated expressions, and accounting for project-level global
+  imports and aliases), or when a sample assembly becomes an internals friend
+  through any runtime source attribute or project item in qualified,
+  attribute-suffix, strong-named, or single-quoted XML forms. Member coverage
+  matches backticked member claims rather than arbitrary type mentions in the
+  same entry.
 - Documented the gate in the Host API, build-gates guide, and quality scripts
   README. No public member was removed and no legacy alias or obsolete public
   member remains; every baseline member is now documented.
