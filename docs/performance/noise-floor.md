@@ -79,7 +79,12 @@ Measured on 2026-12-14 and refreshed on 2026-12-20 after the excluded-noise gate
   allocation cap, and a new scenario must report a valid allocation measurement
   before budget initialization. A passing main run
   may tighten a cap, but never raise it: repeated sub-tolerance increases keep
-  accumulating against the same accepted cap until the gate fails. A changed
+  accumulating against the same accepted cap until the gate fails. The absolute
+  native-instruction budget allows 5% host-to-host drift because non-JIT
+  runtime and JIT-compiler startup work varies with runner CPU/fleet state even
+  for identical binaries; the same-run A/B native gate retains its tight
+  (~1%) JIT-compile-growth threshold, and repeated sub-threshold growth still
+  accumulates against the 5% budget cap. A changed
   runtime or workload fails closed and requires a reviewed manual refresh; a
   reviewed provenance refresh still enforces existing caps, a consistent output
   change additionally requires `accept_output_change=true`, and raising a cap
