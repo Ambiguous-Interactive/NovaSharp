@@ -17,6 +17,11 @@ Measured on 2026-12-14 and refreshed on 2026-12-20 after the excluded-noise gate
 - The runner pins the string-hash seed for its own process (`TableStorage`
   still generates a random seed per production process) so repeated baseline
   samples do not drift between hash-collision modes ([#475](https://github.com/Ambiguous-Interactive/NovaSharp/issues/475)).
+- The runner serializes its result JSON through a source-generated
+  `JsonSerializerContext` so the benchmark process does not JIT-compile
+  reflection metadata-cache paths. The reflection cache's conditional
+  `ConcurrentDictionary` growth compilation previously made native counts
+  bimodal by roughly 0.5% between otherwise identical runs.
 - Run four baseline `A` profiles and one null-arm `B` profile per scenario,
   interleaved, with `--runs 4 --candidate-runs 1`.
 - Every profile runs under callgrind with tiering off, PGO off, perf map and
