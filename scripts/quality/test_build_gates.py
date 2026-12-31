@@ -1318,8 +1318,11 @@ IMPLEMENTATION_NAMESPACE_PATTERN = re.compile(
     r"VsCodeDebugger|Interop\.Generator|Analyzers|Cli)\b"
 )
 ROOT_NAMESPACE_IMPORT_PATTERN = re.compile(
-    r"(?m)^\s*using\s+(?:(?:global::)?NovaSharp\s*;|"
-    r"[A-Za-z_][A-Za-z0-9_]*\s*=\s*global::NovaSharp\s*;)"
+    r"(?m)^\s*(?:global\s+)?using\s+(?:(?:global::)?NovaSharp\s*;|"
+    r"[A-Za-z_][A-Za-z0-9_]*\s*=\s*(?:global::)?NovaSharp\s*;)"
+)
+GLOBAL_ROOT_NAMESPACE_USING_PATTERN = re.compile(
+    r"(?m)^\s*global\s+using\s+(?:global::)?NovaSharp\s*;"
 )
 ROOT_NAMESPACE_DECLARATION_PATTERN = re.compile(
     r"(?m)^\s*namespace\s+NovaSharp(?:[.;]|\s*$)"
@@ -1411,24 +1414,15 @@ def parse_facade_baseline(shipped: str, unshipped: str) -> tuple[set[str], dict[
     return types, members
 
 
-def facade_reference_entries(reference: str) -> dict[str, set[str]]:
-    """Map each type's reference bullet to the tokens documented inside it."""
-    entries: dict[str, set[str]] = {}
+def facade_reference_entries(reference: str) -> dict[str, str]:
+    """Map each type's reference bullet to the text documented inside it."""
+    entries: dict[str, str] = {}
     current_type: str | None = None
     current_lines: list[str] = []
 
     def flush() -> None:
-        if current_type is None:
-            return
-        text = "\n".join(current_lines)
-
-        def keep_own_type(match: re.Match[str]) -> str:
-            return match.group(0) if match.group(1) == current_type else " "
-
-        text = QUALIFIED_MEMBER_REFERENCE_PATTERN.sub(keep_own_type, text)
-        entries.setdefault(current_type, set()).update(
-            re.findall(r"[A-Za-z_][A-Za-z0-9_]*", text)
-        )
+        if current_type is not None:
+            entries[current_type] = "\n".join(current_lines)
 
     for line in reference.splitlines():
         if line.startswith("#"):
@@ -1450,6 +1444,30 @@ def facade_reference_entries(reference: str) -> dict[str, set[str]]:
 
     flush()
     return entries
+
+
+def facade_entry_tokens(text: str, type_name: str) -> set[str]:
+    """Tokenize an entry after dropping qualified references to other types."""
+
+    def keep_own_type(match: re.Match[str]) -> str:
+        return match.group(0) if match.group(1) == type_name else " "
+
+    cleaned = QUALIFIED_MEMBER_REFERENCE_PATTERN.sub(keep_own_type, text)
+    return set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", cleaned))
+
+
+def documented_member_claims(text: str, non_member_tokens: set[str]) -> set[str]:
+    """Extract bare backticked member-name claims from one reference entry."""
+    claims: set[str] = set()
+    for code in re.findall(r"`([^`]+)`", text):
+        token = code.strip()
+        if not re.fullmatch(r"[A-Z][A-Za-z0-9]*(?:<[^>]+>)?(?:\([^`]*\))?", token):
+            continue
+        member = re.sub(r"\([^)]*\)$", "", token)
+        member = re.sub(r"<[^>]+>$", "", member)
+        if member not in non_member_tokens:
+            claims.add(member)
+    return claims
 
 
 def split_parameter_types(parameters: str) -> set[str]:
@@ -1539,16 +1557,20 @@ def facade_documentation_violations(
         reference = markdown_section(document, "## Facade member reference")
         entries = facade_reference_entries(reference)
         signature_tokens = facade_signature_type_tokens(shipped, unshipped)
-        known_type_tokens = set().union(*signature_tokens.values())
-        known_type_tokens -= NAMESPACE_TOKENS
+        all_signature_tokens = set().union(*signature_tokens.values())
+        known_type_tokens = all_signature_tokens - NAMESPACE_TOKENS
         known_type_tokens -= EXCEPTION_TYPE_TOKENS
+        non_member_tokens = (
+            types | all_signature_tokens | NAMESPACE_TOKENS | EXCEPTION_TYPE_TOKENS
+        )
         for type_name in sorted(types):
             if type_name not in entries:
                 violations.append(
                     f"Facade member reference is missing public type {type_name}"
                 )
                 continue
-            tokens = entries[type_name]
+            entry_text = entries[type_name]
+            tokens = facade_entry_tokens(entry_text, type_name)
             allowed_types = signature_tokens.get(type_name, {type_name})
             for token in sorted(tokens & known_type_tokens):
                 if token not in allowed_types:
@@ -1556,7 +1578,8 @@ def facade_documentation_violations(
                         f"Facade member reference for {type_name} mentions {token} "
                         "outside its baseline signatures"
                     )
-            for member_name in sorted(members.get(type_name, set())):
+            allowed_members = members.get(type_name, set())
+            for member_name in sorted(allowed_members):
                 if member_name == "constructors":
                     documented = "constructors" in tokens or "constructor" in tokens
                 else:
@@ -1564,6 +1587,14 @@ def facade_documentation_violations(
                 if not documented:
                     violations.append(
                         f"Facade member reference is missing {type_name}.{member_name}"
+                    )
+            for claim in sorted(
+                documented_member_claims(entry_text, non_member_tokens)
+            ):
+                if claim not in allowed_members:
+                    violations.append(
+                        f"Facade member reference for {type_name} documents "
+                        f"unknown member {claim}"
                     )
 
     documented_references = re.findall(
@@ -1582,7 +1613,11 @@ def facade_documentation_violations(
     return sorted(set(violations))
 
 
-def sample_source_violations(source: str, facade_types: set[str]) -> list[str]:
+def sample_source_violations(
+    source: str,
+    facade_types: set[str],
+    global_root_import: bool = False,
+) -> list[str]:
     """Report sample source that leaves the public root NovaSharp facade."""
     violations: list[str] = []
     if IMPLEMENTATION_NAMESPACE_PATTERN.search(source):
@@ -1598,7 +1633,8 @@ def sample_source_violations(source: str, facade_types: set[str]) -> list[str]:
         )
         matches = list(reference_pattern.finditer(source))
         if matches and not (
-            ROOT_NAMESPACE_IMPORT_PATTERN.search(source)
+            global_root_import
+            or ROOT_NAMESPACE_IMPORT_PATTERN.search(source)
             or ROOT_NAMESPACE_DECLARATION_PATTERN.search(source)
         ):
             if any(match.group("qualifier") is None for match in matches):
@@ -1606,6 +1642,25 @@ def sample_source_violations(source: str, facade_types: set[str]) -> list[str]:
                     "sample uses facade types without the root NovaSharp namespace"
                 )
     return violations
+
+
+def sample_project_source_files(project: Path) -> list[Path]:
+    files = [
+        path
+        for path in sorted(project.parent.rglob("*.cs"))
+        if not {".godot", "bin", "obj"} & set(path.parts)
+    ]
+    shared = SAMPLES_ROOT / "NovaSharp.HostSamples" / "HostConformance.cs"
+    if project.parent != shared.parent and shared.is_file():
+        files.append(shared)
+    return files
+
+
+def sample_project_has_global_root_import(project: Path) -> bool:
+    return any(
+        GLOBAL_ROOT_NAMESPACE_USING_PATTERN.search(path.read_text(encoding="utf-8"))
+        for path in sample_project_source_files(project)
+    )
 
 
 INTERNALS_VISIBLE_TO_PATTERNS = (
@@ -1622,16 +1677,22 @@ def declared_internals_visible_to(text: str) -> set[str]:
     return assemblies
 
 
-def internals_visible_to() -> set[str]:
+def internals_visible_to(root: Path = REPO_ROOT) -> set[str]:
     assemblies: set[str] = set()
     candidates = [
-        REPO_ROOT / "Directory.Build.props",
-        REPO_ROOT / "Directory.Build.targets",
+        root / "Directory.Build.props",
+        root / "Directory.Build.targets",
     ]
-    candidates.extend(sorted((REPO_ROOT / "src").glob("*/*/*.csproj")))
-    candidates.extend(
-        sorted((REPO_ROOT / "src").glob("*/*/Properties/AssemblyInfo.cs"))
-    )
+    runtime_root = root / "src" / "runtime"
+    if runtime_root.is_dir():
+        skip_dirs = {"bin", "obj", "packages", ".godot"}
+        for directory, subdirectories, files in os.walk(runtime_root):
+            subdirectories[:] = [
+                name for name in subdirectories if name not in skip_dirs
+            ]
+            for name in files:
+                if name.endswith(".cs") or name.endswith(".csproj"):
+                    candidates.append(Path(directory) / name)
     for path in candidates:
         if path.is_file():
             assemblies.update(
@@ -1756,12 +1817,12 @@ class FacadeContractTests(unittest.TestCase):
         )
         stale_run = (
             "## Facade map\n\n- `LuaProbe`\n\n"
-            "## Facade member reference\n\n"
-            "- `LuaProbe` — `LuaProbe.Run`.\n"
+            "## Facade member reference\n\n- `LuaProbe` — `Run`.\n"
         )
         violations = facade_documentation_violations(shipped, both_removed, stale_run)
         self.assertIn(
-            "Host API document references unknown member LuaProbe.Run", violations
+            "Facade member reference for LuaProbe documents unknown member Run",
+            violations,
         )
 
     def test_documentation_control_reports_stale_signature_type_claims(self) -> None:
@@ -1789,18 +1850,25 @@ class FacadeContractTests(unittest.TestCase):
 
     def test_dotnet_and_godot_samples_use_only_the_public_root_namespace(self) -> None:
         facade_types, _ = load_facade_baseline()
-        files = [
-            path
-            for path in sorted(SAMPLES_ROOT.rglob("*.cs"))
-            if not {".godot", "bin", "obj"} & set(path.parts)
-        ]
-        self.assertTrue(files)
-        for path in files:
-            with self.subTest(path=path.relative_to(REPO_ROOT).as_posix()):
-                source = path.read_text(encoding="utf-8")
-                self.assertEqual(
-                    [], sample_source_violations(source, facade_types), source
-                )
+        projects = sorted(SAMPLES_ROOT.glob("*/*.csproj"))
+        self.assertTrue(projects)
+        for project in projects:
+            files = sample_project_source_files(project)
+            self.assertTrue(files)
+            global_root_import = sample_project_has_global_root_import(project)
+            for path in files:
+                with self.subTest(
+                    project=project.relative_to(REPO_ROOT).as_posix(),
+                    path=path.relative_to(REPO_ROOT).as_posix(),
+                ):
+                    source = path.read_text(encoding="utf-8")
+                    self.assertEqual(
+                        [],
+                        sample_source_violations(
+                            source, facade_types, global_root_import
+                        ),
+                        source,
+                    )
 
     def test_sample_namespace_control_rejects_implementation_and_missing_root(self) -> None:
         facade_types = {"LuaProbe", "LuaVersion"}
@@ -1850,6 +1918,22 @@ class FacadeContractTests(unittest.TestCase):
                 facade_types,
             ),
         )
+        self.assertEqual(
+            [],
+            sample_source_violations(
+                "using System;\ninternal static class Probe { LuaProbe Value; }\n",
+                facade_types,
+                global_root_import=True,
+            ),
+        )
+        self.assertEqual(
+            [],
+            sample_source_violations(
+                "global using NovaSharp;\n"
+                "internal static class Probe { LuaProbe Value; }\n",
+                facade_types,
+            ),
+        )
         self.assertIn(
             "sample uses facade types without the root NovaSharp namespace",
             sample_source_violations(
@@ -1880,6 +1964,23 @@ class FacadeContractTests(unittest.TestCase):
             '<ItemGroup><InternalsVisibleTo Include="ProjectFriend" /></ItemGroup>\n'
         )
         self.assertEqual({"AssemblyAttributeFriend", "ProjectFriend"}, declared)
+        with tempfile.TemporaryDirectory(prefix="novasharp-facade-friends-") as directory:
+            root = Path(directory)
+            source_dir = root / "src" / "runtime" / "Probe" / "Nested"
+            source_dir.mkdir(parents=True)
+            (source_dir / "Friends.cs").write_text(
+                '[assembly: InternalsVisibleTo("NestedSourceFriend")]\n',
+                encoding="utf-8",
+            )
+            (root / "src" / "runtime" / "Probe" / "Probe.csproj").write_text(
+                "<Project><ItemGroup>"
+                '<InternalsVisibleTo Include="ProjectFriend" />'
+                "</ItemGroup></Project>\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                {"NestedSourceFriend", "ProjectFriend"}, internals_visible_to(root)
+            )
 
 
 if __name__ == "__main__":

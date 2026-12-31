@@ -20,10 +20,11 @@ the .NET/Godot host samples.
   drift, when a declared member is missing from its type's own reference entry
   (including constructors, indexers, operators, and removal records), when a
   documented `Type.Member` reference is not in the baseline, when a reference
-  entry names a signature type outside that type's baseline signatures, when a
-  .NET/shared/Godot sample uses an implementation namespace or omits the root
-  `NovaSharp` qualification, or when a sample assembly becomes an internals
-  friend through source attributes or project items.
+  entry names a removed member or a signature type outside that type's baseline
+  signatures, when a .NET/shared/Godot sample uses an implementation namespace
+  or omits the root `NovaSharp` qualification (accounting for project-level
+  global imports), or when a sample assembly becomes an internals friend through
+  any runtime source attribute or project item.
 - Documented the gate in the Host API, build-gates guide, and quality scripts
   README. No public member was removed and no legacy alias or obsolete public
   member remains; every baseline member is now documented.
