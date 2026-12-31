@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798739742922,
+  "lastUpdate": 1798745138793,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -19762,6 +19762,48 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarks.ExecuteScenario(ScenarioName: \"TableMutation\")",
             "value": 5.846,
+            "unit": "μs",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "7c3397d2491024be169ff8b70319dba8bb89281c",
+          "message": "fix: make benchmark result serialization deterministic (#535)\n\n## Summary\n\nFollow-up to #534 for the remaining red `Instruction Count` failure on\n`main` (`df9511c4`).\n\n- Root cause: dispatch run `53011655407` failed the same-run A/B native\ngate for `EightQueens` (`+1.2472%` vs `1.0000%`). Uploaded profile data\nshowed native counts are bimodal by ~`0.52%–0.61%` across repeated runs\nof the same binary: the JIT conditionally compiles four\n`ConcurrentDictionary` growth/lock helpers from `System.Text.Json`'s\nreflection metadata cache (`ReflectionEmitCachingMemberAccessor`). All\nfour baseline runs landed in the low mode and the candidate landed in\nthe high mode, so the `#531` delta (`~0.73%`) plus the mode switch\n(`~0.52%`) exceeded 1%.\n- Switched `WallstopStudios.NovaSharp.PerfScenarios` result\nserialization from reflection-based `JsonSerializer.Serialize` to a\nsource-generated `ScenarioJsonContext` with camelCase naming. This\nremoves the reflection metadata-cache JIT path from the benchmark\nprocess.\n- The result JSON is byte-for-byte identical modulo timing values, and\n`--print-workload-hash` is unchanged (`B329D018...` for `ExecIncr`,\n`3BE2203B...` for `EightQueens`), so output digests and workload\nprovenance remain compatible.\n- Updated `docs/performance/noise-floor.md`,\n`scripts/benchmarks/README.md`, and\n`progress/session-358-deterministic-perf-json.md`.\n\n## Testing\n\n- `./scripts/build/quick.sh --all` — full solution Release build passed\non Linux x64, 0 warnings, 0 errors.\n- `python3 scripts/benchmarks/performance-budget.py --self-test`,\n`instruction-deltas.py --self-test`, `check-allocation-budget.py\n--self-test`, `count-instructions.py --self-test`, `ab-arms.py\n--self-test` — all passed.\n- Local pinned-runtime `ExecIncr` profiles of the updated runner: native\n`1,408,040,059` and `1,408,037,903` (`0.00015%` difference), with no\n`ReflectionEmitCachingMemberAccessor`/`ConcurrentDictionary` growth JIT\ncompilation.\n- Local pinned-runtime `EightQueens` profile: native `1,543,008,971` and\nquiet `7,407,704`, both below the old-runner baseline/candidate values;\nnormalized result JSON identical and workload hash unchanged.\n- `bash ./scripts/dev/pre-commit.sh` — passed via the commit hook.\n- Lua reference comparison: not applicable (no Lua runtime or fixture\nbehavior changed).\n\n## Analyzer Coverage\n\n- [x] Ran `./scripts/build/quick.sh --all` (full solution Release\nbuild).\n- Additional commands:\n  - `python3 scripts/benchmarks/*.py --self-test` — all passed.\n- Profile determinism checks recorded in\n`progress/session-358-deterministic-perf-json.md`.\n\n## Checklist\n\n- [x] Updated relevant docs (`docs/performance/noise-floor.md`,\n`scripts/benchmarks/README.md`).\n- [x] Updated `scripts/benchmarks/README.md` alongside the benchmark\nhelper changes.\n- [x] Listed exact local verification commands and results.\n- [ ] PR CI is green, or any failing/pending check is named with current\ndiagnosis.\n- [ ] Benchmark comparison/Lua comparison PR comments reviewed when\nthose workflows ran.",
+          "timestamp": "2026-12-31T11:20:07-08:00",
+          "tree_id": "c3f34a04aa6f6b0725a16e076afce2198dcdcf45",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/7c3397d2491024be169ff8b70319dba8bb89281c"
+        },
+        "date": 1798745138404,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarks.ExecuteScenario(ScenarioName: \"CoroutinePipeline\")",
+            "value": 284.814,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarks.ExecuteScenario(ScenarioName: \"NumericLoops\")",
+            "value": 188.131,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarks.ExecuteScenario(ScenarioName: \"TableMutation\")",
+            "value": 3.432,
             "unit": "μs",
             "extra": ""
           }
