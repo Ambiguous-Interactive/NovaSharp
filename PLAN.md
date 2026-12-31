@@ -8,12 +8,6 @@ finish it, and replace it rather than accumulating status here.
 
 ## Now
 
-1. Finish the facade API contract exposed by the host samples: compare
-   [`PublicAPI.Shipped.txt`](src/runtime/WallstopStudios.NovaSharp.Interpreter/PublicAPI.Shipped.txt),
-   `PublicAPI.Unshipped.txt`, and [Host API](docs/HostApi.md), remove or
-   document orphaned members, and keep the .NET and Godot samples on the public
-   root namespace. Exit: the baseline, docs, and samples agree with no legacy
-   alias or unrecorded member.
 1. Fix weak-table collection semantics ([#415](https://github.com/Ambiguous-Interactive/NovaSharp/issues/415))
    across Lua 5.1–5.5. Exit: weak keys/values do not retain collected objects
    and differential fixtures pass against the matching reference interpreters.

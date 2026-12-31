@@ -1308,5 +1308,1093 @@ internal static class Probe
             self.assertEqual(0, passed.returncode, passed.stdout + passed.stderr)
 
 
+FACADE_API_ROOT = (
+    REPO_ROOT / "src" / "runtime" / "WallstopStudios.NovaSharp.Interpreter"
+)
+HOST_API_DOC = REPO_ROOT / "docs" / "HostApi.md"
+SAMPLES_ROOT = REPO_ROOT / "src" / "samples"
+IMPLEMENTATION_NAMESPACE_PATTERN = re.compile(
+    r"\b(?:WallstopStudios\.)?NovaSharp\.(?:Interpreter|RemoteDebugger|"
+    r"VsCodeDebugger|Interop\.Generator|Analyzers|Cli)\b"
+)
+ROOT_NAMESPACE_IMPORT_PATTERN = re.compile(
+    r"(?m)^\s*(?:global\s+)?using\s+(?:global::)?NovaSharp\s*;"
+)
+ROOT_NAMESPACE_ALIAS_PATTERN = re.compile(
+    r"(?m)^\s*(?:global\s+)?using\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*"
+    r"(?:global::)?NovaSharp\s*;"
+)
+GLOBAL_ROOT_NAMESPACE_USING_PATTERN = re.compile(
+    r"(?m)^\s*global\s+using\s+(?:global::)?NovaSharp\s*;"
+)
+GLOBAL_ROOT_NAMESPACE_ALIAS_PATTERN = re.compile(
+    r"(?m)^\s*global\s+using\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*"
+    r"(?:global::)?NovaSharp\s*;"
+)
+ROOT_NAMESPACE_DECLARATION_PATTERN = re.compile(
+    r"(?m)^\s*namespace\s+NovaSharp(?:\s*[.;{]|\s*$)"
+)
+SPECIAL_MEMBER_LABEL_ALIASES = {
+    "constructor": "constructors",
+    "constructors": "constructors",
+    "indexer": "indexers",
+    "indexers": "indexers",
+    "operator": "operators",
+    "operators": "operators",
+    "implicit": "implicit",
+    "explicit": "explicit",
+}
+QUALIFIED_MEMBER_REFERENCE_PATTERN = re.compile(
+    r"\b((?:Lua|ILua)[A-Za-z0-9_]*)(?:<T>)?\.[A-Za-z_][A-Za-z0-9_]*"
+)
+EXCEPTION_TYPE_TOKENS = {
+    "Exception",
+    "LuaException",
+    "LuaRuntimeException",
+    "LuaSandboxException",
+    "LuaSyntaxException",
+}
+NAMESPACE_TOKENS = {
+    "Collections",
+    "Generic",
+    "NovaSharp",
+    "Runtime",
+    "Serialization",
+    "System",
+    "Tasks",
+    "Threading",
+}
+
+
+def load_facade_baseline() -> tuple[set[str], dict[str, set[str]]]:
+    shipped = (FACADE_API_ROOT / "PublicAPI.Shipped.txt").read_text(encoding="utf-8")
+    unshipped = (FACADE_API_ROOT / "PublicAPI.Unshipped.txt").read_text(
+        encoding="utf-8"
+    )
+    return parse_facade_baseline(shipped, unshipped)
+
+
+def facade_baseline_declarations(shipped: str, unshipped: str) -> set[str]:
+    """Apply `*REMOVED*` records to the shipped declarations before parsing."""
+    active: set[str] = set()
+    for raw_line in shipped.splitlines():
+        line = raw_line.strip()
+        if line and not line.startswith("#"):
+            active.add(line)
+    for raw_line in unshipped.splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("*REMOVED*"):
+            active.discard(line[len("*REMOVED*") :].strip())
+        else:
+            active.add(line)
+    return active
+
+
+def parse_facade_baseline(shipped: str, unshipped: str) -> tuple[set[str], dict[str, set[str]]]:
+    """Parse active PublicAPI declarations into facade types and member labels."""
+    types: set[str] = set()
+    members: dict[str, set[str]] = {}
+    for line in sorted(facade_baseline_declarations(shipped, unshipped)):
+        declaration = re.sub(r"^(?:static|override|virtual|abstract)\s+", "", line)
+        match = re.match(r"NovaSharp\.([A-Za-z0-9_]+)(?:<T>)?(.*)$", declaration)
+        if not match:
+            raise AssertionError("Unrecognized public API line: " + line)
+        type_name, rest = match.groups()
+        types.add(type_name)
+        member_labels = members.setdefault(type_name, set())
+        if not rest.startswith("."):
+            continue
+        if rest.startswith(".this["):
+            member_labels.add("indexers")
+            continue
+        if rest.startswith(".operator") or rest.startswith(".op_"):
+            member_labels.add("operators")
+            continue
+        if rest.startswith(".implicit operator"):
+            member_labels.add("implicit")
+            continue
+        if rest.startswith(".explicit operator"):
+            member_labels.add("explicit")
+            continue
+        member_match = re.match(r"\.([A-Za-z_][A-Za-z0-9_]*)", rest)
+        if not member_match:
+            continue
+        member_name = member_match.group(1)
+        if member_name in {"get", "set"}:
+            continue
+        if member_name == type_name:
+            member_labels.add("constructors")
+            continue
+        member_labels.add(member_name)
+    return types, members
+
+
+def facade_reference_entries(reference: str) -> dict[str, str]:
+    """Map each type's reference bullet to the text documented inside it."""
+    entries: dict[str, str] = {}
+    current_type: str | None = None
+    current_lines: list[str] = []
+
+    def flush() -> None:
+        if current_type is not None:
+            entries[current_type] = "\n".join(current_lines)
+
+    for line in reference.splitlines():
+        if line.startswith("#"):
+            flush()
+            current_type = None
+            current_lines = []
+            continue
+        if line.startswith("- "):
+            flush()
+            current_type = None
+            current_lines = []
+            match = re.match(r"- `([^`]+)`", line)
+            if match:
+                current_type = match.group(1).removesuffix("<T>")
+                current_lines = [line]
+            continue
+        if current_type is not None:
+            current_lines.append(line)
+
+    flush()
+    return entries
+
+
+def facade_entry_tokens(text: str, type_name: str) -> set[str]:
+    """Tokenize an entry after dropping qualified references to other types."""
+
+    def keep_own_type(match: re.Match[str]) -> str:
+        return match.group(0) if match.group(1) == type_name else " "
+
+    cleaned = QUALIFIED_MEMBER_REFERENCE_PATTERN.sub(keep_own_type, text)
+    return set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", cleaned))
+
+
+def documented_member_claims(text: str, non_member_tokens: set[str]) -> set[str]:
+    """Extract bare backticked member-name claims from one reference entry."""
+    claims: set[str] = set()
+    for code in re.findall(r"`([^`]+)`", text):
+        token = code.strip()
+        if not re.fullmatch(r"[A-Z][A-Za-z0-9]*(?:<[^>]+>)?(?:\([^`]*\))?", token):
+            continue
+        member = re.sub(r"\([^)]*\)$", "", token)
+        member = re.sub(r"<[^>]+>$", "", member)
+        if member not in non_member_tokens:
+            claims.add(member)
+    return claims
+
+
+def documented_signature_type_claims(
+    text: str, allowed_members: set[str]
+) -> set[str]:
+    """Extract type names from backticked signatures and generic type mentions."""
+    claims: set[str] = set()
+    for code in re.findall(r"`([^`]+)`", text):
+        token = code.strip()
+        method_match = re.fullmatch(
+            r"([A-Z][A-Za-z0-9_]*)(?:<[^>]+>)?\((.*)\)", token
+        )
+        if method_match:
+            method_name, parameters = method_match.groups()
+            if method_name in allowed_members:
+                claims.update(split_parameter_types(parameters))
+            continue
+        generic_match = re.fullmatch(r"([A-Z][A-Za-z0-9_]*)<(.+)>", token)
+        if generic_match:
+            generic_name, arguments = generic_match.groups()
+            if generic_name not in allowed_members:
+                claims.add(generic_name)
+                claims.update(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", arguments))
+    return claims
+
+
+def split_parameter_types(parameters: str) -> set[str]:
+    parts: list[str] = []
+    depth = 0
+    current: list[str] = []
+    for character in parameters:
+        if character == "<":
+            depth += 1
+        elif character == ">":
+            depth = max(0, depth - 1)
+        if character == "," and depth == 0:
+            parts.append("".join(current))
+            current = []
+        else:
+            current.append(character)
+    if current:
+        parts.append("".join(current))
+
+    type_tokens: set[str] = set()
+    for part in parts:
+        parameter = part.strip()
+        if not parameter:
+            continue
+        parameter = parameter.split("=", 1)[0].strip()
+        for modifier in ("ref ", "out ", "in ", "params "):
+            if parameter.startswith(modifier):
+                parameter = parameter[len(modifier) :].strip()
+        parameter = re.sub(r"\s+[A-Za-z_][A-Za-z0-9_]*$", "", parameter)
+        type_tokens.update(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", parameter))
+    return type_tokens
+
+
+def facade_signature_type_tokens(shipped: str, unshipped: str) -> dict[str, set[str]]:
+    """Collect parameter and return type tokens declared for each facade type."""
+    tokens_by_type: dict[str, set[str]] = {}
+    for line in sorted(facade_baseline_declarations(shipped, unshipped)):
+        declaration = re.sub(r"^(?:static|override|virtual|abstract)\s+", "", line)
+        match = re.match(r"NovaSharp\.([A-Za-z0-9_]+)(?:<T>)?(.*)$", declaration)
+        if not match:
+            continue
+        type_name, rest = match.groups()
+        type_tokens = tokens_by_type.setdefault(type_name, {type_name})
+        signature_match = re.search(r"\((.*)\)\s*->", rest)
+        if signature_match:
+            type_tokens.update(split_parameter_types(signature_match.group(1)))
+        if "->" in rest:
+            return_type = rest.rsplit("->", 1)[1]
+            type_tokens.update(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", return_type))
+    return tokens_by_type
+
+
+def markdown_section(document: str, heading: str) -> str:
+    lines = document.splitlines()
+    try:
+        start = lines.index(heading)
+    except ValueError as error:
+        raise AssertionError(f"Missing markdown heading: {heading}") from error
+    end = len(lines)
+    for index in range(start + 1, len(lines)):
+        if lines[index].startswith("## "):
+            end = index
+            break
+    return "\n".join(lines[start + 1 : end])
+
+
+def facade_documentation_violations(
+    shipped: str, unshipped: str, document: str
+) -> list[str]:
+    """Compare the analyzer baseline with the human-readable Host API document."""
+    types, members = parse_facade_baseline(shipped, unshipped)
+    facade_map = markdown_section(document, "## Facade map")
+    documented_types = {
+        name.removesuffix("<T>")
+        for name in re.findall(r"`((?:Lua|ILua)[A-Za-z0-9_]*(?:<T>)?)`", facade_map)
+    }
+
+    violations: list[str] = []
+    for missing_type in sorted(types - documented_types):
+        violations.append(f"Facade map is missing public type {missing_type}")
+    for extra_type in sorted(documented_types - types):
+        violations.append(f"Facade map names unknown public type {extra_type}")
+
+    if "## Facade member reference" not in document:
+        violations.append("Host API document is missing the facade member reference")
+    else:
+        reference = markdown_section(document, "## Facade member reference")
+        entries = facade_reference_entries(reference)
+        for extra_type in sorted(set(entries) - types):
+            violations.append(
+                f"Facade member reference documents unknown type {extra_type}"
+            )
+        signature_tokens = facade_signature_type_tokens(shipped, unshipped)
+        all_signature_tokens = set().union(*signature_tokens.values())
+        known_type_tokens = all_signature_tokens - NAMESPACE_TOKENS
+        known_type_tokens -= EXCEPTION_TYPE_TOKENS
+        non_member_tokens = (
+            types | all_signature_tokens | NAMESPACE_TOKENS | EXCEPTION_TYPE_TOKENS
+        )
+        for type_name in sorted(types):
+            if type_name not in entries:
+                violations.append(
+                    f"Facade member reference is missing public type {type_name}"
+                )
+                continue
+            entry_text = entries[type_name]
+            tokens = facade_entry_tokens(entry_text, type_name)
+            allowed_types = signature_tokens.get(type_name, {type_name})
+            for token in sorted(tokens & known_type_tokens):
+                if token not in allowed_types:
+                    violations.append(
+                        f"Facade member reference for {type_name} mentions {token} "
+                        "outside its baseline signatures"
+                    )
+            allowed_members = members.get(type_name, set())
+            for signature_type in sorted(
+                documented_signature_type_claims(entry_text, allowed_members)
+            ):
+                if signature_type not in allowed_types:
+                    violations.append(
+                        f"Facade member reference for {type_name} mentions "
+                        f"{signature_type} outside its baseline signatures"
+                    )
+            member_claims = documented_member_claims(entry_text, non_member_tokens)
+            for member_name in sorted(allowed_members):
+                if member_name == "constructors":
+                    documented = "constructors" in tokens or "constructor" in tokens
+                elif member_name == "indexers":
+                    documented = "indexers" in tokens or "indexer" in tokens
+                elif member_name == "operators":
+                    documented = "operators" in tokens or "operator" in tokens
+                elif member_name in {"implicit", "explicit"}:
+                    documented = member_name in tokens
+                else:
+                    documented = member_name in member_claims
+                if not documented:
+                    violations.append(
+                        f"Facade member reference is missing {type_name}.{member_name}"
+                    )
+            for claim in sorted(member_claims):
+                if claim not in allowed_members:
+                    violations.append(
+                        f"Facade member reference for {type_name} documents "
+                        f"unknown member {claim}"
+                    )
+            for alias, label in SPECIAL_MEMBER_LABEL_ALIASES.items():
+                if alias in tokens and label not in allowed_members:
+                    violations.append(
+                        f"Facade member reference for {type_name} documents "
+                        f"unknown member {label}"
+                    )
+
+    documented_references = re.findall(
+        r"\b((?:Lua|ILua)[A-Za-z0-9_]*)(?:<T>)?\.([A-Za-z_][A-Za-z0-9_]*)",
+        document,
+    )
+    for type_name, member_name in documented_references:
+        if type_name not in types:
+            violations.append(
+                f"Host API document references unknown type {type_name}.{member_name}"
+            )
+        elif member_name not in members.get(type_name, set()):
+            violations.append(
+                f"Host API document references unknown member {type_name}.{member_name}"
+            )
+    return sorted(set(violations))
+
+
+def strip_csharp_comments_and_strings(source: str) -> str:
+    """Blank C# comments/string text while keeping interpolation expressions."""
+    result: list[str] = []
+    index = 0
+    length = len(source)
+    state = "code"
+    interpolation_braces: list[int] = []
+    interpolation_return_states: list[str] = []
+
+    def blank(character: str) -> str:
+        return "\n" if character == "\n" else " "
+
+    def following(offset: int) -> str:
+        position = index + offset
+        return source[position] if position < length else ""
+
+    while index < length:
+        character = source[index]
+        if state == "code":
+            if interpolation_braces:
+                if character == "{":
+                    result.append("{")
+                    interpolation_braces[-1] += 1
+                    index += 1
+                    continue
+                if character == "}":
+                    interpolation_braces[-1] -= 1
+                    if interpolation_braces[-1] == 0:
+                        interpolation_braces.pop()
+                        state = interpolation_return_states.pop()
+                    result.append("}")
+                    index += 1
+                    continue
+            if character == "/" and following(1) == "/":
+                result.extend((" ", " "))
+                index += 2
+                state = "line"
+            elif character == "/" and following(1) == "*":
+                result.extend((" ", " "))
+                index += 2
+                state = "block"
+            elif source[index : index + 3] == '"""':
+                result.extend((" ", " ", " "))
+                index += 3
+                state = "raw"
+            elif character == "$" and source[index : index + 4] == '$"""':
+                result.extend((" ", " ", " ", " "))
+                index += 4
+                state = "interp_raw"
+            elif character == "$" and following(1) == "@" and following(2) == '"':
+                result.extend((" ", " ", " "))
+                index += 3
+                state = "interp_verbatim"
+            elif character == "@" and following(1) == "$" and following(2) == '"':
+                result.extend((" ", " ", " "))
+                index += 3
+                state = "interp_verbatim"
+            elif character == "$" and following(1) == '"':
+                result.extend((" ", " "))
+                index += 2
+                state = "interp_string"
+            elif character == "@" and following(1) == '"':
+                result.extend((" ", " "))
+                index += 2
+                state = "verbatim"
+            elif character == '"':
+                result.append(" ")
+                index += 1
+                state = "string"
+            elif character == "'":
+                result.append(" ")
+                index += 1
+                state = "char"
+            else:
+                result.append(character)
+                index += 1
+        elif state == "line":
+            result.append(blank(character))
+            index += 1
+            if character == "\n":
+                state = "code"
+        elif state == "block":
+            if character == "*" and following(1) == "/":
+                result.extend((" ", " "))
+                index += 2
+                state = "code"
+            else:
+                result.append(blank(character))
+                index += 1
+        elif state == "raw":
+            if source[index : index + 3] == '"""':
+                result.extend((" ", " ", " "))
+                index += 3
+                state = "code"
+            else:
+                result.append(blank(character))
+                index += 1
+        elif state == "string":
+            if character == "\\" and following(1):
+                result.extend((blank(character), blank(following(1))))
+                index += 2
+            elif character == '"':
+                result.append(" ")
+                index += 1
+                state = "code"
+            else:
+                result.append(blank(character))
+                index += 1
+        elif state == "verbatim":
+            if character == '"' and following(1) == '"':
+                result.extend((" ", " "))
+                index += 2
+            elif character == '"':
+                result.append(" ")
+                index += 1
+                state = "code"
+            else:
+                result.append(blank(character))
+                index += 1
+        elif state in ("interp_string", "interp_verbatim", "interp_raw"):
+            verbatim = state == "interp_verbatim"
+            raw = state == "interp_raw"
+            if raw and source[index : index + 3] == '"""':
+                result.extend((" ", " ", " "))
+                index += 3
+                state = "code"
+            elif not verbatim and not raw and character == "\\" and following(1):
+                result.extend((blank(character), blank(following(1))))
+                index += 2
+            elif character == "{" and following(1) == "{":
+                result.extend((" ", " "))
+                index += 2
+            elif character == "}" and following(1) == "}":
+                result.extend((" ", " "))
+                index += 2
+            elif character == "{":
+                result.append("{")
+                interpolation_braces.append(1)
+                interpolation_return_states.append(state)
+                index += 1
+                state = "code"
+            elif verbatim and character == '"' and following(1) == '"':
+                result.extend((" ", " "))
+                index += 2
+            elif not raw and character == '"':
+                result.append(" ")
+                index += 1
+                state = "code"
+            else:
+                result.append(blank(character))
+                index += 1
+        else:
+            if character == "\\" and following(1):
+                result.extend((blank(character), blank(following(1))))
+                index += 2
+            elif character == "'":
+                result.append(" ")
+                index += 1
+                state = "code"
+            else:
+                result.append(blank(character))
+                index += 1
+    return "".join(result)
+
+
+def sample_source_violations(
+    source: str,
+    facade_types: set[str],
+    global_root_import: bool = False,
+    global_root_aliases: set[str] | None = None,
+) -> list[str]:
+    """Report sample source that leaves the public root NovaSharp facade."""
+    code = strip_csharp_comments_and_strings(source)
+    violations: list[str] = []
+    namespace_aliases = dict(
+        re.findall(
+            r"(?m)^\s*(?:global\s+)?using\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*"
+            r"(?:global::)?([A-Za-z_][A-Za-z0-9_.]*)\s*;",
+            code,
+        )
+    )
+    for _ in range(len(namespace_aliases)):
+        changed = False
+        for alias, target in list(namespace_aliases.items()):
+            head, separator, remainder = target.partition(".")
+            if head in namespace_aliases and head != alias:
+                resolved = namespace_aliases[head] + (
+                    separator + remainder if separator else ""
+                )
+                if resolved != target:
+                    namespace_aliases[alias] = resolved
+                    changed = True
+        if not changed:
+            break
+    qualified_code = code
+    for alias, target in namespace_aliases.items():
+        qualified_code = re.sub(
+            rf"\b{re.escape(alias)}\b", target, qualified_code
+        )
+    if IMPLEMENTATION_NAMESPACE_PATTERN.search(qualified_code):
+        violations.append("sample references an implementation namespace")
+    if facade_types:
+        aliases = set(global_root_aliases or ())
+        aliases.update(ROOT_NAMESPACE_ALIAS_PATTERN.findall(code))
+        type_names = "|".join(
+            re.escape(type_name)
+            for type_name in sorted(facade_types, key=len, reverse=True)
+        )
+        qualified_roots = ["(?:global::)?NovaSharp"]
+        qualified_roots.extend(
+            re.escape(alias) for alias in sorted(aliases, key=len, reverse=True)
+        )
+        qualifier_pattern = "|".join(qualified_roots)
+        reference_pattern = re.compile(
+            rf"(?<![A-Za-z0-9_.:])(?P<qualifier>(?:{qualifier_pattern})\.)?"
+            rf"(?:{type_names})\b"
+        )
+        matches = list(reference_pattern.finditer(code))
+        if matches and not (
+            global_root_import
+            or ROOT_NAMESPACE_IMPORT_PATTERN.search(code)
+            or ROOT_NAMESPACE_DECLARATION_PATTERN.search(code)
+        ):
+            if any(match.group("qualifier") is None for match in matches):
+                violations.append(
+                    "sample uses facade types without the root NovaSharp namespace"
+                )
+    return violations
+
+
+def sample_project_source_files(project: Path) -> list[Path]:
+    files = [
+        path
+        for path in sorted(project.parent.rglob("*.cs"))
+        if not {".godot", "bin", "obj"} & set(path.parts)
+    ]
+    shared = SAMPLES_ROOT / "NovaSharp.HostSamples" / "HostConformance.cs"
+    if project.parent != shared.parent and shared.is_file():
+        files.append(shared)
+    return files
+
+
+def sample_project_has_global_root_import(project: Path) -> bool:
+    return any(
+        GLOBAL_ROOT_NAMESPACE_USING_PATTERN.search(
+            strip_csharp_comments_and_strings(path.read_text(encoding="utf-8"))
+        )
+        for path in sample_project_source_files(project)
+    )
+
+
+def sample_project_global_root_aliases(project: Path) -> set[str]:
+    aliases: set[str] = set()
+    for path in sample_project_source_files(project):
+        aliases.update(
+            GLOBAL_ROOT_NAMESPACE_ALIAS_PATTERN.findall(
+                strip_csharp_comments_and_strings(path.read_text(encoding="utf-8"))
+            )
+        )
+    return aliases
+
+
+INTERNALS_VISIBLE_TO_PATTERNS = (
+    re.compile(
+        r'\[assembly:\s*(?:global::)?(?:[A-Za-z_][A-Za-z0-9_]*\.)*'
+        r'InternalsVisibleTo(?:Attribute)?\s*\(\s*"([^"]+)"\s*\)\s*\]'
+    ),
+    re.compile(r'<InternalsVisibleTo\b[^>]*\bInclude\s*=\s*"([^"]+)"'),
+    re.compile(r"<InternalsVisibleTo\b[^>]*\bInclude\s*=\s*'([^']+)'"),
+    re.compile(r"<InternalsVisibleTo>\s*([^<]+?)\s*</InternalsVisibleTo>"),
+)
+
+
+def declared_internals_visible_to(text: str) -> set[str]:
+    assemblies: set[str] = set()
+    for pattern in INTERNALS_VISIBLE_TO_PATTERNS:
+        for value in pattern.findall(text):
+            assemblies.add(value.split(",", 1)[0].strip())
+    return assemblies
+
+
+def internals_visible_to(root: Path = REPO_ROOT) -> set[str]:
+    assemblies: set[str] = set()
+    candidates = [
+        root / "Directory.Build.props",
+        root / "Directory.Build.targets",
+    ]
+    runtime_root = root / "src" / "runtime"
+    if runtime_root.is_dir():
+        skip_dirs = {"bin", "obj", "packages", ".godot"}
+        for directory, subdirectories, files in os.walk(runtime_root):
+            subdirectories[:] = [
+                name for name in subdirectories if name not in skip_dirs
+            ]
+            for name in files:
+                if name.endswith(".cs") or name.endswith(".csproj"):
+                    candidates.append(Path(directory) / name)
+    for path in candidates:
+        if path.is_file():
+            assemblies.update(
+                declared_internals_visible_to(path.read_text(encoding="utf-8"))
+            )
+    return assemblies
+
+
+def sample_project_assembly_names() -> set[str]:
+    names: set[str] = set()
+    for project in sorted(SAMPLES_ROOT.glob("*/*.csproj")):
+        match = re.search(
+            r"<AssemblyName>\s*([^<]+?)\s*</AssemblyName>",
+            project.read_text(encoding="utf-8"),
+        )
+        names.add(match.group(1) if match else project.stem)
+    return names
+
+
+class FacadeContractTests(unittest.TestCase):
+    def test_baseline_types_and_members_are_documented_in_host_api(self) -> None:
+        shipped = (FACADE_API_ROOT / "PublicAPI.Shipped.txt").read_text(encoding="utf-8")
+        unshipped = (FACADE_API_ROOT / "PublicAPI.Unshipped.txt").read_text(
+            encoding="utf-8"
+        )
+        document = HOST_API_DOC.read_text(encoding="utf-8")
+        self.assertEqual(
+            [], facade_documentation_violations(shipped, unshipped, document)
+        )
+
+    def test_documentation_control_reports_missing_and_stale_members(self) -> None:
+        shipped = "NovaSharp.LuaProbe\nstatic NovaSharp.LuaProbe.Run() -> void\n"
+        document = (
+            "## Facade map\n\n- `LuaProbe`\n\n"
+            "## Facade member reference\n\n- `LuaProbe` — `Run` and `LuaProbe.Missing`.\n"
+        )
+        violations = facade_documentation_violations(shipped, "", document)
+        self.assertEqual(
+            ["Host API document references unknown member LuaProbe.Missing"], violations
+        )
+
+        missing = (
+            "## Facade map\n\n- `LuaOther`\n\n"
+            "## Facade member reference\n\n- `LuaOther` — `Go`.\n"
+        )
+        violations = facade_documentation_violations(shipped, "", missing)
+        self.assertIn("Facade map is missing public type LuaProbe", violations)
+        self.assertIn("Facade map names unknown public type LuaOther", violations)
+        self.assertIn("Facade member reference is missing public type LuaProbe", violations)
+
+        missing_member = (
+            "## Facade map\n\n- `LuaProbe`\n\n"
+            "## Facade member reference\n\n- `LuaProbe` — `Other`.\n"
+        )
+        violations = facade_documentation_violations(shipped, "", missing_member)
+        self.assertIn("Facade member reference is missing LuaProbe.Run", violations)
+
+        extra_reference = (
+            "## Facade map\n\n- `LuaProbe`\n\n"
+            "## Facade member reference\n\n"
+            "- `LuaProbe` — `Run`.\n"
+            "- `LuaRemoved` — `Run`.\n"
+        )
+        violations = facade_documentation_violations(shipped, "", extra_reference)
+        self.assertIn(
+            "Facade member reference documents unknown type LuaRemoved", violations
+        )
+
+    def test_documentation_control_scopes_members_to_their_type(self) -> None:
+        shipped = (
+            "NovaSharp.LuaProbe\n"
+            "static NovaSharp.LuaProbe.Run() -> void\n"
+            "NovaSharp.LuaOther\n"
+            "static NovaSharp.LuaOther.Run() -> void\n"
+            "static NovaSharp.LuaOther.Go() -> void\n"
+        )
+        document = (
+            "## Facade map\n\n- `LuaProbe` and `LuaOther`\n\n"
+            "## Facade member reference\n\n"
+            "- `LuaProbe` — see `LuaOther.Run`.\n"
+            "- `LuaOther` — `Run` and `Go`.\n"
+        )
+        violations = facade_documentation_violations(shipped, "", document)
+        self.assertIn("Facade member reference is missing LuaProbe.Run", violations)
+        self.assertNotIn("Facade member reference is missing LuaOther.Run", violations)
+
+    def test_documentation_control_covers_special_members_and_removals(self) -> None:
+        special_shipped = (
+            "NovaSharp.LuaProbe\n"
+            "NovaSharp.LuaProbe.LuaProbe() -> void\n"
+            "NovaSharp.LuaProbe.this[int key].get -> int\n"
+            "static NovaSharp.LuaProbe.operator ==("
+            "NovaSharp.LuaProbe left, NovaSharp.LuaProbe right) -> bool\n"
+        )
+        incomplete = (
+            "## Facade map\n\n- `LuaProbe`\n\n"
+            "## Facade member reference\n\n- `LuaProbe` — `Run`.\n"
+        )
+        violations = facade_documentation_violations(special_shipped, "", incomplete)
+        self.assertIn(
+            "Facade member reference is missing LuaProbe.constructors", violations
+        )
+        self.assertIn(
+            "Facade member reference is missing LuaProbe.indexers", violations
+        )
+        self.assertIn(
+            "Facade member reference is missing LuaProbe.operators", violations
+        )
+        complete = (
+            "## Facade map\n\n- `LuaProbe`\n\n"
+            "## Facade member reference\n\n"
+            "- `LuaProbe` — constructor, indexers, and operators.\n"
+        )
+        self.assertEqual(
+            [], facade_documentation_violations(special_shipped, "", complete)
+        )
+
+        shipped = (
+            "NovaSharp.LuaProbe\n"
+            "static NovaSharp.LuaProbe.Run() -> void\n"
+            "static NovaSharp.LuaProbe.Run(int value) -> void\n"
+        )
+        one_removed = "*REMOVED*static NovaSharp.LuaProbe.Run() -> void\n"
+        no_run = (
+            "## Facade map\n\n- `LuaProbe`\n\n"
+            "## Facade member reference\n\n- `LuaProbe` — `Other`.\n"
+        )
+        violations = facade_documentation_violations(shipped, one_removed, no_run)
+        self.assertIn("Facade member reference is missing LuaProbe.Run", violations)
+
+        both_removed = one_removed + (
+            "*REMOVED*static NovaSharp.LuaProbe.Run(int value) -> void\n"
+        )
+        stale_run = (
+            "## Facade map\n\n- `LuaProbe`\n\n"
+            "## Facade member reference\n\n- `LuaProbe` — `Run`.\n"
+        )
+        violations = facade_documentation_violations(shipped, both_removed, stale_run)
+        self.assertIn(
+            "Facade member reference for LuaProbe documents unknown member Run",
+            violations,
+        )
+
+        removed_indexer = "*REMOVED*NovaSharp.LuaProbe.this[int key].get -> int\n"
+        stale_indexers = (
+            "## Facade map\n\n- `LuaProbe`\n\n"
+            "## Facade member reference\n\n"
+            "- `LuaProbe` — constructors, indexers, and operators.\n"
+        )
+        violations = facade_documentation_violations(
+            special_shipped, removed_indexer, stale_indexers
+        )
+        self.assertIn(
+            "Facade member reference for LuaProbe documents unknown member indexers",
+            violations,
+        )
+
+    def test_documentation_control_reports_stale_signature_type_claims(self) -> None:
+        shipped = (
+            "NovaSharp.LuaProbe\n"
+            "static NovaSharp.LuaProbe.Run(NovaSharp.LuaValue arg0) -> void\n"
+            "NovaSharp.LuaOther\n"
+            "static NovaSharp.LuaOther.Run("
+            "System.ReadOnlySpan<NovaSharp.LuaValue> args) -> void\n"
+        )
+        document = (
+            "## Facade map\n\n- `LuaProbe` and `LuaOther`\n\n"
+            "## Facade member reference\n\n"
+            "- `LuaProbe` — `Run` and `ReadOnlySpan<LuaValue>`.\n"
+            "- `LuaOther` — `Run` and `ReadOnlySpan<LuaValue>`.\n"
+        )
+        violations = facade_documentation_violations(shipped, "", document)
+        self.assertEqual(
+            [
+                "Facade member reference for LuaProbe mentions ReadOnlySpan "
+                "outside its baseline signatures"
+            ],
+            violations,
+        )
+
+        unknown_signature_shipped = (
+            "NovaSharp.LuaProbe\n"
+            "static NovaSharp.LuaProbe.Run(int value) -> void\n"
+        )
+        unknown_signature_document = (
+            "## Facade map\n\n- `LuaProbe`\n\n"
+            "## Facade member reference\n\n"
+            "- `LuaProbe` — `Run` (`Run(ReadOnlyMemory<int>)`).\n"
+        )
+        violations = facade_documentation_violations(
+            unknown_signature_shipped, "", unknown_signature_document
+        )
+        self.assertIn(
+            "Facade member reference for LuaProbe mentions ReadOnlyMemory "
+            "outside its baseline signatures",
+            violations,
+        )
+
+    def test_dotnet_and_godot_samples_use_only_the_public_root_namespace(self) -> None:
+        facade_types, _ = load_facade_baseline()
+        projects = sorted(SAMPLES_ROOT.glob("*/*.csproj"))
+        self.assertTrue(projects)
+        for project in projects:
+            files = sample_project_source_files(project)
+            self.assertTrue(files)
+            global_root_import = sample_project_has_global_root_import(project)
+            global_aliases = sample_project_global_root_aliases(project)
+            for path in files:
+                with self.subTest(
+                    project=project.relative_to(REPO_ROOT).as_posix(),
+                    path=path.relative_to(REPO_ROOT).as_posix(),
+                ):
+                    source = path.read_text(encoding="utf-8")
+                    self.assertEqual(
+                        [],
+                        sample_source_violations(
+                            source,
+                            facade_types,
+                            global_root_import,
+                            global_aliases,
+                        ),
+                        source,
+                    )
+
+    def test_sample_namespace_control_rejects_implementation_and_missing_root(self) -> None:
+        facade_types = {"LuaProbe", "LuaVersion"}
+        self.assertIn(
+            "sample references an implementation namespace",
+            sample_source_violations(
+                "using WallstopStudios.NovaSharp.Interpreter;\n"
+                "using NovaSharp;\n"
+                "internal static class Probe { LuaProbe Value; }\n",
+                facade_types,
+            ),
+        )
+        self.assertIn(
+            "sample uses facade types without the root NovaSharp namespace",
+            sample_source_violations(
+                "using System;\ninternal static class Probe { LuaVersion Value; }\n",
+                facade_types,
+            ),
+        )
+        self.assertEqual(
+            [],
+            sample_source_violations(
+                "using Facade = global::NovaSharp;\n"
+                "internal static class Probe { Facade.LuaProbe Value; }\n",
+                facade_types,
+            ),
+        )
+        self.assertEqual(
+            [],
+            sample_source_violations(
+                "internal static class Probe { global::NovaSharp.LuaProbe Value; }\n",
+                facade_types,
+            ),
+        )
+        self.assertEqual(
+            [],
+            sample_source_violations(
+                "internal static class Probe { NovaSharp.LuaVersion Value; }\n",
+                facade_types,
+            ),
+        )
+        self.assertEqual(
+            [],
+            sample_source_violations(
+                "namespace NovaSharp;\n"
+                "internal static class Probe { LuaProbe Value; }\n",
+                facade_types,
+            ),
+        )
+        self.assertEqual(
+            [],
+            sample_source_violations(
+                "namespace NovaSharp\n{\n"
+                "internal static class Probe { LuaProbe Value; }\n"
+                "}\n",
+                facade_types,
+            ),
+        )
+        self.assertEqual(
+            [],
+            sample_source_violations(
+                "using System;\ninternal static class Probe { LuaProbe Value; }\n",
+                facade_types,
+                global_root_import=True,
+            ),
+        )
+        self.assertEqual(
+            [],
+            sample_source_violations(
+                "global using NovaSharp;\n"
+                "internal static class Probe { LuaProbe Value; }\n",
+                facade_types,
+            ),
+        )
+        self.assertEqual(
+            [],
+            sample_source_violations(
+                "// Do not use WallstopStudios.NovaSharp.Interpreter or LuaProbe.\n"
+                'internal static class Probe { string Value = "LuaProbe"; }\n',
+                facade_types,
+            ),
+        )
+        self.assertIn(
+            "sample references an implementation namespace",
+            sample_source_violations(
+                'internal static class Probe { string Value = '
+                '$"{WallstopStudios.NovaSharp.Interpreter.SomeType.Value}"; }\n',
+                facade_types,
+            ),
+        )
+        self.assertIn(
+            "sample references an implementation namespace",
+            sample_source_violations(
+                'internal static class Probe { string Value = '
+                '$"""{WallstopStudios.NovaSharp.Interpreter.SomeType.Value}"""; }\n',
+                facade_types,
+            ),
+        )
+        self.assertIn(
+            "sample references an implementation namespace",
+            sample_source_violations(
+                "using Core = WallstopStudios.NovaSharp;\n"
+                "internal static class Probe "
+                "{ object Value = typeof(Core.Interpreter.SomeType); }\n",
+                facade_types,
+            ),
+        )
+        self.assertEqual(
+            [],
+            sample_source_violations(
+                "internal static class Probe { Facade.LuaProbe Value; }\n",
+                facade_types,
+                global_root_aliases={"Facade"},
+            ),
+        )
+        self.assertIn(
+            "sample uses facade types without the root NovaSharp namespace",
+            sample_source_violations(
+                "using Facade = global::NovaSharp;\n"
+                "internal static class Probe { LuaProbe Value; }\n",
+                facade_types,
+            ),
+        )
+        self.assertIn(
+            "sample uses facade types without the root NovaSharp namespace",
+            sample_source_violations(
+                "internal static class Probe { LuaProbe Value; }\n",
+                facade_types,
+                global_root_aliases={"Facade"},
+            ),
+        )
+        self.assertIn(
+            "sample uses facade types without the root NovaSharp namespace",
+            sample_source_violations(
+                "internal static class Probe "
+                "{ global::NovaSharp.LuaProbe First; LuaVersion Second; }\n",
+                facade_types,
+            ),
+        )
+
+        baseline_types, _ = load_facade_baseline()
+        for type_name in sorted(baseline_types):
+            with self.subTest(type=type_name):
+                violations = sample_source_violations(
+                    "internal static class Probe { " + type_name + " Value; }",
+                    baseline_types,
+                )
+                self.assertIn(
+                    "sample uses facade types without the root NovaSharp namespace",
+                    violations,
+                )
+
+    def test_samples_are_not_friend_assemblies_of_the_runtime(self) -> None:
+        sample_names = sample_project_assembly_names()
+        self.assertTrue(sample_names)
+        self.assertEqual(set(), sample_names & internals_visible_to())
+        declared = declared_internals_visible_to(
+            '[assembly: InternalsVisibleTo("AssemblyAttributeFriend")]\n'
+            '[assembly: System.Runtime.CompilerServices.InternalsVisibleTo('
+            '"QualifiedFriend")]\n'
+            '[assembly: global::System.Runtime.CompilerServices.'
+            'InternalsVisibleToAttribute("AttributeSuffixFriend")]\n'
+            '[assembly: InternalsVisibleTo('
+            '"StrongNamedFriend, PublicKey=0024000004800000")]\n'
+            "<ItemGroup>"
+            '<InternalsVisibleTo Include="ProjectFriend" />'
+            "<InternalsVisibleTo Include='SingleQuoteFriend' />"
+            "</ItemGroup>\n"
+        )
+        self.assertEqual(
+            {
+                "AssemblyAttributeFriend",
+                "AttributeSuffixFriend",
+                "ProjectFriend",
+                "QualifiedFriend",
+                "SingleQuoteFriend",
+                "StrongNamedFriend",
+            },
+            declared,
+        )
+        with tempfile.TemporaryDirectory(prefix="novasharp-facade-friends-") as directory:
+            root = Path(directory)
+            source_dir = root / "src" / "runtime" / "Probe" / "Nested"
+            source_dir.mkdir(parents=True)
+            (source_dir / "Friends.cs").write_text(
+                '[assembly: InternalsVisibleTo("NestedSourceFriend")]\n',
+                encoding="utf-8",
+            )
+            (root / "src" / "runtime" / "Probe" / "Probe.csproj").write_text(
+                "<Project><ItemGroup>"
+                '<InternalsVisibleTo Include="ProjectFriend" />'
+                "</ItemGroup></Project>\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                {"NestedSourceFriend", "ProjectFriend"}, internals_visible_to(root)
+            )
+
+
 if __name__ == "__main__":
     unittest.main()

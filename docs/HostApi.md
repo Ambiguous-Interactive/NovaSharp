@@ -27,14 +27,20 @@ namespace; see [Host conformance](HostConformance.md).
 Do not generate public stubs, Lua language-server metadata, or reference docs
 from binding attributes or a private manifest. Generate them from the same
 facade baseline and only after the host samples that exercise the surface pass.
+`scripts/quality/test_build_gates.py` (`FacadeContractTests`) fails when a public
+facade type or member is missing from this document, when a documented reference
+is not in the baseline, when a type's reference names a signature type outside
+that type's baseline signatures, or when a host sample leaves the root
+`NovaSharp` namespace.
 
 ## Facade map
 
 The public surface is intentionally small and lives only in the root namespace:
 
 - **Engine and values:** `LuaEngine`, `LuaEngineOptions`, `LuaVersion`,
-  `LuaChunk`, `LuaTable`, `LuaValue`, `LuaKind`, `LuaFunction`, `LuaCoroutine`,
-  `LuaCoroutineState`, and `LuaContext`.
+  `LuaCoreModules`, `LuaChunk`, `LuaTable`, `LuaValue`, `LuaKind`,
+  `LuaFunction`, `LuaCoroutine`, `LuaCoroutineState`, `LuaContext`, and
+  `LuaCallback`.
 - **Host hooks and limits:** `ILuaScriptLoader`, `ILuaTimeProvider`,
   `ILuaRandomProvider`, `LuaSandboxOptions`, `LuaSandboxException`, and
   `LuaSandboxViolationKind`.
@@ -43,6 +49,118 @@ The public surface is intentionally small and lives only in the root namespace:
   `ILuaObject`, and `LuaObjectType<T>`.
 - **Errors and diagnostics:** `LuaException`, `LuaRuntimeException`,
   `LuaSyntaxException`, `LuaMemoryStatistics`, and `LuaMemoryTrimLevel`.
+
+## Facade member reference
+
+The baseline files are authoritative for exact signatures, defaults, and
+attributes. Every public type and member is named here so a host can review the
+contract without opening the inventory.
+
+### Engine and values
+
+- `LuaEngine` — `Create` (with default or supplied `LuaEngineOptions`),
+  `Globals`, `Run`, `RunAsync`, `Compile`, `Load`, `Call`, `CreateTable`,
+  `CreateCallback`, `CreateObject`, `CreateCoroutine`, `TrimMemory`,
+  `GetMemoryStatistics`, and `Dispose`. `Run`, `Compile`, `Load`, and `Call`
+  translate Lua failures into the facade exception hierarchy; callbacks
+  registered through `CreateCallback` translate escaping `LuaException`s when
+  Lua calls them. `RunAsync` checks cancellation and runs synchronously until a
+  host async suspension contract exists. `CreateTable` reserves sequence and hash capacity
+  up to 65,536 entries each. `CreateObject` binds an `[LuaObject]` instance as
+  generated userdata. `Dispose` closes script-opened files, flushes standard
+  and default output, leaves host streams open, and invalidates engine handles.
+- `LuaEngineOptions` — default and copy constructors, `Default`, `HardSandbox`,
+  `Version`, `Modules`, `Sandbox`, `Loader`, `Time`, `Random`, `Print`,
+  `StandardInput`, `StandardOutput`, `StandardError`, `EnableScriptCaching`,
+  and `ScriptCacheMaxEntries`. `HardSandbox` selects a restrictive module set and
+  sandbox preset.
+- `LuaVersion` — `Latest`, `Lua51`, `Lua52`, `Lua53`, `Lua54`, and `Lua55`;
+  `Latest` selects the newest supported mode.
+- `LuaCoreModules` — bit flags selecting registered standard libraries: `None`,
+  `GlobalConsts`, `TableIterators`, `Metatables`, `StringLib`, `LoadMethods`,
+  `Table`, `Basic`, `ErrorHandling`, `Math`, `Coroutine`, `Bit32`, `OsTime`,
+  `OsSystem`, `Io`, `Debug`, `Dynamic`, and `Json`.
+- `LuaChunk` — `Run` with no arguments, one to three `LuaValue` arguments, or a
+  `ReadOnlySpan<LuaValue>`, and `Dump` to a caller-owned stream.
+- `LuaTable` — string and integer indexers, `Get`, `Set`, `Remove`, `Length`,
+  `SetMetatable`, `TryGetNext`, and `ToValue`. `TryGetNext` advances a Lua
+  `next` traversal cursor without an iteration snapshot; `SetMetatable` is the
+  host-side operation and bypasses `__metatable` protection.
+- `LuaValue` — default constructor, `Nil`, `Kind`, `IsNil`, `IsNumber`,
+  `IsString`, `IsFunction`, `IsTable`, `AsBoolean`, `AsInteger`, `AsNumber`,
+  `AsString`, `AsTable`, `AsFunction`, `AsCoroutine`, `AsTuple`, `FromBoolean`,
+  `FromInteger`, `FromNumber`, `FromString`, implicit conversions from bool,
+  int, long, double, and string, `Read<T>`, `TryRead<T>`, `TryGetObject<T>`,
+  `Equals`, `GetHashCode`, `ToString`, and equality operators. `AsInteger`
+  accepts exactly representable numbers and negative zero. `Read<T>` and
+  `TryRead<T>` use the converter pipeline; `TryGetObject<T>` reads generated
+  userdata without reflection. `AsTuple` returns a copy of a Lua tuple's values.
+- `LuaKind` — `Nil`, `Boolean`, `Integer`, `Float`, `String`, `Function`,
+  `Table`, `Tuple`, `UserData`, and `Thread`. `Integer` and `Float` distinguish
+  Lua 5.3+ numeric subtypes.
+- `LuaFunction` — `Call` with no arguments, one to three arguments, or a
+  `ReadOnlySpan<LuaValue>`, and `ToValue`.
+- `LuaCoroutine` — `State`, `Resume` with no arguments, one to two arguments,
+  or a `ReadOnlySpan<LuaValue>`, `Close`, and `ToValue`.
+- `LuaCoroutineState` — `Unknown`, `Main`, `NotStarted`, `Suspended`,
+  `ForceSuspended`, `Running`, and `Dead`.
+- `LuaContext` — default constructor, `Engine`, `Equals`, `GetHashCode`, and
+  equality operators.
+- `LuaCallback` — the `Invoke(LuaContext, ReadOnlySpan<LuaValue>)` host callback
+  delegate registered through `LuaEngine.CreateCallback`.
+
+### Host hooks and limits
+
+- `ILuaScriptLoader` — `LoadFile`, `ResolveFileName`, and `ResolveModuleName`.
+  `LoadFile` returns Lua source as a string, precompiled bytes, or a stream.
+- `ILuaTimeProvider` — `GetUtcNow`.
+- `ILuaRandomProvider` — `SeedX`, `SeedY`, `NextInt64`, `NextLong`,
+  `NextInteger` (non-negative, bounded, and range overloads), `NextDouble`,
+  `SetSeed` (single-seed and 128-bit overloads), and `SetSeedFromSystemRandom`.
+- `LuaSandboxOptions` — default and copy constructors, `Unrestricted`,
+  `CreateModerate`, `CreateRestrictive`, `MaxInstructions`, `MaxCallStackDepth`,
+  `MaxMemoryBytes`, `MaxCoroutines`, `AllowBinaryChunks`, `HasInstructionLimit`,
+  `HasCallStackDepthLimit`, `HasMemoryLimit`, `HasCoroutineLimit`,
+  `HasModuleRestrictions`, `HasFunctionRestrictions`, `RestrictedModules`,
+  `RestrictedFunctions`, `RestrictModule`, `RestrictModules`, `AllowModule`,
+  `IsModuleRestricted`, `RestrictFunction`, `RestrictFunctions`, `AllowFunction`,
+  and `IsFunctionRestricted`. The two `Restricted*` collections are snapshots.
+- `LuaSandboxException` — constructors, `ViolationKind`, `ConfiguredLimit`,
+  `ActualValue`, `DeniedAccessName`, `IsLimitViolation`, and `IsAccessDenied`.
+- `LuaSandboxViolationKind` — `Unknown`, `InstructionLimitExceeded`,
+  `RecursionLimitExceeded`, `ModuleAccessDenied`, `FunctionAccessDenied`,
+  `MemoryLimitExceeded`, and `CoroutineLimitExceeded`.
+
+### Generated interop contract
+
+- `LuaObjectAttribute` — constructors and `Name`.
+- `LuaMemberAttribute` — constructors and `Name`.
+- `LuaMetamethodAttribute` — constructors, `Kind`, and `Name`.
+- `LuaIgnoreAttribute` — default constructor; excludes a type or member from
+  generated bindings.
+- `LuaMetamethodKind` — `Custom`, `Add`, `Subtract`, `Multiply`, `Modulo`,
+  `Power`, `Divide`, `FloorDivide`, `BitwiseAnd`, `BitwiseOr`, `BitwiseXor`,
+  `BitwiseNot`, `ShiftLeft`, `ShiftRight`, `UnaryMinus`, `Concat`, `Length`,
+  `Equal`, `LessThan`, `LessThanOrEqual`, `Index`, `NewIndex`, `Call`, `Close`,
+  `GarbageCollect`, `Mode`, `Name`, `Pairs`, and `ToString`.
+- `ILuaObject` — `CreateLuaValue`, implemented explicitly by generated bindings.
+- `LuaObjectType<T>` — constructors, `Name`, `CreateValue`, and the protected generation hooks
+  `GetMethod`, `TryGetMember`, `TrySetMember`, `TryGetMetamethod`, `Invoke`,
+  `CreateTable`, `GetTable`, `GetSelf`, `GetInstance`, `GetInstanceReference`,
+  `GetObjectArgument`, and `CreateObjectValue`. The generator emits one subclass
+  per bound type; hosts use `LuaEngine.CreateObject`.
+
+### Errors and diagnostics
+
+- `LuaException` — constructors, `DecoratedMessage`, `InstructionPointer`, and
+  `CallStack`. `InstructionPointer` is `-1` when unavailable; `CallStack` is a
+  text snapshot and is empty when no Lua frame was captured.
+- `LuaRuntimeException` — Lua runtime failure constructors.
+- `LuaSyntaxException` — constructors and `IsIncompleteInput`.
+- `LuaMemoryStatistics` — default constructor, `RetainedPoolCount`,
+  `EstimatedRetainedBytes`, `PeakRetainedBytes`, `TrimCount`, `DroppedCount`,
+  `CompilationCacheEntryCount`, `Equals`, `GetHashCode`, and equality operators.
+- `LuaMemoryTrimLevel` — `Idle`, `MemoryPressure`, and `Critical`.
 
 ## Binding CLR types
 
