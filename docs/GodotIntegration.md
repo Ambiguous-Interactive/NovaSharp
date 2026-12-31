@@ -54,6 +54,7 @@ Create a `Node` that owns one `LuaEngine` per Lua context and dispose it with
 the node:
 
 ```csharp
+using Godot;
 using NovaSharp;
 
 public partial class ModHost : Node
@@ -68,7 +69,7 @@ public partial class ModHost : Node
             Print = line => GD.Print($"[Lua] {line}"),
         };
         _lua = LuaEngine.Create(options);
-        _lua.Globals["host_name"] = Name;
+        _lua.Globals["host_name"] = Name.ToString();
         _lua.Run("return host_name", "ready");
     }
 
@@ -103,7 +104,7 @@ CI compiles the sample with the pinned Godot SDK without needing the editor or
 export templates:
 
 ```bash
-dotnet build src/samples/NovaSharp.GodotHost/GodotHost.csproj -c Release -p:RestoreLockedMode=true
+dotnet build src/samples/NovaSharp.GodotHost/NovaSharp.GodotHost.csproj -c Release -p:RestoreLockedMode=true
 ```
 
 Record an editor/export execution result in `progress/` with the Godot version,

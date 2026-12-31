@@ -19,5 +19,5 @@ The console must contain `NOVASHARP_GODOT_HOST PASS checks=8 generated=84` (and 
 per-scenario `CHECK ... PASS` lines). Failure prints `NOVASHARP_GODOT_HOST FAIL`
 and, in a non-editor run, exits non-zero.
 
-`dotnet build src/samples/NovaSharp.GodotHost/GodotHost.csproj -c Release -p:RestoreLockedMode=true`
+`dotnet build src/samples/NovaSharp.GodotHost/NovaSharp.GodotHost.csproj -c Release -p:RestoreLockedMode=true`
 compiles the sample in CI without requiring the editor or an export template.

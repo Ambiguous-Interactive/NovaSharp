@@ -7,11 +7,11 @@ evidence.
 
 ## Support boundary
 
-| Host          | Status                      | Runtime and Lua coverage                                                                                                                                                                                                         |
-| ------------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| .NET          | Verified in CI              | `net8.0` facade samples run the shared conformance scenarios against Lua 5.1–5.5.                                                                                                                                                |
-| Unity 2021.3+ | Supported, evidence pending | Mono editor and IL2CPP players use the `netstandard2.1` UPM package. Generated interop requires Unity 6 (Roslyn 4.3). WebGL player evidence is tracked by [#294](https://github.com/Ambiguous-Interactive/NovaSharp/issues/294). |
-| Godot 4.8     | Target, execution pending   | Godot's C#/.NET 10 desktop runtime consumes the NuGet/package facade. GDScript and alternative engines, web, and mobile exports are not supported until they have recorded evidence.                                             |
+| Host          | Status                    | Runtime and Lua coverage                                                                                                                                                                                                         |
+| ------------- | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| .NET          | Verified in CI            | `net8.0` facade samples run the shared conformance scenarios against Lua 5.1–5.5.                                                                                                                                                |
+| Unity 2021.3+ | Target, execution pending | Mono editor and IL2CPP players use the `netstandard2.1` UPM package. Generated interop requires Unity 6 (Roslyn 4.3). WebGL player evidence is tracked by [#294](https://github.com/Ambiguous-Interactive/NovaSharp/issues/294). |
+| Godot 4.8     | Target, execution pending | Godot's C#/.NET 10 desktop runtime consumes the NuGet/package facade. GDScript and alternative engines, web, and mobile exports are not supported until they have recorded evidence.                                             |
 
 A host is supported only for a matrix cell whose scenario evidence has been
 recorded in `progress/` with the host version, backend, commit, command, and
@@ -54,7 +54,7 @@ The .NET and compilation gates run in CI:
 
 ```bash
 dotnet run --project src/samples/WallstopStudios.NovaSharp.B0Samples/WallstopStudios.NovaSharp.B0Samples.csproj -c Release
-dotnet build src/samples/NovaSharp.GodotHost/GodotHost.csproj -c Release -p:RestoreLockedMode=true
+dotnet build src/samples/NovaSharp.GodotHost/NovaSharp.GodotHost.csproj -c Release -p:RestoreLockedMode=true
 ```
 
 The .NET sample prints one `conformance: <scenario>; passed=True` line per

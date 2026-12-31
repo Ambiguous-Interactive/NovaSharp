@@ -21,11 +21,11 @@ separate approximation.
 
 ## Validation
 
-- `dotnet build /tmp/opencode/ns21check/ns21check.csproj -c Release` — shared
-  conformance source compiles cleanly for `netstandard2.1` with no warnings.
-- `bash scripts/packaging/build-unity-package.sh --output /tmp/opencode/unity-package-test` —
-  package builds successfully and contains `HostConformance.cs` and its `.meta`;
-  byte comparison confirms the packaged file matches the canonical source.
+- Shared conformance source compiled in a temporary `netstandard2.1` probe with
+  no warnings or errors.
+- `bash scripts/packaging/build-unity-package.sh --output <temp-dir>` — package
+  builds successfully and contains `HostConformance.cs` and its `.meta`; byte
+  comparison confirms the packaged file matches the canonical source.
 - PowerShell parser check for `build-unity-package.ps1` — parse OK.
 - Markdown links, spelling, and CSharpier checks on changed files passed.
 

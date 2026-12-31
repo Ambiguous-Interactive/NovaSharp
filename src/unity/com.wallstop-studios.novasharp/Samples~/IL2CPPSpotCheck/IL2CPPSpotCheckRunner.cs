@@ -158,6 +158,7 @@ end
                     }
 
                     failures = string.Concat(
+                        failures,
                         failures.Length == 0 ? string.Empty : "; ",
                         check.Name,
                         ": ",

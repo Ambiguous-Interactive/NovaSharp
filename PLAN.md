@@ -17,26 +17,31 @@ finish it, and replace it rather than accumulating status here.
 1. Fix weak-table collection semantics ([#415](https://github.com/Ambiguous-Interactive/NovaSharp/issues/415))
    across Lua 5.1–5.5. Exit: weak keys/values do not retain collected objects
    and differential fixtures pass against the matching reference interpreters.
-1. Fix the highest-impact file-I/O parity leaf, starting with
-   `io.open` mode and name handling
-   ([#454](https://github.com/Ambiguous-Interactive/NovaSharp/issues/454),
-   [#457](https://github.com/Ambiguous-Interactive/NovaSharp/issues/457)).
-   Exit: the chosen issue has reference-Lua evidence and cross-version tests.
+1. Truncate `io.open` file names at embedded NUL like C `fopen`
+   ([#457](https://github.com/Ambiguous-Interactive/NovaSharp/issues/457)).
+   Exit: Lua 5.1–5.5 differential fixtures match reference behavior for embedded
+   NULs and normal names.
 1. Fix library number-argument parsing to use Lua's numeral grammar instead of
    `double.TryParse` ([#395](https://github.com/Ambiguous-Interactive/NovaSharp/issues/395)).
    Exit: decimal/hex/exponent/whitespace cases match reference Lua 5.1–5.5.
-1. Finish the `string.format` compatibility leaves
-   ([#391](https://github.com/Ambiguous-Interactive/NovaSharp/issues/391),
-   [#446](https://github.com/Ambiguous-Interactive/NovaSharp/issues/446)).
-   Exit: the selected conversion and argument-error cases have differential
+1. Support the Lua 5.4 `%p` conversion in `string.format`
+   ([#391](https://github.com/Ambiguous-Interactive/NovaSharp/issues/391)).
+   Exit: `%p` formatting matches reference Lua 5.4–5.5 and has differential
    coverage.
 
 ## Next
 
-1. Finish the B1 source-generator MVP in
-   [the generated-interop proposal](docs/proposals/roslyn-hardwire-generator.md):
-   settle the async suspension boundary, generate LuaLS stubs from the facade
-   baseline, and prove a reflection-free trimmed consumer.
+1. Settle the generated-interop async suspension boundary: define and implement
+   the facade-owned async contract for generated `Task`/`ValueTask` methods in
+   [the generated-interop proposal](docs/proposals/roslyn-hardwire-generator.md).
+   Exit: generated async bindings pass success, failure, and cancellation tests;
+   unsupported shapes still report `NS0005`.
+1. Generate deterministic LuaLS/EmmyLua stubs from the facade `PublicAPI` baseline.
+   Exit: golden stubs cover ordering, escaping, enums, overloads, and async-facing
+   types, with the proposal updated to remove the private manifest authority.
+1. Prove a reflection-free trimmed consumer for generated interop. Exit: a
+   published trimmed consumer executes method, property, field, and enum bindings
+   without reflection fallback, with the command and artifact evidence recorded.
 1. Advance Phase A5 in [#108](https://github.com/Ambiguous-Interactive/NovaSharp/issues/108)
    only against named gates: complete the re-entry stack measurement in
    [#445](https://github.com/Ambiguous-Interactive/NovaSharp/issues/445), then
@@ -48,7 +53,9 @@ finish it, and replace it rather than accumulating status here.
    resume cold-load work in [#401](https://github.com/Ambiguous-Interactive/NovaSharp/issues/401)
    and [#404](https://github.com/Ambiguous-Interactive/NovaSharp/issues/404)
    without relaxing the `Large`, strings, allocations, or Unity gates.
-1. Work the remaining Lua parity leaves from `docs/LuaCompatibility.md`, including
+1. Work the remaining Lua parity leaves from `docs/LuaCompatibility.md`: io mode
+   and argument errors ([#454](https://github.com/Ambiguous-Interactive/NovaSharp/issues/454),
+   [#446](https://github.com/Ambiguous-Interactive/NovaSharp/issues/446)),
    coroutine-close audit cases ([#229](https://github.com/Ambiguous-Interactive/NovaSharp/issues/229)),
    yieldable close handlers ([#169](https://github.com/Ambiguous-Interactive/NovaSharp/issues/169)),
    protected-call yield ([#217](https://github.com/Ambiguous-Interactive/NovaSharp/issues/217)),

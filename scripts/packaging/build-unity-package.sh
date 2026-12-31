@@ -180,6 +180,7 @@ rm -f "$PACKAGE_ROOT/Runtime/Debuggers/ZString.dll" 2>/dev/null || true
 cp "$REPO_ROOT/README.md" "$PACKAGE_ROOT/Documentation~/README.md"
 cp "$REPO_ROOT/LICENSE" "$PACKAGE_ROOT/LICENSE"
 cp "$REPO_ROOT/docs/UnityIntegration.md" "$PACKAGE_ROOT/Documentation~/UnityIntegration.md"
+cp "$REPO_ROOT/docs/HostConformance.md" "$PACKAGE_ROOT/Documentation~/HostConformance.md"
 cp "$REPO_ROOT/docs/ThirdPartyLicenses.md" "$PACKAGE_ROOT/Documentation~/ThirdPartyLicenses.md"
 
 # Create package.json for Unity Package Manager

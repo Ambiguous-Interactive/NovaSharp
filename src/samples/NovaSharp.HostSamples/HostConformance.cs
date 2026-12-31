@@ -2,6 +2,7 @@ namespace NovaSharp.HostSamples
 {
     using System;
     using System.Collections.Generic;
+    using System.Diagnostics.CodeAnalysis;
     using System.IO;
     using System.Text;
     using NovaSharp;
@@ -75,6 +76,11 @@ namespace NovaSharp.HostSamples
             return new HostConformanceReport(checks);
         }
 
+        [SuppressMessage(
+            "Design",
+            "CA1031:Do not catch general exception types",
+            Justification = "A host conformance scenario must record any failure with its Lua version and continue reporting other scenarios."
+        )]
         private static HostConformanceCheck RunForAllVersions(
             string scenario,
             Func<LuaVersion, string> check
@@ -83,7 +89,16 @@ namespace NovaSharp.HostSamples
             for (int index = 0; index < Versions.Length; index++)
             {
                 LuaVersion version = Versions[index];
-                string failure = check(version);
+                string failure;
+                try
+                {
+                    failure = check(version);
+                }
+                catch (Exception exception)
+                {
+                    failure = string.Concat(exception.GetType().Name, ": ", exception.Message);
+                }
+
                 if (failure != null)
                 {
                     return new HostConformanceCheck(
@@ -228,7 +243,8 @@ namespace NovaSharp.HostSamples
                 text = Encoding.UTF8.GetString(output.ToArray());
             }
 
-            return text == "host-stdio\n:ok"
+            string normalized = text.Replace("\r\n", "\n", StringComparison.Ordinal);
+            return normalized == "host-stdio\n:ok"
                 ? null
                 : string.Concat(
                     "unexpected output: ",

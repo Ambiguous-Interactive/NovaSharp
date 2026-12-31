@@ -86,7 +86,7 @@ namespace NovaSharp.GodotHost
                 exitCode = 3;
             }
 
-            if (!OS.HasFeature("editor"))
+            if (!OS.HasFeature("editor") || DisplayServer.GetName() == "headless")
             {
                 GetTree().Quit(exitCode);
             }

@@ -1,8 +1,7 @@
 # Issue triage
 
-Use this workflow when `PLAN.md` has fewer than three ready `Now` items or
-when the open backlog has not been reviewed in the last month. Do not run a full
-inventory on every goal run.
+Use this workflow when `PLAN.md` has fewer than three ready `Now` items. Do not
+run a full inventory on every goal run.
 
 ## Inputs and scope
 
@@ -32,8 +31,9 @@ and `tooling`. Ordering and priority live in `PLAN.md`, not in another field.
 
 ## Finish
 
-1. Add at most five ready leaf issues to the active queue in `PLAN.md`, ordered
-   by observable impact. Link each to its issue; do not copy the issue body.
+1. Keep at most five ready leaf issues in the active queue in `PLAN.md`. Add
+   only up to the remaining capacity, ordered by observable impact. Link each
+   to its issue; do not copy the issue body.
 1. Apply or remove labels and close or comment only on issues whose state you
    verified. Batch writes and keep comments concise.
 1. Report what changed by category and what remains untriaged. Judge health by

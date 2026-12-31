@@ -176,6 +176,7 @@ Write-Host "📝 Copying documentation..." -ForegroundColor Yellow
 Copy-Item (Join-Path $RepoRoot "README.md") (Join-Path $DocsDir "README.md")
 Copy-Item (Join-Path $RepoRoot "LICENSE") (Join-Path $PackageRoot "LICENSE")
 Copy-Item (Join-Path $RepoRoot "docs/UnityIntegration.md") (Join-Path $DocsDir "UnityIntegration.md")
+Copy-Item (Join-Path $RepoRoot "docs/HostConformance.md") (Join-Path $DocsDir "HostConformance.md")
 Copy-Item (Join-Path $RepoRoot "docs/ThirdPartyLicenses.md") (Join-Path $DocsDir "ThirdPartyLicenses.md")
 
 # Create package.json

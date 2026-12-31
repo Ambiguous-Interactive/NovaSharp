@@ -51,6 +51,7 @@ artifacts/unity/com.wallstop-studios.novasharp/
 ├── Documentation~/
 │   ├── README.md
 │   ├── UnityIntegration.md
+│   ├── HostConformance.md
 │   └── ThirdPartyLicenses.md
 └── Samples~/
     ├── BasicUsage/
