@@ -19,9 +19,11 @@ the .NET/Godot host samples.
   positive controls. The tests fail when the baseline and Host API map/reference
   drift, when a declared member is missing from its type's own reference entry
   (including constructors, indexers, operators, and removal records), when a
-  documented `Type.Member` reference is not in the baseline, when a .NET/shared/
-  Godot sample uses an implementation namespace or omits the root `NovaSharp`
-  qualification, or when a sample assembly becomes an internals friend.
+  documented `Type.Member` reference is not in the baseline, when a reference
+  entry names a signature type outside that type's baseline signatures, when a
+  .NET/shared/Godot sample uses an implementation namespace or omits the root
+  `NovaSharp` qualification, or when a sample assembly becomes an internals
+  friend through source attributes or project items.
 - Documented the gate in the Host API, build-gates guide, and quality scripts
   README. No public member was removed and no legacy alias or obsolete public
   member remains; every baseline member is now documented.
@@ -29,7 +31,7 @@ the .NET/Godot host samples.
 
 ## Validation
 
-- `python3 scripts/quality/test_build_gates.py` — 23 tests passed, including 7
+- `python3 scripts/quality/test_build_gates.py` — 24 tests passed, including 8
   new `FacadeContractTests` cases.
 - `./scripts/build/quick.sh` — passed, 0 warnings, 0 errors.
 - `./scripts/test/quick.sh` — 16,569 passed, 0 failed.

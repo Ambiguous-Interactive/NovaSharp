@@ -1322,8 +1322,28 @@ ROOT_NAMESPACE_IMPORT_PATTERN = re.compile(
     r"[A-Za-z_][A-Za-z0-9_]*\s*=\s*global::NovaSharp\s*;)"
 )
 ROOT_NAMESPACE_DECLARATION_PATTERN = re.compile(
-    r"(?m)^\s*namespace\s+NovaSharp(?:\.|\s*$)"
+    r"(?m)^\s*namespace\s+NovaSharp(?:[.;]|\s*$)"
 )
+QUALIFIED_MEMBER_REFERENCE_PATTERN = re.compile(
+    r"\b((?:Lua|ILua)[A-Za-z0-9_]*)(?:<T>)?\.[A-Za-z_][A-Za-z0-9_]*"
+)
+EXCEPTION_TYPE_TOKENS = {
+    "Exception",
+    "LuaException",
+    "LuaRuntimeException",
+    "LuaSandboxException",
+    "LuaSyntaxException",
+}
+NAMESPACE_TOKENS = {
+    "Collections",
+    "Generic",
+    "NovaSharp",
+    "Runtime",
+    "Serialization",
+    "System",
+    "Tasks",
+    "Threading",
+}
 
 
 def load_facade_baseline() -> tuple[set[str], dict[str, set[str]]]:
@@ -1395,33 +1415,91 @@ def facade_reference_entries(reference: str) -> dict[str, set[str]]:
     """Map each type's reference bullet to the tokens documented inside it."""
     entries: dict[str, set[str]] = {}
     current_type: str | None = None
-    current_tokens: set[str] = set()
+    current_lines: list[str] = []
 
     def flush() -> None:
-        if current_type is not None:
-            entries.setdefault(current_type, set()).update(current_tokens)
+        if current_type is None:
+            return
+        text = "\n".join(current_lines)
+
+        def keep_own_type(match: re.Match[str]) -> str:
+            return match.group(0) if match.group(1) == current_type else " "
+
+        text = QUALIFIED_MEMBER_REFERENCE_PATTERN.sub(keep_own_type, text)
+        entries.setdefault(current_type, set()).update(
+            re.findall(r"[A-Za-z_][A-Za-z0-9_]*", text)
+        )
 
     for line in reference.splitlines():
         if line.startswith("#"):
             flush()
             current_type = None
-            current_tokens = set()
+            current_lines = []
             continue
         if line.startswith("- "):
             flush()
             current_type = None
-            current_tokens = set()
+            current_lines = []
             match = re.match(r"- `([^`]+)`", line)
             if match:
                 current_type = match.group(1).removesuffix("<T>")
-            if current_type is not None:
-                current_tokens.update(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", line))
+                current_lines = [line]
             continue
         if current_type is not None:
-            current_tokens.update(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", line))
+            current_lines.append(line)
 
     flush()
     return entries
+
+
+def split_parameter_types(parameters: str) -> set[str]:
+    parts: list[str] = []
+    depth = 0
+    current: list[str] = []
+    for character in parameters:
+        if character == "<":
+            depth += 1
+        elif character == ">":
+            depth = max(0, depth - 1)
+        if character == "," and depth == 0:
+            parts.append("".join(current))
+            current = []
+        else:
+            current.append(character)
+    if current:
+        parts.append("".join(current))
+
+    type_tokens: set[str] = set()
+    for part in parts:
+        parameter = part.strip()
+        if not parameter:
+            continue
+        parameter = parameter.split("=", 1)[0].strip()
+        for modifier in ("ref ", "out ", "in ", "params "):
+            if parameter.startswith(modifier):
+                parameter = parameter[len(modifier) :].strip()
+        parameter = re.sub(r"\s+[A-Za-z_][A-Za-z0-9_]*$", "", parameter)
+        type_tokens.update(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", parameter))
+    return type_tokens
+
+
+def facade_signature_type_tokens(shipped: str, unshipped: str) -> dict[str, set[str]]:
+    """Collect parameter and return type tokens declared for each facade type."""
+    tokens_by_type: dict[str, set[str]] = {}
+    for line in sorted(facade_baseline_declarations(shipped, unshipped)):
+        declaration = re.sub(r"^(?:static|override|virtual|abstract)\s+", "", line)
+        match = re.match(r"NovaSharp\.([A-Za-z0-9_]+)(?:<T>)?(.*)$", declaration)
+        if not match:
+            continue
+        type_name, rest = match.groups()
+        type_tokens = tokens_by_type.setdefault(type_name, {type_name})
+        signature_match = re.search(r"\((.*)\)\s*->", rest)
+        if signature_match:
+            type_tokens.update(split_parameter_types(signature_match.group(1)))
+        if "->" in rest:
+            return_type = rest.rsplit("->", 1)[1]
+            type_tokens.update(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", return_type))
+    return tokens_by_type
 
 
 def markdown_section(document: str, heading: str) -> str:
@@ -1460,6 +1538,10 @@ def facade_documentation_violations(
     else:
         reference = markdown_section(document, "## Facade member reference")
         entries = facade_reference_entries(reference)
+        signature_tokens = facade_signature_type_tokens(shipped, unshipped)
+        known_type_tokens = set().union(*signature_tokens.values())
+        known_type_tokens -= NAMESPACE_TOKENS
+        known_type_tokens -= EXCEPTION_TYPE_TOKENS
         for type_name in sorted(types):
             if type_name not in entries:
                 violations.append(
@@ -1467,6 +1549,13 @@ def facade_documentation_violations(
                 )
                 continue
             tokens = entries[type_name]
+            allowed_types = signature_tokens.get(type_name, {type_name})
+            for token in sorted(tokens & known_type_tokens):
+                if token not in allowed_types:
+                    violations.append(
+                        f"Facade member reference for {type_name} mentions {token} "
+                        "outside its baseline signatures"
+                    )
             for member_name in sorted(members.get(type_name, set())):
                 if member_name == "constructors":
                     documented = "constructors" in tokens or "constructor" in tokens
@@ -1519,23 +1608,35 @@ def sample_source_violations(source: str, facade_types: set[str]) -> list[str]:
     return violations
 
 
+INTERNALS_VISIBLE_TO_PATTERNS = (
+    re.compile(r'\[assembly:\s*InternalsVisibleTo\("([^"]+)"\)\]'),
+    re.compile(r'<InternalsVisibleTo\b[^>]*\bInclude\s*=\s*"([^"]+)"'),
+    re.compile(r"<InternalsVisibleTo>\s*([^<]+?)\s*</InternalsVisibleTo>"),
+)
+
+
+def declared_internals_visible_to(text: str) -> set[str]:
+    assemblies: set[str] = set()
+    for pattern in INTERNALS_VISIBLE_TO_PATTERNS:
+        assemblies.update(pattern.findall(text))
+    return assemblies
+
+
 def internals_visible_to() -> set[str]:
     assemblies: set[str] = set()
-    for project in (
-        "WallstopStudios.NovaSharp.Interpreter",
-        "WallstopStudios.NovaSharp.Interpreter.Infrastructure",
-    ):
-        assembly_info = (
-            REPO_ROOT
-            / "src"
-            / "runtime"
-            / project
-            / "Properties"
-            / "AssemblyInfo.cs"
-        )
-        assemblies.update(
-            re.findall(r'InternalsVisibleTo\("([^"]+)"\)', assembly_info.read_text(encoding="utf-8"))
-        )
+    candidates = [
+        REPO_ROOT / "Directory.Build.props",
+        REPO_ROOT / "Directory.Build.targets",
+    ]
+    candidates.extend(sorted((REPO_ROOT / "src").glob("*/*/*.csproj")))
+    candidates.extend(
+        sorted((REPO_ROOT / "src").glob("*/*/Properties/AssemblyInfo.cs"))
+    )
+    for path in candidates:
+        if path.is_file():
+            assemblies.update(
+                declared_internals_visible_to(path.read_text(encoding="utf-8"))
+            )
     return assemblies
 
 
@@ -1599,11 +1700,12 @@ class FacadeContractTests(unittest.TestCase):
         document = (
             "## Facade map\n\n- `LuaProbe` and `LuaOther`\n\n"
             "## Facade member reference\n\n"
-            "- `LuaProbe` — `Run`.\n"
-            "- `LuaOther` — `Go`.\n"
+            "- `LuaProbe` — see `LuaOther.Run`.\n"
+            "- `LuaOther` — `Run` and `Go`.\n"
         )
         violations = facade_documentation_violations(shipped, "", document)
-        self.assertIn("Facade member reference is missing LuaOther.Run", violations)
+        self.assertIn("Facade member reference is missing LuaProbe.Run", violations)
+        self.assertNotIn("Facade member reference is missing LuaOther.Run", violations)
 
     def test_documentation_control_covers_special_members_and_removals(self) -> None:
         special_shipped = (
@@ -1662,6 +1764,29 @@ class FacadeContractTests(unittest.TestCase):
             "Host API document references unknown member LuaProbe.Run", violations
         )
 
+    def test_documentation_control_reports_stale_signature_type_claims(self) -> None:
+        shipped = (
+            "NovaSharp.LuaProbe\n"
+            "static NovaSharp.LuaProbe.Run(NovaSharp.LuaValue arg0) -> void\n"
+            "NovaSharp.LuaOther\n"
+            "static NovaSharp.LuaOther.Run("
+            "System.ReadOnlySpan<NovaSharp.LuaValue> args) -> void\n"
+        )
+        document = (
+            "## Facade map\n\n- `LuaProbe` and `LuaOther`\n\n"
+            "## Facade member reference\n\n"
+            "- `LuaProbe` — `Run` and `ReadOnlySpan<LuaValue>`.\n"
+            "- `LuaOther` — `Run` and `ReadOnlySpan<LuaValue>`.\n"
+        )
+        violations = facade_documentation_violations(shipped, "", document)
+        self.assertEqual(
+            [
+                "Facade member reference for LuaProbe mentions ReadOnlySpan "
+                "outside its baseline signatures"
+            ],
+            violations,
+        )
+
     def test_dotnet_and_godot_samples_use_only_the_public_root_namespace(self) -> None:
         facade_types, _ = load_facade_baseline()
         files = [
@@ -1717,6 +1842,14 @@ class FacadeContractTests(unittest.TestCase):
                 facade_types,
             ),
         )
+        self.assertEqual(
+            [],
+            sample_source_violations(
+                "namespace NovaSharp;\n"
+                "internal static class Probe { LuaProbe Value; }\n",
+                facade_types,
+            ),
+        )
         self.assertIn(
             "sample uses facade types without the root NovaSharp namespace",
             sample_source_violations(
@@ -1742,6 +1875,11 @@ class FacadeContractTests(unittest.TestCase):
         sample_names = sample_project_assembly_names()
         self.assertTrue(sample_names)
         self.assertEqual(set(), sample_names & internals_visible_to())
+        declared = declared_internals_visible_to(
+            '[assembly: InternalsVisibleTo("AssemblyAttributeFriend")]\n'
+            '<ItemGroup><InternalsVisibleTo Include="ProjectFriend" /></ItemGroup>\n'
+        )
+        self.assertEqual({"AssemblyAttributeFriend", "ProjectFriend"}, declared)
 
 
 if __name__ == "__main__":

@@ -84,9 +84,9 @@ The smaller `NovaSharpFacade.PublicAPI.txt` file remains the contract for the
 `scripts/quality/test_build_gates.py` connect the inventory to the human-readable
 contract: every public facade type appears in the [Host API](../HostApi.md)
 facade map, every public member is named in its member reference, documented
-type/member references resolve to baseline entries, and the .NET, shared, and
-Godot samples stay on the root `NovaSharp` namespace without friend-assembly
-access.
+type/member references and signature type mentions resolve to baseline entries,
+and the .NET, shared, and Godot samples stay on the root `NovaSharp` namespace
+without friend-assembly access.
 
 - Add new public API lines to `PublicAPI.Unshipped.txt`; the analyzer's RS0016
   code fix can add one symbol or the whole surface from an IDE. Without an IDE,

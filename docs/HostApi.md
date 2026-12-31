@@ -29,8 +29,9 @@ from binding attributes or a private manifest. Generate them from the same
 facade baseline and only after the host samples that exercise the surface pass.
 `scripts/quality/test_build_gates.py` (`FacadeContractTests`) fails when a public
 facade type or member is missing from this document, when a documented reference
-is not in the baseline, or when a host sample leaves the root `NovaSharp`
-namespace.
+is not in the baseline, when a type's reference names a signature type outside
+that type's baseline signatures, or when a host sample leaves the root
+`NovaSharp` namespace.
 
 ## Facade map
 
