@@ -40,12 +40,12 @@ across Lua 5.1–5.5.
 - Reproduction from #415 prints `COLLECTED` for `__mode = 'v'` after two
   `collectgarbage('collect')` calls (Lua 5.4 CLI), and weak-key/block-local
   probes collect as expected.
-- Differential check of all nine fixtures against `lua5.1`–`lua5.5`
+- Differential check of all ten fixtures against `lua5.1`–`lua5.5`
   matched byte-for-byte on every version; the ephemeron cycle fixture prints
   `1` on Lua 5.1 and `0` on Lua 5.2–5.5 in both drivers.
 - `./scripts/build/quick.sh` — passed with 0 warnings and 0 errors.
-- Focused `WeakTable` TUnit tests — 81 passed, 0 failed.
-- `./scripts/test/quick.sh --full` — 16,650 passed, 0 failed, 0 skipped.
+- Focused `WeakTable` TUnit tests — 86 passed, 0 failed.
+- `./scripts/test/quick.sh --full` — 16,655 passed, 0 failed, 0 skipped.
 - Local `check-allocation-budget.py` against the accepted performance budget:
   all scenarios at or below budget after keeping the 64-byte table header
   unchanged (local runtime provenance differs from the CI `.NET 10` budget;
@@ -55,10 +55,11 @@ across Lua 5.1–5.5.
 - `bash ./scripts/dev/pre-commit.sh` — passed, including CSharpier, Markdown,
   PLAN hygiene, naming audit, and VM hot-path allocation lint.
 - PR #536 review feedback addressed: immediate metatable mode propagation from
-  all write paths including cached node writes, script-scoped collection
-  refresh, periodic O(n) registration pruning, ephemeron retention for callback
-  values, original-key preservation on overwrite, pending-`next` cursor
-  tombstones that retain collectible keys weakly and survive lazy collection,
-  shared weak-value/weak-key release coverage, second-pass rebuild counts, NUL
-  mode truncation, monotonic structure tokens after migration, and deterministic
-  mode-change test pinning. PR CI and merge — pending rerun.
+  all write paths including cached node writes, script-scoped pre-GC mode
+  refresh, thread-safe host-wide post-GC weak sweeps under a shared
+  weak-operation lock, periodic O(n) registration pruning, ephemeron retention
+  for callback values, original-key preservation on overwrite, pending-`next`
+  cursor tombstones that retain collectible keys weakly and survive lazy
+  collection, shared weak-value/weak-key release coverage, second-pass rebuild
+  counts, NUL mode truncation, monotonic structure tokens after migration, and
+  deterministic mode-change test pinning. PR CI and merge — pending rerun.

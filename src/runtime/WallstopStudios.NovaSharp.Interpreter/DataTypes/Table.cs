@@ -1991,9 +1991,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         }
 
         /// Removes weak entries collected by the host collector.
-        internal void SweepWeakEntries()
+        internal void SweepWeakEntries(bool updateOwnerState)
         {
-            if (_storage.SweepWeakEntries())
+            if (_storage.SweepWeakEntries() && updateOwnerState)
             {
                 _cachedLength = -1;
                 SyncTrackedMemory();

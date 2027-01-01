@@ -544,6 +544,37 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]
+        public async Task CollectGarbageInAnotherScriptSweepsWeakValueTombstones(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script weakScript = new(version, CoreModulePresets.Complete);
+            Script collectingScript = new(version, CoreModulePresets.Complete);
+            Table weakValues = new(weakScript);
+            Table valueMeta = new(weakScript);
+            valueMeta.Set("__mode", LuaValue.NewString("v"));
+            weakValues.MetaTable = valueMeta;
+            Table weakKeys = new(weakScript);
+            Table keyMeta = new(weakScript);
+            keyMeta.Set("__mode", LuaValue.NewString("k"));
+            weakKeys.MetaTable = keyMeta;
+            WeakReference<Table> keyReference = StoreWeakValueWithCollectibleKey(
+                weakValues,
+                weakKeys
+            );
+
+            collectingScript.DoString(
+                "collectgarbage('collect'); collectgarbage('collect'); "
+                    + "collectgarbage('collect'); collectgarbage('collect')"
+            );
+
+            await Assert.That(keyReference.TryGetTarget(out _)).IsFalse().ConfigureAwait(false);
+            await Assert.That(weakValues.Count).IsEqualTo(0).ConfigureAwait(false);
+            await Assert.That(weakKeys.Count).IsEqualTo(0).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
         public async Task WeakStorageDoesNotRetainHostCreatedObjects(
             LuaCompatibilityVersion version
         )

@@ -13,6 +13,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
     {
         private const int PruneInterval = 64;
 
+        /// Serializes weak-table storage mutations, mode migration, and foreign-thread sweeps.
+        internal static readonly object WeakOperationSync = new object();
+
         private static readonly object Sync = new object();
         private static readonly List<WeakReference<Table>> RegisteredTables =
             new List<WeakReference<Table>>();
@@ -70,25 +73,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             }
         }
 
-        /// Sweeps collected weak entries for tables owned by the collecting script.
+        /// Sweeps collected weak entries for all tables after a host-wide collection. Foreign
+        /// scripts' tables only drop collected weak storage under the weak-operation lock; their
+        /// owner-script cache bookkeeping is left alone until the owner collects.
         internal static void SweepAfterCollection(Script script)
         {
-            if (script == null)
-            {
-                return;
-            }
-
             lock (Sync)
             {
                 PruneDeadRegistrationsLocked();
                 for (int i = 0; i < RegisteredTables.Count; i++)
                 {
-                    if (
-                        RegisteredTables[i].TryGetTarget(out Table table)
-                        && ReferenceEquals(table.OwnerScript, script)
-                    )
+                    if (RegisteredTables[i].TryGetTarget(out Table table))
                     {
-                        table.SweepWeakEntries();
+                        table.SweepWeakEntries(ReferenceEquals(table.OwnerScript, script));
                     }
                 }
             }
