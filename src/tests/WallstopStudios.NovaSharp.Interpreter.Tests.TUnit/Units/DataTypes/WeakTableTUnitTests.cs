@@ -779,6 +779,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
                 .IsTrue()
                 .ConfigureAwait(false);
             await Assert.That(present.IsNil).IsTrue().ConfigureAwait(false);
+            int enumerated = 0;
+            bool sawMissing = false;
+            foreach (TablePair pair in weak.GetPairsEnumerator())
+            {
+                enumerated++;
+                sawMissing |= pair.Key.String == "missing" && pair.Value.IsNil;
+            }
+
+            await Assert.That(enumerated).IsEqualTo(1).ConfigureAwait(false);
+            await Assert.That(sawMissing).IsTrue().ConfigureAwait(false);
 
             weak.CollectDeadKeys();
 

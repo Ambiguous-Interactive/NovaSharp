@@ -669,7 +669,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             }
 
             bool collected = (entry.flags & (byte)EntryFlags.Collected) != 0;
-            if (collected && !includeCollected)
+            bool presentNil = (entry.flags & (byte)EntryFlags.PresentNil) != 0;
+            if (collected && !includeCollected && !presentNil)
             {
                 pair = default;
                 return false;
