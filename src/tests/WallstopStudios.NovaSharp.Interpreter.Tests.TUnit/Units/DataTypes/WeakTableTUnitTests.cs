@@ -732,6 +732,94 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]
+        public async Task WeakModeChangePreservesCollectibleCursor(LuaCompatibilityVersion version)
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            LuaValue result = script.DoString(
+                @"
+                local weak = setmetatable({}, { __mode = 'v' })
+                local key = {}
+                do
+                    local value = {}
+                    weak[key] = value
+                end
+                collectgarbage('collect')
+                collectgarbage('collect')
+                getmetatable(weak).__mode = ''
+                local ok, nextKey, nextValue = pcall(next, weak, key)
+                print(ok, weak[key] == nil, nextKey, nextValue)
+                local outcome = ok
+                    and weak[key] == nil
+                    and nextKey == nil
+                    and nextValue == nil
+                    and 'PASS' or 'FAIL'
+                print(outcome)
+                return outcome
+                "
+            );
+
+            await Assert.That(result.String).IsEqualTo("PASS").ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task WeakStorageCountsPresentNilEntries(LuaCompatibilityVersion version)
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            Table weak = new(script);
+            Table meta = new(script);
+            meta.Set("__mode", LuaValue.NewString("v"));
+            weak.MetaTable = meta;
+            weak.Set("missing", LuaValue.Nil);
+            weak.Set("missing", LuaValue.Nil);
+
+            await Assert.That(weak.Count).IsEqualTo(1).ConfigureAwait(false);
+            await Assert
+                .That(weak.TryRawGet("missing", out LuaValue present))
+                .IsTrue()
+                .ConfigureAwait(false);
+            await Assert.That(present.IsNil).IsTrue().ConfigureAwait(false);
+
+            weak.CollectDeadKeys();
+
+            await Assert.That(weak.Count).IsEqualTo(0).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task SharedHostMetatablePromotesWeakToStrongWhileScriptActive(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script foreignScript = new(version, CoreModulePresets.Complete);
+            Table meta = new((Script)null);
+            meta.Set("__mode", LuaValue.NewString("v"));
+            Table weak = new(foreignScript);
+            weak.MetaTable = meta;
+            Processor foreignProcessor = foreignScript.GetMainProcessorForTests();
+            foreignProcessor.SetThreadOwnershipStateForTests(
+                Environment.CurrentManagedThreadId + 1000,
+                1
+            );
+            WeakReference<Table> valueReference;
+            bool aliveAfterPromotion;
+            using (
+                DeferredActionScope.Run(() =>
+                    foreignProcessor.SetThreadOwnershipStateForTests(-1, 0)
+                )
+            )
+            {
+                valueReference = StoreHostWeakStringFieldAndPromote(weak, meta);
+                CollectHostGarbage();
+                aliveAfterPromotion = IsAlive(valueReference);
+            }
+
+            await Assert.That(aliveAfterPromotion).IsTrue().ConfigureAwait(false);
+            await Assert.That(weak.RawGet("field").IsNil).IsFalse().ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
         public async Task WeakTableCursorValidationMatchesReference(LuaCompatibilityVersion version)
         {
             Script script = new(version, CoreModulePresets.Complete);
@@ -1091,6 +1179,20 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
         private static bool IsAlive(WeakReference<Table> reference)
         {
             return reference.TryGetTarget(out _);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static WeakReference<Table> StoreHostWeakStringFieldAndPromote(
+            Table weak,
+            Table meta
+        )
+        {
+            Table value = new(weak.OwnerScript);
+            WeakReference<Table> reference = new WeakReference<Table>(value);
+            weak.Set("field", LuaValue.NewTable(value));
+            meta.Set("__mode", LuaValue.NewString(""));
+            GC.KeepAlive(value);
+            return reference;
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

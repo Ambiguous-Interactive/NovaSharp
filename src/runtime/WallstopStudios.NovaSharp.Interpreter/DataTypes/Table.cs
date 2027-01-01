@@ -1973,6 +1973,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             }
         }
 
+        /// Gets whether this table currently uses weak-table backing storage.
+        internal bool HasWeakStorage => _storage.HasWeakStorage;
+
         /// Gets or sets whether this table is in the per-script weak-table registry.
         internal bool WeakRegistryRegistered
         {

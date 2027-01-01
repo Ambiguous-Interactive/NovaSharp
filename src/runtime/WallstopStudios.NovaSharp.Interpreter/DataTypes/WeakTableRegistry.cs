@@ -109,7 +109,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                     )
                     {
                         Script owner = table.OwnerScript;
-                        if (owner == null || !owner.MainProcessor.IsActiveOnAnotherThread())
+                        bool deferForActiveForeignScript =
+                            owner != null
+                            && owner.MainProcessor.IsActiveOnAnotherThread()
+                            && !table.HasWeakStorage;
+                        if (!deferForActiveForeignScript)
                         {
                             table.RefreshWeakMode();
                         }

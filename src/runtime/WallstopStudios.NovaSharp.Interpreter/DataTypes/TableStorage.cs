@@ -347,16 +347,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                         return false;
                     }
 
-                    if (mode == 0)
-                    {
-                        TableStorage strongReplacement = default;
-                        strongReplacement.CopyWeakToStrong(current);
-                        ReplaceStrongStorage(strongReplacement);
-                        current.Clear();
-                        SeedStrongVersions(publishedVersion + 1, publishedStructureVersion + 1);
-                        return true;
-                    }
-
                     WeakTableStorage replacement = new WeakTableStorage(mode, version);
                     CopyWeakToWeak(current, replacement);
                     current.Clear();
@@ -422,19 +412,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             _hasSequenceReservation = false;
         }
 
-        private void ReplaceStrongStorage(TableStorage replacement)
-        {
-            _weakActive = false;
-            _array = replacement._array;
-            _arrayOccupancy = replacement._arrayOccupancy;
-            _nodes = replacement._nodes;
-            _buckets = replacement._buckets;
-            _arrayCount = replacement._arrayCount;
-            _nodeCount = replacement._nodeCount;
-            _deadCount = replacement._deadCount;
-            _hasSequenceReservation = replacement._hasSequenceReservation;
-        }
-
         private void CopyStrongToWeak(WeakTableStorage destination)
         {
             LuaValue[] array = GetStrongArray();
@@ -462,27 +439,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 
                     InsertWeak(destination, node.key, node.value);
                 }
-            }
-        }
-
-        private void CopyWeakToStrong(WeakTableStorage source)
-        {
-            int arrayIndex = 0;
-            int nodeIndex = 0;
-            while (
-                source.TryAdvanceIncludingCollected(
-                    ref arrayIndex,
-                    ref nodeIndex,
-                    out TablePair pair
-                )
-            )
-            {
-                if (pair.Value.IsNil && WeakTableStorage.IsCollectibleKey(pair.Key))
-                {
-                    continue;
-                }
-
-                InsertStrong(pair.Key, pair.Value);
             }
         }
 
@@ -515,22 +471,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             else
             {
                 destination.SetValue(key, value, out _);
-            }
-        }
-
-        private void InsertStrong(LuaValue key, LuaValue value)
-        {
-            if (key.Type == DataType.String)
-            {
-                SetString(key.String, value, out _);
-            }
-            else if (TryGetPositiveIntKey(key, out int intKey))
-            {
-                SetInt(intKey, value, out _);
-            }
-            else
-            {
-                SetValue(key, value, out _);
             }
         }
 
