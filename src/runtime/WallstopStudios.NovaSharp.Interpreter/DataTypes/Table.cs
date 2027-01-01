@@ -115,6 +115,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             _constructorArrayLength = 0;
             _cachedLength = -1;
             _nilEntryCount = 0;
+            if (_storage.IsUsedAsMetatable)
+            {
+                _storage.PublishedWeakMode = 0;
+                WeakTableRegistry.RefreshTablesUsingMetatable(this);
+            }
+
             SyncTrackedMemory();
         }
 
@@ -534,6 +540,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             this.CheckScriptOwnership(value);
             bool hadPrevious = _storage.SetString(key, value, out LuaValue previous);
             OnEntryWritten(hadPrevious, previous, value, false, 0, -1);
+            NotifyModeFieldChanged(key);
         }
 
         /// <summary>
@@ -752,6 +759,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 if (updated)
                 {
                     OnEntryWritten(true, previousHashed, value, false, 0, -1);
+                    NotifyModeFieldChanged(key.String);
                     return true;
                 }
 
@@ -826,6 +834,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             {
                 OnEntryWritten(true, previous, value, false, 0, -1);
             }
+
+            NotifyMetatableChanged();
         }
 
         private static bool NeedsOwnershipCheck(LuaValue value)
@@ -1054,9 +1064,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// table's <see cref="StructureVersion"/>.
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal bool TryGetCachedNodeNonNilValue(int node, out LuaValue value)
+        internal bool TryGetCachedNodeNonNilValue(
+            int node,
+            long structureVersion,
+            out LuaValue value
+        )
         {
-            return _storage.TryGetValidatedNodeNonNilValue(node, out value);
+            return _storage.TryGetValidatedNodeNonNilValue(node, structureVersion, out value);
         }
 
         /// <summary>
@@ -1064,8 +1078,29 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// mutation-version, and nil-entry bookkeeping.
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal bool TrySetExistingStringNode(int node, in LuaValue value)
+        internal bool TrySetExistingStringNode(int node, string key, in LuaValue value)
         {
+            if (_storage.HasWeakStorage)
+            {
+                if (!HasExistingStringEntry(key, -1))
+                {
+                    return false;
+                }
+
+                if (NeedsOwnershipCheck(value))
+                {
+                    this.CheckScriptOwnership(value);
+                }
+
+                if (!_storage.TrySetStringExisting(key, value, out LuaValue previousWeak))
+                {
+                    return false;
+                }
+
+                CompleteExistingStringWrite(in previousWeak, in value);
+                return true;
+            }
+
             // A plain non-nil scalar write keeps structure, length, and nil bookkeeping
             // unchanged; allocation tracking observes structural bytes only, so its sync is a
             // no-op for this existing-node value update.
@@ -1076,7 +1111,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 && _nilEntryCount == 0
             )
             {
-                return _storage.TrySetValidatedExistingNodeNonNil(node, in value);
+                bool updated = _storage.TrySetValidatedExistingNodeNonNil(node, in value);
+                if (updated)
+                {
+                    NotifyMetatableChanged();
+                }
+
+                return updated;
             }
 
             return TrySetExistingStringNodeSlow(node, in value);
@@ -1123,6 +1164,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 this.CheckScriptOwnership(value);
             }
 
+            long structureVersionBefore = _storage.StructureVersion;
             if (
                 !_storage.TrySetStringNodeExistingHashed(
                     key,
@@ -1137,6 +1179,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             }
 
             CompleteExistingStringWrite(in previous, in value);
+            if (_storage.StructureVersion != structureVersionBefore)
+            {
+                node = -1;
+            }
+
             return true;
         }
 
@@ -1401,7 +1448,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <returns><c>true</c> if values was successfully removed; otherwise, <c>false</c>.</returns>
         public bool Remove(string key)
         {
-            return key != null && OnEntryRemoved(_storage.RemoveString(key), false);
+            if (key == null)
+            {
+                return false;
+            }
+
+            bool removed = OnEntryRemoved(_storage.RemoveString(key), false);
+            if (removed)
+            {
+                NotifyModeFieldChanged(key);
+            }
+
+            return removed;
         }
 
         /// <summary>
@@ -1599,7 +1657,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                             located
                             && integralFloat
                             && version == LuaCompatibilityVersion.Lua53
-                            && nodeIndex == 0
+                            && _storage.IsArrayPartCursor(idx, nodeIndex)
                             && !HasSingleKeyedConstructorIntegerKey()
                         )
                         {
@@ -1639,6 +1697,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         {
             get
             {
+                if (_storage.HasWeakStorage)
+                {
+                    _cachedLength = -1;
+                }
+
                 if (_cachedLength >= 0)
                 {
                     return _cachedLength;
@@ -1791,6 +1854,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                     -1,
                     isConstructorField: true
                 );
+                NotifyModeFieldChanged(key.String);
                 return;
             }
 
@@ -1880,9 +1944,108 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             {
                 this.CheckScriptOwnership(value);
                 _metaTable = value;
+                if (value != null)
+                {
+                    value._storage.MarkUsedAsMetatable();
+                    value._storage.PublishedWeakMode = value.ReadOwnWeakMode();
+                    WeakTableRegistry.Register(this);
+                }
+
+                RefreshWeakMode();
             }
         }
         private Table _metaTable;
+
+        private void NotifyModeFieldChanged(string key)
+        {
+            if (
+                _storage.IsUsedAsMetatable
+                && string.Equals(key, Metamethods.Mode, StringComparison.Ordinal)
+            )
+            {
+                _storage.PublishedWeakMode = ReadOwnWeakMode();
+                WeakTableRegistry.RefreshTablesUsingMetatable(this);
+            }
+        }
+
+        private void NotifyMetatableChanged()
+        {
+            if (_storage.IsUsedAsMetatable)
+            {
+                _storage.PublishedWeakMode = ReadOwnWeakMode();
+                WeakTableRegistry.RefreshTablesUsingMetatable(this);
+            }
+        }
+
+        private byte ReadOwnWeakMode()
+        {
+            byte mode = 0;
+            if (
+                TryRawGet(Metamethods.Mode, out LuaValue modeValue)
+                && modeValue.Type == DataType.String
+            )
+            {
+                string text = modeValue.String;
+                if (text != null)
+                {
+                    for (int i = 0; i < text.Length; i++)
+                    {
+                        char c = text[i];
+                        if (c == '\0')
+                        {
+                            break;
+                        }
+
+                        if (c == 'k')
+                        {
+                            mode |= WeakTableStorage.ModeWeakKeys;
+                        }
+                        else if (c == 'v')
+                        {
+                            mode |= WeakTableStorage.ModeWeakValues;
+                        }
+                    }
+                }
+            }
+
+            return mode;
+        }
+
+        /// Gets whether this table currently uses weak-table backing storage.
+        internal bool HasWeakStorage => _storage.HasWeakStorage;
+
+        /// Gets or sets whether this table is in the per-script weak-table registry.
+        internal bool WeakRegistryRegistered
+        {
+            get { return _storage.WeakRegistryRegistered; }
+            set { _storage.WeakRegistryRegistered = value; }
+        }
+
+        /// Reads the metatable __mode field and migrates storage to match.
+        internal void RefreshWeakMode()
+        {
+            byte mode = _metaTable?._storage.PublishedWeakMode ?? 0;
+            if (_storage.SetWeakMode(mode, ResolveCompatibilityVersion()))
+            {
+                _cachedLength = -1;
+                SyncTrackedMemory();
+            }
+        }
+
+        /// Removes weak entries collected by the host collector.
+        internal void SweepWeakEntries(bool updateOwnerState)
+        {
+            bool changed = _storage.SweepWeakEntries();
+            if (updateOwnerState)
+            {
+                if (changed)
+                {
+                    _cachedLength = -1;
+                }
+
+                SyncTrackedMemory();
+            }
+        }
 
         /// <summary>
         /// Enumerates the key/value pairs.

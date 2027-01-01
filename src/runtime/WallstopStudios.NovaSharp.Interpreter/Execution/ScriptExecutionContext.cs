@@ -615,6 +615,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
         public Script Script => _processor.GetScript();
 
         /// <summary>
+        /// Gets the script object associated with this request, or <c>null</c> when the context is
+        /// a default value used by direct unit invocations.
+        /// </summary>
+        internal Script GetScriptOrNull()
+        {
+            return _processor == null ? null : _processor.GetScript();
+        }
+
+        /// <summary>
         /// Gets the processor used for native work and synchronous library callbacks.
         /// </summary>
         internal Processor NativeInstructionBudgetProcessor => _processor.ActiveProcessor;
@@ -636,6 +645,20 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
             if (processor != null && processor.IsOwnedByCurrentThread())
             {
                 processor.ReleaseDeferredValueStackSlots();
+            }
+        }
+
+        /// <summary>
+        /// Releases value-stack and borrowed tuple slots that are no longer referenced before a
+        /// host-wide garbage collection so discarded iterator results cannot root weak values.
+        /// </summary>
+        internal void ReleaseCollectionRoots()
+        {
+            Processor processor = _identity < 0 ? _processor.ActiveProcessor : _processor;
+            if (processor != null && processor.IsOwnedByCurrentThread())
+            {
+                processor.ReleaseDeferredValueStackSlots();
+                processor.ReleaseUnreferencedBorrowedTuples();
             }
         }
 

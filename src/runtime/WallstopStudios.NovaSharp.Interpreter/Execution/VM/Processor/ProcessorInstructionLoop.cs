@@ -8675,7 +8675,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                             table,
                             out int cachedNode
                         )
-                        && table.TrySetExistingStringNode(cachedNode, in value)
+                        && table.TrySetExistingStringNode(cachedNode, key, in value)
                     )
                     {
                         _valueStack.RemoveLastDeferred();
@@ -8855,6 +8855,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 if (stackValue.Type is not (DataType.Tuple or DataType.Void))
                 {
                     Table table = baseValue.TableUnchecked;
+                    string key = _code.GetValueReferenceAt(i.ValueIndex).String;
                     int instructionIndex = instructionPtr - 1;
                     NamedIndexCache cache = _namedIndexCache;
                     if (
@@ -8865,7 +8866,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                             table,
                             out int cachedNode
                         )
-                        && table.TrySetExistingStringNode(cachedNode, in stackValue)
+                        && table.TrySetExistingStringNode(cachedNode, key, in stackValue)
                     )
                     {
                         return instructionPtr;
@@ -8903,6 +8904,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                 if (stackValue.Type != DataType.Tuple && stackValue.Type != DataType.Void)
                 {
                     Table table = baseSlot.TableUnchecked;
+                    string key = originalIdx.String;
                     int instructionIndex = instructionPtr - 1;
                     NamedIndexCache cache = _namedIndexCache;
                     if (
@@ -8913,14 +8915,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                             table,
                             out int cachedNode
                         )
-                        && table.TrySetExistingStringNode(cachedNode, in stackValue)
+                        && table.TrySetExistingStringNode(cachedNode, key, in stackValue)
                     )
                     {
                         _valueStack.RemoveLastDeferred(1);
                         return instructionPtr;
                     }
 
-                    string key = originalIdx.String;
                     int stringKeyHash = TableStorage.ComputeStringHash(key);
                     if (
                         table.TrySetExistingStringHashedNode(
@@ -8965,7 +8966,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                             table,
                             out int cachedNode
                         )
-                        && table.TrySetExistingStringNode(cachedNode, in value)
+                        && table.TrySetExistingStringNode(cachedNode, key, in value)
                     )
                     {
                         return instructionPtr;
@@ -9313,6 +9314,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
             int nodeIndex
         )
         {
+            if (nodeIndex < 0)
+            {
+                return;
+            }
+
             NamedIndexCache cache = _namedIndexCache;
             if (cache == null)
             {

@@ -3,7 +3,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
     using System;
     using System.Diagnostics;
     using System.Runtime.CompilerServices;
+    using System.Threading;
     using global::NovaSharp;
+    using Compatibility;
     using WallstopStudios.NovaSharp.Interpreter.DataStructs;
 
     /// <summary>
@@ -64,7 +66,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             public int next;
         }
 
-        private LuaValue[] _array;
+        private object _array;
 
         /// <summary>
         /// One presence bit per array slot. Array values cannot encode absence because nil is a
@@ -77,34 +79,186 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <summary>Bucket table holding one-based node indices; zero means the bucket is empty.</summary>
         private int[] _buckets;
 
+        private bool _weakRegistered;
+        private bool _weakActive;
+        private bool _isUsedAsMetatable;
+
         private int _arrayCount;
         private int _nodeCount;
-        private int _deadCount;
+        private const int DeadCountMask = (1 << 30) - 1;
+        private int _deadCountAndMode;
         private bool _hasSequenceReservation;
         private long _version;
         private long _structureVersion;
 
+        /// Gets whether this store is backed by weak-table storage.
+        internal bool HasWeakStorage => _weakActive;
+
+        private int DeadCount
+        {
+            get { return Volatile.Read(ref _deadCountAndMode) & DeadCountMask; }
+            set
+            {
+                while (true)
+                {
+                    int current = Volatile.Read(ref _deadCountAndMode);
+                    int desired = (current & ~DeadCountMask) | (value & DeadCountMask);
+                    if (
+                        Interlocked.CompareExchange(ref _deadCountAndMode, desired, current)
+                        == current
+                    )
+                    {
+                        return;
+                    }
+                }
+            }
+        }
+
+        /// Gets or publishes the latest __mode byte for concurrent metatable readers.
+        internal byte PublishedWeakMode
+        {
+            get { return (byte)((uint)Volatile.Read(ref _deadCountAndMode) >> 30); }
+            set
+            {
+                while (true)
+                {
+                    int current = Volatile.Read(ref _deadCountAndMode);
+                    int desired = (current & DeadCountMask) | ((value & 3) << 30);
+                    if (
+                        Interlocked.CompareExchange(ref _deadCountAndMode, desired, current)
+                        == current
+                    )
+                    {
+                        return;
+                    }
+                }
+            }
+        }
+
+        /// Gets or sets whether the owning table is in the weak-table registry.
+        internal bool WeakRegistryRegistered
+        {
+            get { return _weakRegistered; }
+            set { _weakRegistered = value; }
+        }
+
+        /// Gets whether the owning table has been attached as another table's metatable.
+        internal bool IsUsedAsMetatable => _isUsedAsMetatable;
+
+        /// Records that the owning table has been attached as another table's metatable.
+        internal void MarkUsedAsMetatable()
+        {
+            _isUsedAsMetatable = true;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private LuaValue[] GetStrongArray()
+        {
+            return Unsafe.As<object, LuaValue[]>(ref _array);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private WeakTableStorage GetWeakStorage()
+        {
+            return (WeakTableStorage)_array;
+        }
+
+        private void SetWeakStorage(WeakTableStorage storage)
+        {
+            _weakActive = storage != null;
+            _array = storage;
+        }
+
         /// <summary>
         /// Gets the number of live entries, counting entries whose value is nil.
         /// </summary>
-        public int Count => _arrayCount + _nodeCount - _deadCount;
+        public int Count
+        {
+            get
+            {
+                if (_weakActive)
+                {
+                    lock (WeakTableRegistry.WeakOperationSync)
+                    {
+                        if (_weakActive)
+                        {
+                            return GetWeakStorage().Count;
+                        }
+                    }
+                }
+
+                return _arrayCount + _nodeCount - DeadCount;
+            }
+        }
 
         /// <summary>
         /// Gets a monotonically increasing token bumped whenever a stored value changes.
         /// Inline caches compare this token before reusing a cached read value.
         /// </summary>
-        internal long Version => _version;
+        internal long Version
+        {
+            get
+            {
+                if (_weakActive)
+                {
+                    lock (WeakTableRegistry.WeakOperationSync)
+                    {
+                        if (_weakActive)
+                        {
+                            return GetWeakStorage().Version;
+                        }
+                    }
+                }
+
+                return _version;
+            }
+        }
 
         /// <summary>
         /// Gets a token bumped whenever the node array layout or live-node set changes.
         /// Named-field caches keep a node index and compare this token before reading it.
         /// </summary>
-        internal long StructureVersion => _structureVersion;
+        internal long StructureVersion
+        {
+            get
+            {
+                if (_weakActive)
+                {
+                    lock (WeakTableRegistry.WeakOperationSync)
+                    {
+                        if (_weakActive)
+                        {
+                            return GetWeakStorage().StructureVersion;
+                        }
+                    }
+                }
+
+                return _structureVersion;
+            }
+        }
 
         /// <summary>
         /// Gets the number of slots in the array part.
         /// </summary>
-        public int ArrayCapacity => _array == null ? 0 : _array.Length;
+        public int ArrayCapacity
+        {
+            get
+            {
+                if (_weakActive)
+                {
+                    lock (WeakTableRegistry.WeakOperationSync)
+                    {
+                        if (_weakActive)
+                        {
+                            return GetWeakStorage().ArrayCapacity;
+                        }
+                    }
+                }
+
+                LuaValue[] array = GetStrongArray();
+                return array == null ? 0 : array.Length;
+            }
+        }
 
         /// <summary>
         /// Gets an estimate of the bytes retained by the array, node, and bucket tables.
@@ -113,12 +267,24 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         {
             get
             {
+                if (_weakActive)
+                {
+                    lock (WeakTableRegistry.WeakOperationSync)
+                    {
+                        if (_weakActive)
+                        {
+                            return GetWeakStorage().StructuralBytes;
+                        }
+                    }
+                }
+
                 long bytes = 0;
-                if (_array is { Length: > 0 })
+                LuaValue[] array = GetStrongArray();
+                if (array is { Length: > 0 })
                 {
                     bytes +=
                         ArrayObjectOverhead
-                        + ((long)_array.Length * PoolElementSize<LuaValue>.EstimatedBytes);
+                        + ((long)array.Length * PoolElementSize<LuaValue>.EstimatedBytes);
                 }
 
                 if (_arrayOccupancy is { Length: > 0 })
@@ -155,13 +321,25 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// </summary>
         public void Clear()
         {
+            if (_weakActive)
+            {
+                lock (WeakTableRegistry.WeakOperationSync)
+                {
+                    if (_weakActive)
+                    {
+                        GetWeakStorage().Clear();
+                        return;
+                    }
+                }
+            }
+
             _array = null;
             _arrayOccupancy = null;
             _nodes = null;
             _buckets = null;
             _arrayCount = 0;
             _nodeCount = 0;
-            _deadCount = 0;
+            DeadCount = 0;
             _hasSequenceReservation = false;
             unchecked
             {
@@ -175,6 +353,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// </summary>
         internal void Preallocate(int sequenceCapacity, int recordCapacity)
         {
+            if (_weakActive)
+            {
+                lock (WeakTableRegistry.WeakOperationSync)
+                {
+                    if (_weakActive)
+                    {
+                        GetWeakStorage().Preallocate(sequenceCapacity, recordCapacity);
+                        return;
+                    }
+                }
+            }
+
             if (sequenceCapacity != 0 || recordCapacity != 0)
             {
                 Resize(
@@ -182,6 +372,137 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                     Math.Min(recordCapacity, MaxInitialCapacity)
                 );
                 _hasSequenceReservation = sequenceCapacity != 0;
+            }
+        }
+
+        /// Migrates between strong and weak storage for the requested mode.
+        internal bool SetWeakMode(byte mode, LuaCompatibilityVersion version)
+        {
+            lock (WeakTableRegistry.WeakOperationSync)
+            {
+                long publishedVersion = Version;
+                long publishedStructureVersion = StructureVersion;
+                if (_weakActive)
+                {
+                    WeakTableStorage current = GetWeakStorage();
+                    if (current.Matches(mode, version))
+                    {
+                        return false;
+                    }
+
+                    WeakTableStorage replacement = new WeakTableStorage(mode, version);
+                    CopyWeakToWeak(current, replacement);
+                    current.Clear();
+                    replacement.SeedVersionCounters(
+                        publishedVersion + 1,
+                        publishedStructureVersion + 1
+                    );
+                    SetWeakStorage(replacement);
+                    SeedStrongVersions(publishedVersion + 1, publishedStructureVersion + 1);
+                    return true;
+                }
+
+                if (mode == 0)
+                {
+                    return false;
+                }
+
+                WeakTableStorage weakStorage = new WeakTableStorage(mode, version);
+                CopyStrongToWeak(weakStorage);
+                ResetStrongStorage();
+                weakStorage.SeedVersionCounters(
+                    publishedVersion + 1,
+                    publishedStructureVersion + 1
+                );
+                SetWeakStorage(weakStorage);
+                SeedStrongVersions(publishedVersion + 1, publishedStructureVersion + 1);
+                return true;
+            }
+        }
+
+        private void SeedStrongVersions(long version, long structureVersion)
+        {
+            if (_version < version)
+            {
+                _version = version;
+            }
+
+            if (_structureVersion < structureVersion)
+            {
+                _structureVersion = structureVersion;
+            }
+        }
+
+        /// Sweeps collected weak entries and reports whether anything changed.
+        internal bool SweepWeakEntries()
+        {
+            lock (WeakTableRegistry.WeakOperationSync)
+            {
+                return _weakActive && GetWeakStorage().SweepWeakReferences();
+            }
+        }
+
+        private void ResetStrongStorage()
+        {
+            _weakActive = false;
+            _array = null;
+            _arrayOccupancy = null;
+            _nodes = null;
+            _buckets = null;
+            _arrayCount = 0;
+            _nodeCount = 0;
+            DeadCount = 0;
+            _hasSequenceReservation = false;
+        }
+
+        private void CopyStrongToWeak(WeakTableStorage destination)
+        {
+            LuaValue[] array = GetStrongArray();
+            if (array != null)
+            {
+                for (int slot = 0; slot < array.Length; slot++)
+                {
+                    if (IsArraySlotOccupied(slot))
+                    {
+                        destination.SetInt(slot + 1, array[slot], out _);
+                    }
+                }
+            }
+
+            Node[] nodes = _nodes;
+            if (nodes != null)
+            {
+                for (int i = 0; i < _nodeCount; i++)
+                {
+                    ref Node node = ref nodes[i];
+                    if (!IsNodeLive(in node))
+                    {
+                        continue;
+                    }
+
+                    InsertWeak(destination, node.key, node.value);
+                }
+            }
+        }
+
+        private static void CopyWeakToWeak(WeakTableStorage source, WeakTableStorage destination)
+        {
+            source.CopyEntriesTo(destination);
+        }
+
+        private static void InsertWeak(WeakTableStorage destination, LuaValue key, LuaValue value)
+        {
+            if (key.Type == DataType.String)
+            {
+                destination.SetString(key.String, value, out _);
+            }
+            else if (TryGetPositiveIntKey(key, out int intKey))
+            {
+                destination.SetInt(intKey, value, out _);
+            }
+            else
+            {
+                destination.SetValue(key, value, out _);
             }
         }
 
@@ -195,7 +516,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool TryGetInt(int key, out LuaValue value)
         {
-            LuaValue[] array = _array;
+            if (_weakActive)
+            {
+                lock (WeakTableRegistry.WeakOperationSync)
+                {
+                    if (_weakActive)
+                    {
+                        return GetWeakStorage().TryGetInt(key, out value);
+                    }
+                }
+            }
+
+            LuaValue[] array = GetStrongArray();
             if (array != null && (uint)(key - 1) < (uint)array.Length)
             {
                 int slot = key - 1;
@@ -238,7 +570,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool TryCopyNonNilIntTo(int key, ref LuaValue destination)
         {
-            LuaValue[] array = _array;
+            if (_weakActive)
+            {
+                lock (WeakTableRegistry.WeakOperationSync)
+                {
+                    if (_weakActive)
+                    {
+                        return GetWeakStorage().TryCopyNonNilIntTo(key, ref destination);
+                    }
+                }
+            }
+
+            LuaValue[] array = GetStrongArray();
             if (array != null && (uint)(key - 1) < (uint)array.Length)
             {
                 ref readonly LuaValue candidate = ref array[key - 1];
@@ -277,6 +620,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool TryGetString(string key, out LuaValue value)
         {
+            if (_weakActive)
+            {
+                lock (WeakTableRegistry.WeakOperationSync)
+                {
+                    if (_weakActive)
+                    {
+                        return GetWeakStorage().TryGetString(key, out value);
+                    }
+                }
+            }
+
             int node = FindString(key);
             if (node >= 0)
             {
@@ -294,6 +648,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// </summary>
         public bool TryGetStringHashed(string key, int hash, out LuaValue value)
         {
+            if (_weakActive)
+            {
+                lock (WeakTableRegistry.WeakOperationSync)
+                {
+                    if (_weakActive)
+                    {
+                        return GetWeakStorage().TryGetStringHashed(key, hash, out value);
+                    }
+                }
+            }
+
             int node = FindStringHashed(key, hash);
             if (node >= 0)
             {
@@ -317,6 +682,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             out int node
         )
         {
+            if (_weakActive)
+            {
+                lock (WeakTableRegistry.WeakOperationSync)
+                {
+                    if (_weakActive)
+                    {
+                        return GetWeakStorage()
+                            .TryGetNonNilStringHashedNode(key, hash, ref value, out node);
+                    }
+                }
+            }
+
             node = FindStringHashed(key, hash);
             if (node >= 0)
             {
@@ -332,11 +709,43 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         }
 
         /// <summary>
+        /// Reports whether a positive integer key represents an array-part cursor rather than a
+        /// hash-part cursor. Weak storage uses the reference table sizing heuristic to preserve
+        /// Lua 5.3 integral-float cursor validation.
+        /// </summary>
+        internal bool IsArrayPartCursor(int key, int nodeIndex)
+        {
+            if (_weakActive)
+            {
+                lock (WeakTableRegistry.WeakOperationSync)
+                {
+                    if (_weakActive)
+                    {
+                        return GetWeakStorage().IsLogicalArrayKey(key);
+                    }
+                }
+            }
+
+            return nodeIndex == 0;
+        }
+
+        /// <summary>
         /// Finds the live node index for a string key, or returns <c>false</c> when the key is
         /// absent.
         /// </summary>
         internal bool TryFindStringNode(string key, out int node)
         {
+            if (_weakActive)
+            {
+                lock (WeakTableRegistry.WeakOperationSync)
+                {
+                    if (_weakActive)
+                    {
+                        return GetWeakStorage().TryFindStringNode(key, out node);
+                    }
+                }
+            }
+
             node = FindString(key);
             return node >= 0;
         }
@@ -349,6 +758,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal bool TryGetNodeNonNilValue(int node, out LuaValue value)
         {
+            if (_weakActive)
+            {
+                lock (WeakTableRegistry.WeakOperationSync)
+                {
+                    if (_weakActive)
+                    {
+                        return GetWeakStorage().TryGetNodeNonNilValue(node, out value);
+                    }
+                }
+            }
+
             Node[] nodes = _nodes;
             if (nodes != null && (uint)node < (uint)_nodeCount)
             {
@@ -365,15 +785,48 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         }
 
         /// <summary>
-        /// Reads a cached node after the caller validated the table's structure version. The
-        /// structure-version match guarantees the node index is still in range and live, so only
-        /// the live-value check remains.
+        /// Reads a cached node only if the current structure version still matches the caller's
+        /// cached version. Weak tables validate the version and read the node atomically under the
+        /// shared weak-operation lock so a concurrent sweep cannot invalidate the node index.
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal bool TryGetValidatedNodeNonNilValue(int node, out LuaValue value)
+        internal bool TryGetValidatedNodeNonNilValue(
+            int node,
+            long expectedStructureVersion,
+            out LuaValue value
+        )
         {
+            if (_weakActive)
+            {
+                lock (WeakTableRegistry.WeakOperationSync)
+                {
+                    if (_weakActive)
+                    {
+                        WeakTableStorage weak = GetWeakStorage();
+                        if (weak.StructureVersion != expectedStructureVersion)
+                        {
+                            value = default;
+                            return false;
+                        }
+
+                        return weak.TryGetValidatedNodeNonNilValue(node, out value);
+                    }
+                }
+            }
+
+            if (_structureVersion != expectedStructureVersion)
+            {
+                value = default;
+                return false;
+            }
+
             Node[] nodes = _nodes;
-            if (nodes != null && !nodes[node].value.IsNil)
+            if (
+                nodes != null
+                && (uint)node < (uint)_nodeCount
+                && nodes[node].hash >= 0
+                && !nodes[node].value.IsNil
+            )
             {
                 value = nodes[node].value;
                 return true;
@@ -395,6 +848,24 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             out LuaValue previous
         )
         {
+            if (_weakActive)
+            {
+                lock (WeakTableRegistry.WeakOperationSync)
+                {
+                    if (_weakActive)
+                    {
+                        return GetWeakStorage()
+                            .TrySetStringNodeExistingHashed(
+                                key,
+                                hash,
+                                in value,
+                                out node,
+                                out previous
+                            );
+                    }
+                }
+            }
+
             node = FindStringHashed(key, hash);
             if (node >= 0)
             {
@@ -422,6 +893,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal void SetNodeValue(int node, in LuaValue value)
         {
+            if (_weakActive)
+            {
+                lock (WeakTableRegistry.WeakOperationSync)
+                {
+                    if (_weakActive)
+                    {
+                        GetWeakStorage().SetNodeValue(node, in value);
+                        return;
+                    }
+                }
+            }
+
             ref Node candidate = ref _nodes[node];
             value.CopyTo(ref candidate.value);
             unchecked
@@ -437,6 +920,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal bool TrySetExistingNodeNonNil(int node, in LuaValue value)
         {
+            if (_weakActive)
+            {
+                lock (WeakTableRegistry.WeakOperationSync)
+                {
+                    if (_weakActive)
+                    {
+                        return GetWeakStorage().TrySetExistingNodeNonNil(node, in value);
+                    }
+                }
+            }
+
             Node[] nodes = _nodes;
             if (nodes != null && (uint)node < (uint)_nodeCount)
             {
@@ -464,6 +958,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal bool TrySetValidatedExistingNodeNonNil(int node, in LuaValue value)
         {
+            if (_weakActive)
+            {
+                lock (WeakTableRegistry.WeakOperationSync)
+                {
+                    if (_weakActive)
+                    {
+                        return GetWeakStorage().TrySetValidatedExistingNodeNonNil(node, in value);
+                    }
+                }
+            }
+
             Node[] nodes = _nodes;
             if (nodes != null && !nodes[node].value.IsNil)
             {
@@ -493,6 +998,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// </summary>
         public bool TryGetValue(LuaValue key, out LuaValue value)
         {
+            if (_weakActive)
+            {
+                lock (WeakTableRegistry.WeakOperationSync)
+                {
+                    if (_weakActive)
+                    {
+                        return GetWeakStorage().TryGetValue(key, out value);
+                    }
+                }
+            }
+
             int node = FindValue(key);
             if (node >= 0)
             {
@@ -514,7 +1030,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// </summary>
         public bool SetInt(int key, LuaValue value, out LuaValue previous)
         {
-            LuaValue[] array = _array;
+            if (_weakActive)
+            {
+                lock (WeakTableRegistry.WeakOperationSync)
+                {
+                    if (_weakActive)
+                    {
+                        return GetWeakStorage().SetInt(key, value, out previous);
+                    }
+                }
+            }
+
+            LuaValue[] array = GetStrongArray();
             if (array != null && (uint)(key - 1) < (uint)array.Length)
             {
                 int slot = key - 1;
@@ -575,7 +1102,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool TrySetIntExisting(int key, LuaValue value, out LuaValue previous)
         {
-            LuaValue[] array = _array;
+            if (_weakActive)
+            {
+                lock (WeakTableRegistry.WeakOperationSync)
+                {
+                    if (_weakActive)
+                    {
+                        return GetWeakStorage().TrySetIntExisting(key, value, out previous);
+                    }
+                }
+            }
+
+            LuaValue[] array = GetStrongArray();
             if (array != null && (uint)(key - 1) < (uint)array.Length)
             {
                 int slot = key - 1;
@@ -610,7 +1148,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool TrySetIntExistingNonNil(int key, in LuaValue value, out bool previousWasNaN)
         {
-            LuaValue[] array = _array;
+            if (_weakActive)
+            {
+                lock (WeakTableRegistry.WeakOperationSync)
+                {
+                    if (_weakActive)
+                    {
+                        return GetWeakStorage()
+                            .TrySetIntExistingNonNil(key, in value, out previousWasNaN);
+                    }
+                }
+            }
+
+            LuaValue[] array = GetStrongArray();
             if (array != null && (uint)(key - 1) < (uint)array.Length)
             {
                 int slot = key - 1;
@@ -692,6 +1242,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// </summary>
         public bool TrySetStringExisting(string key, LuaValue value, out LuaValue previous)
         {
+            if (_weakActive)
+            {
+                lock (WeakTableRegistry.WeakOperationSync)
+                {
+                    if (_weakActive)
+                    {
+                        return GetWeakStorage().TrySetStringExisting(key, value, out previous);
+                    }
+                }
+            }
+
             if (_buckets == null)
             {
                 previous = LuaValue.Nil;
@@ -712,6 +1273,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             out LuaValue previous
         )
         {
+            if (_weakActive)
+            {
+                lock (WeakTableRegistry.WeakOperationSync)
+                {
+                    if (_weakActive)
+                    {
+                        return GetWeakStorage()
+                            .TrySetStringExistingHashed(key, hash, value, out previous);
+                    }
+                }
+            }
+
             int node = FindStringHashed(key, hash);
             if (node >= 0)
             {
@@ -740,6 +1313,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// </summary>
         public bool TrySetValueExisting(LuaValue key, LuaValue value, out LuaValue previous)
         {
+            if (_weakActive)
+            {
+                lock (WeakTableRegistry.WeakOperationSync)
+                {
+                    if (_weakActive)
+                    {
+                        return GetWeakStorage().TrySetValueExisting(key, value, out previous);
+                    }
+                }
+            }
+
             int node = FindValue(key);
             if (node >= 0)
             {
@@ -768,6 +1352,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// </summary>
         public bool SetString(string key, LuaValue value, out LuaValue previous)
         {
+            if (_weakActive)
+            {
+                lock (WeakTableRegistry.WeakOperationSync)
+                {
+                    if (_weakActive)
+                    {
+                        return GetWeakStorage().SetString(key, value, out previous);
+                    }
+                }
+            }
+
             int node = FindString(key);
             if (node >= 0)
             {
@@ -798,6 +1393,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// </summary>
         public bool SetValue(LuaValue key, LuaValue value, out LuaValue previous)
         {
+            if (_weakActive)
+            {
+                lock (WeakTableRegistry.WeakOperationSync)
+                {
+                    if (_weakActive)
+                    {
+                        return GetWeakStorage().SetValue(key, value, out previous);
+                    }
+                }
+            }
+
             int node = FindValue(key);
             if (node >= 0)
             {
@@ -830,7 +1436,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// </summary>
         public bool RemoveInt(int key)
         {
-            LuaValue[] array = _array;
+            if (_weakActive)
+            {
+                lock (WeakTableRegistry.WeakOperationSync)
+                {
+                    if (_weakActive)
+                    {
+                        return GetWeakStorage().RemoveInt(key);
+                    }
+                }
+            }
+
+            LuaValue[] array = GetStrongArray();
             if (array != null && (uint)(key - 1) < (uint)array.Length)
             {
                 int slot = key - 1;
@@ -858,6 +1475,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// </summary>
         public bool RemoveString(string key)
         {
+            if (_weakActive)
+            {
+                lock (WeakTableRegistry.WeakOperationSync)
+                {
+                    if (_weakActive)
+                    {
+                        return GetWeakStorage().RemoveString(key);
+                    }
+                }
+            }
+
             return RemoveNode(FindString(key));
         }
 
@@ -867,6 +1495,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// </summary>
         public bool RemoveValue(LuaValue key)
         {
+            if (_weakActive)
+            {
+                lock (WeakTableRegistry.WeakOperationSync)
+                {
+                    if (_weakActive)
+                    {
+                        return GetWeakStorage().RemoveValue(key);
+                    }
+                }
+            }
+
             return RemoveNode(FindValue(key));
         }
 
@@ -875,9 +1514,21 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// </summary>
         public void CollectDeadKeys()
         {
+            if (_weakActive)
+            {
+                lock (WeakTableRegistry.WeakOperationSync)
+                {
+                    if (_weakActive)
+                    {
+                        GetWeakStorage().CollectDeadKeys();
+                        return;
+                    }
+                }
+            }
+
             bool reclaimed = false;
 
-            LuaValue[] array = _array;
+            LuaValue[] array = GetStrongArray();
             if (array != null)
             {
                 for (int i = 0; i < array.Length; i++)
@@ -904,7 +1555,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                         node.key = LuaValue.Nil;
                         node.value = LuaValue.Nil;
                         node.hash = -1;
-                        _deadCount++;
+                        DeadCount++;
                         reclaimed = true;
                     }
                 }
@@ -912,9 +1563,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 
             // Rebuild whenever anything was reclaimed, not just when a hash node died. A table whose
             // nils all lived in the array part would otherwise keep an array sized for keys it no
-            // longer holds, and keep it charged against the sandbox memory limit. _deadCount is
+            // longer holds, and keep it charged against the sandbox memory limit. DeadCount is
             // checked too so nodes removed earlier by Remove() are compacted here as well.
-            if (reclaimed || _deadCount > 0)
+            if (reclaimed || DeadCount > 0)
             {
                 Rehash(0, hasPendingEntry: false);
                 unchecked
@@ -943,7 +1594,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             out TablePair pair
         )
         {
-            LuaValue[] array = _array;
+            if (_weakActive)
+            {
+                lock (WeakTableRegistry.WeakOperationSync)
+                {
+                    if (_weakActive)
+                    {
+                        return GetWeakStorage()
+                            .TryAdvance(ref arrayIndex, ref nodeIndex, skipNilValues, out pair);
+                    }
+                }
+            }
+
+            LuaValue[] array = GetStrongArray();
             int arrayLength = array == null ? 0 : array.Length;
             while (arrayIndex < arrayLength)
             {
@@ -981,7 +1644,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// </summary>
         public bool TryLocateInt(int key, out int arrayIndex, out int nodeIndex)
         {
-            LuaValue[] array = _array;
+            if (_weakActive)
+            {
+                lock (WeakTableRegistry.WeakOperationSync)
+                {
+                    if (_weakActive)
+                    {
+                        return GetWeakStorage().TryLocateInt(key, out arrayIndex, out nodeIndex);
+                    }
+                }
+            }
+
+            LuaValue[] array = GetStrongArray();
             if (
                 array != null
                 && (uint)(key - 1) < (uint)array.Length
@@ -1001,6 +1675,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// </summary>
         public bool TryLocateString(string key, out int arrayIndex, out int nodeIndex)
         {
+            if (_weakActive)
+            {
+                lock (WeakTableRegistry.WeakOperationSync)
+                {
+                    if (_weakActive)
+                    {
+                        return GetWeakStorage().TryLocateString(key, out arrayIndex, out nodeIndex);
+                    }
+                }
+            }
+
             return TryLocateNode(FindString(key), out arrayIndex, out nodeIndex);
         }
 
@@ -1010,6 +1695,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// </summary>
         public bool TryLocateValue(LuaValue key, out int arrayIndex, out int nodeIndex)
         {
+            if (_weakActive)
+            {
+                lock (WeakTableRegistry.WeakOperationSync)
+                {
+                    if (_weakActive)
+                    {
+                        return GetWeakStorage().TryLocateValue(key, out arrayIndex, out nodeIndex);
+                    }
+                }
+            }
+
             return TryLocateNode(FindValue(key), out arrayIndex, out nodeIndex);
         }
 
@@ -1022,7 +1718,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 return false;
             }
 
-            arrayIndex = _array == null ? 0 : _array.Length;
+            LuaValue[] array = GetStrongArray();
+            arrayIndex = array == null ? 0 : array.Length;
             nodeIndex = node + 1;
             return true;
         }
@@ -1167,7 +1864,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             nodes[node].value = LuaValue.Nil;
             nodes[node].hash = -1;
             nodes[node].next = -1;
-            _deadCount++;
+            DeadCount++;
             unchecked
             {
                 _version++;
@@ -1186,7 +1883,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 Rehash(intKeyCandidate, hasPendingEntry: true);
 
                 // The rehash may have grown the array part far enough to swallow this key.
-                LuaValue[] grown = _array;
+                LuaValue[] grown = GetStrongArray();
                 if (
                     intKeyCandidate > 0
                     && grown != null
@@ -1234,7 +1931,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             nums.Clear();
 
             int totalIntKeys = 0;
-            LuaValue[] array = _array;
+            LuaValue[] array = GetStrongArray();
             Node[] nodes = _nodes;
             if (nodes != null)
             {
@@ -1319,7 +2016,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// Applies PUC-Lua's <c>computesizes</c> rule: the array part is the largest power of two
         /// <c>n</c> for which more than <c>n / 2</c> of the integer keys in <c>[1, n]</c> are present.
         /// </summary>
-        private static int ComputeArrayCapacity(ReadOnlySpan<int> nums, int totalIntKeys)
+        internal static int ComputeArrayCapacity(ReadOnlySpan<int> nums, int totalIntKeys)
         {
             int optimal = 0;
             int cumulative = 0;
@@ -1347,7 +2044,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 _structureVersion++;
             }
 
-            LuaValue[] oldArray = _array;
+            LuaValue[] oldArray = GetStrongArray();
             uint[] oldArrayOccupancy = _arrayOccupancy;
             Node[] oldNodes = _nodes;
             int oldNodeCount = _nodeCount;
@@ -1369,7 +2066,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             _nodes = nodes;
             _buckets = buckets;
             _nodeCount = 0;
-            _deadCount = 0;
+            DeadCount = 0;
 
             // Preserve iteration order: the array prefix first, then surviving nodes in insertion order.
             if (!keepArray && oldArray != null)
@@ -1380,7 +2077,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                     LuaValue value = oldArray[i];
                     if (IsArraySlotOccupied(oldArrayOccupancy, i))
                     {
-                        _array[i] = value;
+                        GetStrongArray()[i] = value;
                         MarkArraySlotOccupied(i);
                         _arrayCount++;
                     }
@@ -1421,7 +2118,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 
         private void ReinsertInt(int key, LuaValue value)
         {
-            LuaValue[] array = _array;
+            LuaValue[] array = GetStrongArray();
             if (array != null && (uint)(key - 1) < (uint)array.Length)
             {
                 int slot = key - 1;
@@ -1498,7 +2195,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// Reports whether <paramref name="key"/> is a number that routes through the integer path.
         /// Mirrors <c>Table.GetIntegralKey</c>.
         /// </summary>
-        private static bool TryGetPositiveIntKey(LuaValue key, out int intKey)
+        internal static bool TryGetPositiveIntKey(LuaValue key, out int intKey)
         {
             if (key.Type == DataType.Number)
             {
@@ -1653,7 +2350,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <summary>
         /// Returns the smallest <c>i</c> with <c>2^i &gt;= value</c>, for <c>value &gt;= 1</c>.
         /// </summary>
-        private static int CeilLog2(uint value)
+        internal static int CeilLog2(uint value)
         {
             int result = 0;
             value--;
