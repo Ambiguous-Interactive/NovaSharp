@@ -515,13 +515,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             string functionName = isInput ? "input" : "output";
             if (args[0].Type == DataType.String || args[0].Type == DataType.Number)
             {
-                string fileName = args.AsType(
-                    executionContext,
-                    0,
-                    functionName,
-                    DataType.String,
-                    false
-                ).String;
+                string fileName = TruncateFileNameAtNul(
+                    args.AsType(executionContext, 0, functionName, DataType.String, false).String
+                );
                 try
                 {
                     inp = Open(
@@ -605,13 +601,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 );
             }
 
-            string filename = args.AsType(
-                executionContext,
-                0,
-                "lines",
-                DataType.String,
-                false
-            ).String;
+            string filename = TruncateFileNameAtNul(
+                args.AsType(executionContext, 0, "lines", DataType.String, false).String
+            );
 
             LuaCompatibilityVersion version = LuaVersionDefaults.Resolve(
                 executionContext.Script.CompatibilityVersion
@@ -671,13 +663,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             in CallbackArgumentsView args
         )
         {
-            string filename = args.AsType(
-                executionContext,
-                0,
-                "open",
-                DataType.String,
-                false
-            ).String;
+            string filename = TruncateFileNameAtNul(
+                args.AsType(executionContext, 0, "open", DataType.String, false).String
+            );
             LuaValue vmode = args.AsType(executionContext, 1, "open", DataType.String, true);
             LuaValue vencoding = args.AsType(executionContext, 2, "open", DataType.String, true);
 
@@ -940,6 +928,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 mode,
                 isBinaryMode
             );
+        }
+
+        /// <summary>
+        /// Truncates a Lua file name at its first embedded NUL. Reference Lua passes Lua strings
+        /// to C <c>fopen</c> as NUL-terminated C strings, so every byte after the first NUL is
+        /// ignored by both the host open and its error message.
+        /// </summary>
+        private static string TruncateFileNameAtNul(string filename)
+        {
+            int nulIndex = filename.IndexOf('\0', StringComparison.Ordinal);
+            return nulIndex < 0 ? filename : filename.Substring(0, nulIndex);
         }
 
         private static LuaValue CreateIoOpenFailure(Exception exception, string filename)
