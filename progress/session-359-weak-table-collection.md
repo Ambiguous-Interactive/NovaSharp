@@ -40,8 +40,9 @@ across Lua 5.1–5.5.
 - Reproduction from #415 prints `COLLECTED` for `__mode = 'v'` after two
   `collectgarbage('collect')` calls (Lua 5.4 CLI), and weak-key/block-local
   probes collect as expected.
-- Differential check of all twenty fixtures against `lua5.1`–`lua5.5`
-  matched byte-for-byte on every version; the ephemeron cycle fixture prints
+- Differential check of all sixteen comparable fixtures against `lua5.1`–`lua5.5`
+  matched byte-for-byte on every version (four host-only cross-script snippets are
+  marked `novasharp-only`); the ephemeron cycle fixture prints
   `1` on Lua 5.1 and `0` on Lua 5.2–5.5 in both drivers.
 - `./scripts/build/quick.sh` — passed with 0 warnings and 0 errors.
 - Focused `WeakTable` TUnit tests — 171 passed, 0 failed.
@@ -75,5 +76,6 @@ across Lua 5.1–5.5.
   non-collectible cursor tombstones, foreign-active-script refresh deferral,
   Lua 5.3 weak-array cursor validation parity, weak-storage mode-0 promotion
   retaining weak cursor tombstones, present-nil weak-entry count parity,
-  idle-script deferred migration replay before collections, and array-part
-  traversal ordering. PR CI and merge — pending rerun.
+  idle-script deferred migration replay with exclusive processor-idle claims
+  before collections, and array-part traversal ordering. PR CI and merge —
+  pending rerun.

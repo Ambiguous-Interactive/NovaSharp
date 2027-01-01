@@ -2,6 +2,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 {
     using System;
     using System.Collections.Generic;
+    using WallstopStudios.NovaSharp.Interpreter.Execution.VM;
 
     /// <summary>
     /// Tracks tables that have a metatable so Lua-visible collections can refresh weak-table modes
@@ -62,19 +63,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 PruneDeadRegistrationsLocked();
                 for (int i = 0; i < RegisteredTables.Count; i++)
                 {
-                    if (!RegisteredTables[i].TryGetTarget(out Table table))
+                    if (RegisteredTables[i].TryGetTarget(out Table table))
                     {
-                        continue;
-                    }
-
-                    Script owner = table.OwnerScript;
-                    if (
-                        ReferenceEquals(owner, script)
-                        || owner == null
-                        || !owner.MainProcessor.IsActiveOnAnotherThread()
-                    )
-                    {
-                        table.RefreshWeakMode();
+                        TryRefreshTableSafely(table);
                     }
                 }
             }
@@ -115,17 +106,38 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                         && ReferenceEquals(table.MetaTable, metaTable)
                     )
                     {
-                        Script owner = table.OwnerScript;
-                        bool deferForActiveForeignScript =
-                            owner != null
-                            && owner.MainProcessor.IsActiveOnAnotherThread()
-                            && !table.HasWeakStorage;
-                        if (!deferForActiveForeignScript)
-                        {
-                            table.RefreshWeakMode();
-                        }
+                        TryRefreshTableSafely(table);
                     }
                 }
+            }
+        }
+
+        private static void TryRefreshTableSafely(Table table)
+        {
+            Script owner = table.OwnerScript;
+            if (
+                table.HasWeakStorage
+                || owner == null
+                || owner.MainProcessor.IsOwnedByCurrentThread()
+            )
+            {
+                table.RefreshWeakMode();
+                return;
+            }
+
+            Processor processor = owner.MainProcessor;
+            if (!processor.TryBeginExclusiveIdle())
+            {
+                return;
+            }
+
+            try
+            {
+                table.RefreshWeakMode();
+            }
+            finally
+            {
+                processor.EndExclusiveIdle();
             }
         }
 

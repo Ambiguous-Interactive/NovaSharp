@@ -1126,6 +1126,31 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         }
 
         /// <summary>
+        /// Claims an idle processor's execution state for short host-side work that must exclude
+        /// new script entries. Returns <c>false</c> when the processor is already active.
+        /// </summary>
+        internal bool TryBeginExclusiveIdle()
+        {
+            return Interlocked.CompareExchange(
+                    ref _executionState,
+                    ExecutionStateTrimming,
+                    ExecutionStateIdle
+                ) == ExecutionStateIdle;
+        }
+
+        /// <summary>
+        /// Releases an idle claim acquired by <see cref="TryBeginExclusiveIdle"/>.
+        /// </summary>
+        internal void EndExclusiveIdle()
+        {
+            Interlocked.CompareExchange(
+                ref _executionState,
+                ExecutionStateIdle,
+                ExecutionStateTrimming
+            );
+        }
+
+        /// <summary>
         /// Gets the managed thread identifier used by processor ownership and frame-cache checks.
         /// </summary>
         private static int GetThreadId()
