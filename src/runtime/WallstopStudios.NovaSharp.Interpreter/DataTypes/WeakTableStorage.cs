@@ -1088,6 +1088,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             }
 
             bool weakKey = (entry.flags & (byte)EntryFlags.WeakKey) != 0;
+            if (
+                !weakKey
+                && TryGetEntryKey(ref entry, out LuaValue key)
+                && IsWeakCollectible(key, out object keyPayload, out DataType keyType)
+            )
+            {
+                entry.strongKey = LuaValue.Nil;
+                entry.weakKey = new WeakReference<object>(keyPayload);
+                entry.keyType = keyType;
+                weakKey = true;
+            }
+
             entry.flags = (byte)(
                 (weakKey ? (byte)EntryFlags.WeakKey : (byte)EntryFlags.None)
                 | (byte)EntryFlags.Collected

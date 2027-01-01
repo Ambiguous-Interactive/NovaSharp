@@ -44,8 +44,8 @@ across Lua 5.1–5.5.
   matched byte-for-byte on every version; the ephemeron cycle fixture prints
   `1` on Lua 5.1 and `0` on Lua 5.2–5.5 in both drivers.
 - `./scripts/build/quick.sh` — passed with 0 warnings and 0 errors.
-- Focused `WeakTable` TUnit tests — 61 passed, 0 failed.
-- `./scripts/test/quick.sh --full` — 16,630 passed, 0 failed, 0 skipped.
+- Focused `WeakTable` TUnit tests — 66 passed, 0 failed.
+- `./scripts/test/quick.sh --full` — 16,635 passed, 0 failed, 0 skipped.
 - Local `check-allocation-budget.py` against the accepted performance budget:
   all scenarios at or below budget after keeping the 64-byte table header
   unchanged (local runtime provenance differs from the CI `.NET 10` budget;
@@ -54,8 +54,9 @@ across Lua 5.1–5.5.
   0 errors.
 - `bash ./scripts/dev/pre-commit.sh` — passed, including CSharpier, Markdown,
   PLAN hygiene, naming audit, and VM hot-path allocation lint.
-- PR #536 review feedback addressed: cross-script mode refresh, periodic
-  registration pruning, ephemeron retention for callback values, original-key
-  preservation on overwrite, pending-`next` cursor tombstones, NUL mode
+- PR #536 review feedback addressed: immediate metatable mode propagation with
+  script-scoped collection refresh, periodic registration pruning, ephemeron
+  retention for callback values, original-key preservation on overwrite,
+  pending-`next` cursor tombstones that retain collectible keys weakly, NUL mode
   truncation, monotonic structure tokens after migration, and deterministic
   mode-change test pinning. PR CI and merge — pending rerun.

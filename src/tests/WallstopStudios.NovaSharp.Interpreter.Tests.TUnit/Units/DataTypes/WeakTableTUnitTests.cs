@@ -515,6 +515,25 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]
+        public async Task WeakValueTombstoneReleasesCollectibleKey(LuaCompatibilityVersion version)
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            Table weak = new(script);
+            Table meta = new(script);
+            meta.Set("__mode", LuaValue.NewString("v"));
+            weak.MetaTable = meta;
+            WeakReference<Table> keyReference = StoreWeakValueWithCollectibleKey(weak);
+
+            CollectHostGarbage();
+            await Assert.That(weak.Count).IsEqualTo(0).ConfigureAwait(false);
+            CollectHostGarbage();
+
+            await Assert.That(keyReference.TryGetTarget(out _)).IsFalse().ConfigureAwait(false);
+            await Assert.That(weak.Count).IsEqualTo(0).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
         public async Task WeakKeyOverwritePreservesOriginalStoredWrapper(
             LuaCompatibilityVersion version
         )
@@ -538,6 +557,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
             await Assert.That(weak.GetValue(first).Number).IsEqualTo(2d).ConfigureAwait(false);
             await Assert.That(weak.Count).IsEqualTo(1).ConfigureAwait(false);
             GC.KeepAlive(first);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static WeakReference<Table> StoreWeakValueWithCollectibleKey(Table weak)
+        {
+            Table key = new(weak.OwnerScript);
+            Table value = new(weak.OwnerScript);
+            WeakReference<Table> reference = new WeakReference<Table>(key);
+            weak.SetValue(LuaValue.NewTable(key), LuaValue.NewTable(value));
+            return reference;
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

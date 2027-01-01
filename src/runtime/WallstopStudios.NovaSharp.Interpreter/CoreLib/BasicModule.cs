@@ -205,7 +205,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             {
                 executionContext.ReleaseCollectionRoots();
                 Script script = executionContext.GetScriptOrNull();
-                WeakTableRegistry.PrepareForCollection();
+                WeakTableRegistry.PrepareForCollection(script);
 #if PCL || ENABLE_DOTNET
                 GC.Collect();
 #else

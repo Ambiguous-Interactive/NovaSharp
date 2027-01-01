@@ -44,15 +44,25 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             }
         }
 
-        /// Refreshes weak modes for all registered tables before a host-wide collection.
-        internal static void PrepareForCollection()
+        /// Refreshes weak modes for the collecting script before a host-wide collection. Mode
+        /// changes propagate immediately from metatable writes, so other scripts' tables are
+        /// already synchronized and must not be touched without their execution lock.
+        internal static void PrepareForCollection(Script script)
         {
+            if (script == null)
+            {
+                return;
+            }
+
             lock (Sync)
             {
                 PruneDeadRegistrationsLocked();
                 for (int i = 0; i < RegisteredTables.Count; i++)
                 {
-                    if (RegisteredTables[i].TryGetTarget(out Table table))
+                    if (
+                        RegisteredTables[i].TryGetTarget(out Table table)
+                        && ReferenceEquals(table.OwnerScript, script)
+                    )
                     {
                         table.RefreshWeakMode();
                     }
