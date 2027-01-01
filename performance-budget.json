@@ -100,7 +100,7 @@
         "runtimeVersion": "10.0.16"
       },
       "quietInstructions": 6157827,
-      "totalInstructions": 6297437,
+      "totalInstructions": 6297425,
       "workloadHash": "B329D018C8AC03677E0BAF7918ADC17DBB54C967D608348C8D57E07CBF3B5DE0"
     },
     "FibonacciRecursive": {
@@ -145,7 +145,7 @@
         "stub ReportStubBlock<MethodCallThunk>",
         "stub ReportStubBlock<VSD_DispatchStub>"
       ],
-      "nativeInstructions": 1480561241,
+      "nativeInstructions": 1480508755,
       "protocol": {
         "id": "callgrind-quiet-v1",
         "jit": "tiering-off,pgo-off,optional-relocs-off",
@@ -158,7 +158,7 @@
         "runtimeVersion": "10.0.16"
       },
       "quietInstructions": 11416291,
-      "totalInstructions": 11666902,
+      "totalInstructions": 11666893,
       "workloadHash": "CC826F82ED2F40D291F8B877E99D7F8D4A9466BD6550A1670DF073D92054FA5C"
     },
     "OneResultCall": {
@@ -197,7 +197,7 @@
         "stub ReportStubBlock<MethodCallThunk>",
         "stub ReportStubBlock<VSD_DispatchStub>"
       ],
-      "nativeInstructions": 1445418863,
+      "nativeInstructions": 1445416020,
       "protocol": {
         "id": "callgrind-quiet-v1",
         "jit": "tiering-off,pgo-off,optional-relocs-off",
@@ -209,8 +209,8 @@
         "runtimeIdentifier": "linux-x64",
         "runtimeVersion": "10.0.16"
       },
-      "quietInstructions": 93563317,
-      "totalInstructions": 95490991,
+      "quietInstructions": 93563289,
+      "totalInstructions": 95490949,
       "workloadHash": "C25764A6A20047ED5311ABA0530018A1D74408022CCF62CDC19D19FABB487B51"
     },
     "TableChurn": {
@@ -281,7 +281,7 @@
         "stub InitThreadManagerPerfMapData<JIT_CopiedWriteBarriers>",
         "stub ReportStubBlock<VSD_DispatchStub>"
       ],
-      "nativeInstructions": 1318814000,
+      "nativeInstructions": 1318809732,
       "protocol": {
         "id": "callgrind-quiet-v1",
         "jit": "tiering-off,pgo-off,optional-relocs-off",
@@ -304,7 +304,7 @@
         "instance bool [System.Collections.Concurrent] System.Collections.Concurrent.ConcurrentDictionary`2[System.ValueTuple`3[System.__Canon,System.__Canon,System.__Canon],System.__Canon]::TryAddInternal(class System.Collections.Concurrent.ConcurrentDictionary`2/Tables<!0,!1>,!0,valuetype [System.Private.CoreLib]System.Nullable`1<int32>,!1,bool,bool,!1&)[Optimized]",
         "stub ReportStubBlock<MethodCallThunk>"
       ],
-      "nativeInstructions": 1435289049,
+      "nativeInstructions": 1435259198,
       "protocol": {
         "id": "callgrind-quiet-v1",
         "jit": "tiering-off,pgo-off,optional-relocs-off",
