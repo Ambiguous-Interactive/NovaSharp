@@ -102,6 +102,70 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]
+        public async Task WeakKeyIterationSurvivesCollectionDuringTraversal(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            LuaValue result = script.DoString(
+                @"
+                local weak = setmetatable({}, { __mode = 'k' })
+                local kept = {}
+                do
+                    local dead = {}
+                    weak[dead] = 'dead'
+                end
+                weak[kept] = 'kept'
+                collectgarbage('collect')
+                collectgarbage('collect')
+                local total = 0
+                local keptSeen = 0
+                for key, value in pairs(weak) do
+                    total = total + 1
+                    if key == kept and value == 'kept' then
+                        keptSeen = keptSeen + 1
+                    end
+                    collectgarbage('collect')
+                end
+                print(total, keptSeen)
+                local outcome = total == 1 and keptSeen == 1 and 'PASS' or 'FAIL'
+                print(outcome)
+                return outcome
+                "
+            );
+
+            await Assert.That(result.String).IsEqualTo("PASS").ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task WeakKeySweepPreservesActiveHostEnumerator(LuaCompatibilityVersion version)
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            Table weak = new(script);
+            Table meta = new(script);
+            meta.Set("__mode", LuaValue.NewString("k"));
+            weak.MetaTable = meta;
+            Table key2 = new(script);
+            Table key3 = new(script);
+            TableKeysEnumerator enumerator = BeginWeakKeyEnumeration(weak, key2, key3);
+
+            CollectHostGarbage();
+            await Assert.That(weak.Count).IsEqualTo(2).ConfigureAwait(false);
+            bool hasThird = enumerator.MoveNext();
+            LuaValue thirdKey = enumerator.Current;
+
+            await Assert.That(hasThird).IsTrue().ConfigureAwait(false);
+            await Assert
+                .That(ReferenceEquals(thirdKey.TableUnchecked, key3))
+                .IsTrue()
+                .ConfigureAwait(false);
+            GC.KeepAlive(key2);
+            GC.KeepAlive(key3);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
         public async Task WeakKeysUseVersionedEphemeronRetention(LuaCompatibilityVersion version)
         {
             Script script = new(version, CoreModulePresets.Complete);
@@ -754,6 +818,23 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
             await Assert.That(weak.GetValue(first).Number).IsEqualTo(2d).ConfigureAwait(false);
             await Assert.That(weak.Count).IsEqualTo(1).ConfigureAwait(false);
             GC.KeepAlive(first);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static TableKeysEnumerator BeginWeakKeyEnumeration(
+            Table weak,
+            Table key2,
+            Table key3
+        )
+        {
+            Table key1 = new(weak.OwnerScript);
+            weak.SetValue(LuaValue.NewTable(key1), LuaValue.NewString("one"));
+            weak.SetValue(LuaValue.NewTable(key2), LuaValue.NewString("two"));
+            weak.SetValue(LuaValue.NewTable(key3), LuaValue.NewString("three"));
+            TableKeysEnumerator enumerator = weak.GetKeysEnumerator();
+            enumerator.MoveNext();
+            enumerator.MoveNext();
+            return enumerator;
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

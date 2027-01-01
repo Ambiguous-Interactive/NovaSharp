@@ -534,15 +534,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 }
             }
 
-            if (_deadCount > 0)
-            {
-                changed |= RebuildEntries(
-                    minimumCapacity: 1,
-                    dropNilValues: false,
-                    dropCollectedEntries: false
-                );
-            }
-
+            // Compaction is deferred to insertion/rebuild or an explicit CollectDeadKeys call so
+            // numeric enumerator cursors remain stable across implicit weak-reference sweeps.
             if (changed)
             {
                 unchecked
