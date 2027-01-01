@@ -1,14 +1,14 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2095,
+  "total_snippets": 2096,
   "novasharp_only": 438,
-  "comparable": 1657,
+  "comparable": 1658,
   "by_version": {
-    "5.1": 1060,
-    "5.2": 802,
-    "5.3": 1057,
-    "5.4": 1177,
-    "5.5": 1227
+    "5.1": 1061,
+    "5.2": 803,
+    "5.3": 1058,
+    "5.4": 1178,
+    "5.5": 1228
   },
   "snippets": [
     {
@@ -23701,6 +23701,20 @@
       "path": "WeakTableTUnitTests/WeakKeyIterationSurvivesCollectionDuringTraversal.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/DataTypes/WeakTableTUnitTests.cs:110",
       "test": "WeakTableTUnitTests.WeakKeyIterationSurvivesCollectionDuringTraversal",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "WeakTableTUnitTests/CachedWeakFieldWriteDelegatesAfterCollection.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/DataTypes/WeakTableTUnitTests.cs:564",
+      "test": "WeakTableTUnitTests.CachedWeakFieldWriteDelegatesAfterCollection",
       "lua_versions": [
         "5.1",
         "5.2",

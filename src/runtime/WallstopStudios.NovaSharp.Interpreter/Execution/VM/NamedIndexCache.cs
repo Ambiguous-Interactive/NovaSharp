@@ -50,7 +50,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     firstEntry.instructionIndex == instructionIndex
                     && firstEntry.tableId == tableId
                     && firstEntry.structureVersion == structureVersion
-                    && table.TryGetCachedNodeNonNilValue(firstEntry.nodeIndex, out value)
+                    && table.TryGetCachedNodeNonNilValue(
+                        firstEntry.nodeIndex,
+                        structureVersion,
+                        out value
+                    )
                 )
                 {
                     return true;
@@ -61,7 +65,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
                     secondEntry.instructionIndex == instructionIndex
                     && secondEntry.tableId == tableId
                     && secondEntry.structureVersion == structureVersion
-                    && table.TryGetCachedNodeNonNilValue(secondEntry.nodeIndex, out value)
+                    && table.TryGetCachedNodeNonNilValue(
+                        secondEntry.nodeIndex,
+                        structureVersion,
+                        out value
+                    )
                 )
                 {
                     return true;

@@ -1063,9 +1063,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// table's <see cref="StructureVersion"/>.
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal bool TryGetCachedNodeNonNilValue(int node, out LuaValue value)
+        internal bool TryGetCachedNodeNonNilValue(
+            int node,
+            long structureVersion,
+            out LuaValue value
+        )
         {
-            return _storage.TryGetValidatedNodeNonNilValue(node, out value);
+            return _storage.TryGetValidatedNodeNonNilValue(node, structureVersion, out value);
         }
 
         /// <summary>
@@ -1077,6 +1081,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         {
             if (_storage.HasWeakStorage)
             {
+                if (!HasExistingStringEntry(key, -1))
+                {
+                    return false;
+                }
+
                 if (NeedsOwnershipCheck(value))
                 {
                     this.CheckScriptOwnership(value);

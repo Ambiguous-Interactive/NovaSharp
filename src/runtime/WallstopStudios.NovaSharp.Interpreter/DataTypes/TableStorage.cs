@@ -185,13 +185,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                     {
                         if (_weakActive)
                         {
-                            lock (WeakTableRegistry.WeakOperationSync)
-                            {
-                                if (_weakActive)
-                                {
-                                    return GetWeakStorage().StructureVersion;
-                                }
-                            }
+                            return GetWeakStorage().StructureVersion;
                         }
                     }
                 }
@@ -355,9 +349,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 
                     if (mode == 0)
                     {
-                        SetWeakStorage(null);
-                        ResetStrongStorage();
-                        CopyWeakToStrong(current);
+                        TableStorage strongReplacement = default;
+                        strongReplacement.CopyWeakToStrong(current);
+                        ReplaceStrongStorage(strongReplacement);
                         current.Clear();
                         SeedStrongVersions(publishedVersion + 1, publishedStructureVersion + 1);
                         return true;
@@ -426,6 +420,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             _nodeCount = 0;
             _deadCount = 0;
             _hasSequenceReservation = false;
+        }
+
+        private void ReplaceStrongStorage(TableStorage replacement)
+        {
+            _weakActive = false;
+            _array = replacement._array;
+            _arrayOccupancy = replacement._arrayOccupancy;
+            _nodes = replacement._nodes;
+            _buckets = replacement._buckets;
+            _arrayCount = replacement._arrayCount;
+            _nodeCount = replacement._nodeCount;
+            _deadCount = replacement._deadCount;
+            _hasSequenceReservation = replacement._hasSequenceReservation;
         }
 
         private void CopyStrongToWeak(WeakTableStorage destination)
@@ -782,12 +789,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         }
 
         /// <summary>
-        /// Reads a cached node after the caller validated the table's structure version. The
-        /// structure-version match guarantees the node index is still in range and live, so only
-        /// the live-value check remains.
+        /// Reads a cached node only if the current structure version still matches the caller's
+        /// cached version. Weak tables validate the version and read the node atomically under the
+        /// shared weak-operation lock so a concurrent sweep cannot invalidate the node index.
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal bool TryGetValidatedNodeNonNilValue(int node, out LuaValue value)
+        internal bool TryGetValidatedNodeNonNilValue(
+            int node,
+            long expectedStructureVersion,
+            out LuaValue value
+        )
         {
             if (_weakActive)
             {
@@ -795,13 +806,31 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 {
                     if (_weakActive)
                     {
-                        return GetWeakStorage().TryGetValidatedNodeNonNilValue(node, out value);
+                        WeakTableStorage weak = GetWeakStorage();
+                        if (weak.StructureVersion != expectedStructureVersion)
+                        {
+                            value = default;
+                            return false;
+                        }
+
+                        return weak.TryGetValidatedNodeNonNilValue(node, out value);
                     }
                 }
             }
 
+            if (_structureVersion != expectedStructureVersion)
+            {
+                value = default;
+                return false;
+            }
+
             Node[] nodes = _nodes;
-            if (nodes != null && !nodes[node].value.IsNil)
+            if (
+                nodes != null
+                && (uint)node < (uint)_nodeCount
+                && nodes[node].hash >= 0
+                && !nodes[node].value.IsNil
+            )
             {
                 value = nodes[node].value;
                 return true;

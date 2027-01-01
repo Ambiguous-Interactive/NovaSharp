@@ -556,6 +556,103 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]
+        public async Task CachedWeakFieldWriteDelegatesAfterCollection(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            LuaValue result = script.DoString(
+                @"
+                local weak = setmetatable({}, { __mode = 'v' })
+                local meta = getmetatable(weak)
+                meta.__newindex = function(t, key, value)
+                    rawset(t, 'handled', key .. ':' .. tostring(value))
+                end
+                local function setField(value)
+                    weak.field = value
+                end
+                setField({})
+                collectgarbage('collect')
+                collectgarbage('collect')
+                setField('fresh')
+                print(weak.field, weak.handled)
+                local outcome = weak.field == nil
+                    and weak.handled == 'field:fresh'
+                    and 'PASS' or 'FAIL'
+                print(outcome)
+                return outcome
+                "
+            );
+
+            await Assert.That(result.String).IsEqualTo("PASS").ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task CachedWeakFieldWriteChecksExistenceBeforeOwnership(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script tableScript = new(version, CoreModulePresets.Complete);
+            Script valueScript = new(version, CoreModulePresets.Complete);
+            Table weak = new(tableScript);
+            Table meta = new(tableScript);
+            meta.Set("__mode", LuaValue.NewString("v"));
+            weak.MetaTable = meta;
+            StoreHostWeakStringField(weak, "field");
+            bool found = weak.TryFindStringNode("field", out int node);
+
+            CollectHostGarbage();
+            LuaValue foreign = LuaValue.NewTable(new Table(valueScript));
+            bool updated = weak.TrySetExistingStringNode(node, "field", in foreign);
+
+            await Assert.That(found).IsTrue().ConfigureAwait(false);
+            await Assert.That(updated).IsFalse().ConfigureAwait(false);
+            await Assert.That(weak.RawGet("field").IsNil).IsTrue().ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task CachedWeakReadRejectsStaleStructureVersion(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            Table weak = new(script);
+            Table meta = new(script);
+            meta.Set("__mode", LuaValue.NewString("v"));
+            weak.MetaTable = meta;
+            Table value = new(script);
+            weak.Set("field", LuaValue.NewTable(value));
+            long cachedVersion = weak.StructureVersion;
+            int hash = TableStorage.ComputeStringHash("field");
+            LuaValue read = LuaValue.Nil;
+            bool found = weak.TryRawGetNonNilStringHashedNode(
+                "field",
+                hash,
+                ref read,
+                out int node
+            );
+            weak.Set("other", LuaValue.NewNumber(1));
+
+            bool stale = weak.TryGetCachedNodeNonNilValue(node, cachedVersion, out _);
+            bool current = weak.TryGetCachedNodeNonNilValue(
+                node,
+                weak.StructureVersion,
+                out LuaValue latest
+            );
+
+            await Assert.That(found).IsTrue().ConfigureAwait(false);
+            await Assert.That(stale).IsFalse().ConfigureAwait(false);
+            await Assert.That(current).IsTrue().ConfigureAwait(false);
+            await Assert
+                .That(ReferenceEquals(latest.TableUnchecked, value))
+                .IsTrue()
+                .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
         public async Task LazyLookupPreservesCollectedCursorForNext(LuaCompatibilityVersion version)
         {
             Script script = new(version, CoreModulePresets.Complete);
@@ -835,6 +932,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
             enumerator.MoveNext();
             enumerator.MoveNext();
             return enumerator;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void StoreHostWeakStringField(Table weak, string key)
+        {
+            Table value = new(weak.OwnerScript);
+            weak.Set(key, LuaValue.NewTable(value));
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
