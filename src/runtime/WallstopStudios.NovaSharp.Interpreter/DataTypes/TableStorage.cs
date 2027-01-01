@@ -139,13 +139,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                     {
                         if (_weakActive)
                         {
-                            lock (WeakTableRegistry.WeakOperationSync)
-                            {
-                                if (_weakActive)
-                                {
-                                    return GetWeakStorage().Count;
-                                }
-                            }
+                            return GetWeakStorage().Count;
                         }
                     }
                 }
@@ -168,13 +162,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                     {
                         if (_weakActive)
                         {
-                            lock (WeakTableRegistry.WeakOperationSync)
-                            {
-                                if (_weakActive)
-                                {
-                                    return GetWeakStorage().Version;
-                                }
-                            }
+                            return GetWeakStorage().Version;
                         }
                     }
                 }

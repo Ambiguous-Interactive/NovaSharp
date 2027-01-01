@@ -575,6 +575,58 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]
+        public async Task WeakValueNilEntryReleasesCollectibleKey(LuaCompatibilityVersion version)
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            LuaValue result = script.DoString(
+                @"
+                local weakValues = setmetatable({}, { __mode = 'v' })
+                local weakKeys = setmetatable({}, { __mode = 'k' })
+                local shared = {}
+                weakValues[shared] = 1
+                weakValues[shared] = nil
+                weakKeys[shared] = 'kept'
+                shared = nil
+                collectgarbage('collect')
+                collectgarbage('collect')
+                collectgarbage('collect')
+                collectgarbage('collect')
+                local total = 0
+                for _ in pairs(weakKeys) do
+                    total = total + 1
+                end
+                print(total)
+                local outcome = total == 0 and 'PASS' or 'FAIL'
+                print(outcome)
+                return outcome
+                "
+            );
+
+            await Assert.That(result.String).IsEqualTo("PASS").ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task RepeatedWeakValueTombstonesDoNotGrowStorage(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            WeakTableStorage storage = new(WeakTableStorage.ModeWeakValues, version);
+
+            for (int i = 1; i <= 64; i++)
+            {
+                StoreTemporaryWeakValue(storage, script, i);
+                CollectHostGarbage();
+                _ = storage.Count;
+            }
+
+            await Assert.That(storage.Count).IsEqualTo(0).ConfigureAwait(false);
+            await Assert.That(storage.ArrayCapacity).IsLessThanOrEqualTo(8).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
         public async Task SelfMetatableCachedModeWriteDoesNotCorruptEntries(
             LuaCompatibilityVersion version
         )
@@ -702,6 +754,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
             await Assert.That(weak.GetValue(first).Number).IsEqualTo(2d).ConfigureAwait(false);
             await Assert.That(weak.Count).IsEqualTo(1).ConfigureAwait(false);
             GC.KeepAlive(first);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void StoreTemporaryWeakValue(
+            WeakTableStorage storage,
+            Script script,
+            int key
+        )
+        {
+            Table value = new(script);
+            storage.SetInt(key, LuaValue.NewTable(value), out _);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

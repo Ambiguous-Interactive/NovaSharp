@@ -524,6 +524,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 {
                     MarkDead(i);
                     changed = true;
+                    continue;
+                }
+
+                if (TryResolveValue(ref entry, out LuaValue value) && value.IsNil)
+                {
+                    MarkCollected(i);
+                    changed = true;
                 }
             }
 
@@ -1091,6 +1098,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 return;
             }
 
+            RemoveEphemeron(ref entry);
             bool weakKey = (entry.flags & (byte)EntryFlags.WeakKey) != 0;
             if (
                 !weakKey
@@ -1319,20 +1327,20 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             if (_deadCount > 0 || _collectedCount > 0)
             {
                 bool rebuilt = RebuildEntries(
-                    needed,
+                    minimumCapacity: Math.Min(needed, _count + 1),
                     dropNilValues: false,
                     dropCollectedEntries: true
                 );
-                if (needed <= _entries.Length)
+                if (rebuilt)
                 {
-                    if (rebuilt)
+                    unchecked
                     {
-                        unchecked
-                        {
-                            _structureVersion++;
-                        }
+                        _structureVersion++;
                     }
+                }
 
+                if (_entryCount < _entries.Length)
+                {
                     return;
                 }
             }

@@ -40,11 +40,11 @@ across Lua 5.1–5.5.
 - Reproduction from #415 prints `COLLECTED` for `__mode = 'v'` after two
   `collectgarbage('collect')` calls (Lua 5.4 CLI), and weak-key/block-local
   probes collect as expected.
-- Differential check of all ten fixtures against `lua5.1`–`lua5.5`
+- Differential check of all eleven fixtures against `lua5.1`–`lua5.5`
   matched byte-for-byte on every version; the ephemeron cycle fixture prints
   `1` on Lua 5.1 and `0` on Lua 5.2–5.5 in both drivers.
 - `./scripts/build/quick.sh` — passed with 0 warnings and 0 errors.
-- Focused `WeakTable` TUnit tests — 91 passed, 0 failed.
+- Focused `WeakTable` TUnit tests — 101 passed, 0 failed.
 - `./scripts/test/quick.sh --full` — 16,660 passed, 0 failed, 0 skipped.
 - Local `check-allocation-budget.py` against the accepted performance budget:
   all scenarios at or below budget after keeping the 64-byte table header
@@ -63,5 +63,8 @@ across Lua 5.1–5.5.
   overwrite, pending-`next` cursor tombstones that retain collectible keys
   weakly and survive lazy collection, shared weak-value/weak-key release
   coverage, second-pass rebuild counts, NUL mode truncation, monotonic
-  structure tokens after migration, and deterministic mode-change test pinning.
-  PR CI and merge — pending rerun.
+  structure tokens after migration, deterministic mode-change test pinning,
+  cached-node version validation with weak-path key lookup, nil-valued
+  weak-entry tombstoning that releases collectible keys, bounded rebuilds sized
+  from retained entries, and owner-sweep memory reconciliation without nested
+  locks. PR CI and merge — pending rerun.
