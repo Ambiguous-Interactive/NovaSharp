@@ -1,14 +1,14 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2104,
-  "novasharp_only": 442,
-  "comparable": 1662,
+  "total_snippets": 2106,
+  "novasharp_only": 443,
+  "comparable": 1663,
   "by_version": {
-    "5.1": 1065,
-    "5.2": 807,
-    "5.3": 1062,
-    "5.4": 1182,
-    "5.5": 1232
+    "5.1": 1066,
+    "5.2": 808,
+    "5.3": 1063,
+    "5.4": 1183,
+    "5.5": 1233
   },
   "snippets": [
     {
@@ -23803,6 +23803,28 @@
       "path": "WeakTableTUnitTests/WeakNilArrayKeysInvalidateAfterRehash.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/DataTypes/WeakTableTUnitTests.cs:839",
       "test": "WeakTableTUnitTests.WeakNilArrayKeysInvalidateAfterRehash",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "IoModuleTUnitTests/OpenFilePassesNulTruncatedNameToPlatformAccessor.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/IoModuleTUnitTests.cs:520",
+      "test": "IoModuleTUnitTests.OpenFilePassesNulTruncatedNameToPlatformAccessor",
+      "lua_versions": [],
+      "novasharp_only": true,
+      "expects_error": false
+    },
+    {
+      "path": "IoModuleTUnitTests/OpenFileNameStopsAtEmbeddedNul.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/IoModuleTUnitTests.cs:407",
+      "test": "IoModuleTUnitTests.OpenFileNameStopsAtEmbeddedNul",
       "lua_versions": [
         "5.1",
         "5.2",

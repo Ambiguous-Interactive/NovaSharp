@@ -8,10 +8,6 @@ finish it, and replace it rather than accumulating status here.
 
 ## Now
 
-1. Truncate `io.open` file names at embedded NUL like C `fopen`
-   ([#457](https://github.com/Ambiguous-Interactive/NovaSharp/issues/457)).
-   Exit: Lua 5.1–5.5 differential fixtures match reference behavior for embedded
-   NULs and normal names.
 1. Fix library number-argument parsing to use Lua's numeral grammar instead of
    `double.TryParse` ([#395](https://github.com/Ambiguous-Interactive/NovaSharp/issues/395)).
    Exit: decimal/hex/exponent/whitespace cases match reference Lua 5.1–5.5.
