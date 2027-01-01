@@ -47,9 +47,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             }
         }
 
-        /// Refreshes weak modes for the collecting script before a host-wide collection. Mode
-        /// changes propagate immediately from metatable writes, so other scripts' tables are
-        /// already synchronized and must not be touched without their execution lock.
+        /// Refreshes weak modes before a host-wide collection. Tables owned by the collecting
+        /// script or by idle scripts are safe to migrate on this thread; tables whose owner is
+        /// active on another thread are deferred until that owner reaches a safe point.
         internal static void PrepareForCollection(Script script)
         {
             if (script == null)
@@ -62,9 +62,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 PruneDeadRegistrationsLocked();
                 for (int i = 0; i < RegisteredTables.Count; i++)
                 {
+                    if (!RegisteredTables[i].TryGetTarget(out Table table))
+                    {
+                        continue;
+                    }
+
+                    Script owner = table.OwnerScript;
                     if (
-                        RegisteredTables[i].TryGetTarget(out Table table)
-                        && ReferenceEquals(table.OwnerScript, script)
+                        ReferenceEquals(owner, script)
+                        || owner == null
+                        || !owner.MainProcessor.IsActiveOnAnotherThread()
                     )
                     {
                         table.RefreshWeakMode();

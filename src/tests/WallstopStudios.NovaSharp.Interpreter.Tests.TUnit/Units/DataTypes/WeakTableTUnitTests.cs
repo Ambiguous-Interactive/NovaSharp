@@ -820,6 +820,71 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]
+        public async Task WeakTableTraversalUsesArrayOrder(LuaCompatibilityVersion version)
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            LuaValue result = script.DoString(
+                @"
+                local weak = setmetatable({}, { __mode = 'v' })
+                weak[2] = 'two'
+                weak[1] = 'one'
+                local k1, v1 = next(weak)
+                local k2, v2 = next(weak, 1)
+                print(k1, v1, k2, v2)
+                local outcome = k1 == 1
+                    and v1 == 'one'
+                    and k2 == 2
+                    and v2 == 'two'
+                    and 'PASS' or 'FAIL'
+                print(outcome)
+                return outcome
+                "
+            );
+
+            await Assert.That(result.String).IsEqualTo("PASS").ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task AnotherScriptCollectionAppliesDeferredWeakMigration(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script foreignScript = new(version, CoreModulePresets.Complete);
+            Script collectingScript = new(version, CoreModulePresets.Complete);
+            Table meta = new((Script)null);
+            meta.Set("__mode", LuaValue.NewString(""));
+            Table weak = new(foreignScript);
+            weak.MetaTable = meta;
+            WeakReference<Table> valueReference = StoreHostStringField(weak);
+            Processor foreignProcessor = foreignScript.GetMainProcessorForTests();
+            foreignProcessor.SetThreadOwnershipStateForTests(
+                Environment.CurrentManagedThreadId + 1000,
+                1
+            );
+            bool aliveWhileDeferred;
+            using (
+                DeferredActionScope.Run(() =>
+                    foreignProcessor.SetThreadOwnershipStateForTests(-1, 0)
+                )
+            )
+            {
+                meta.Set("__mode", LuaValue.NewString("v"));
+                CollectHostGarbage();
+                aliveWhileDeferred = IsAlive(valueReference);
+            }
+
+            collectingScript.DoString("collectgarbage('collect')");
+            CollectHostGarbage();
+            bool aliveAfterForeignCollection = IsAlive(valueReference);
+
+            await Assert.That(aliveWhileDeferred).IsTrue().ConfigureAwait(false);
+            await Assert.That(aliveAfterForeignCollection).IsFalse().ConfigureAwait(false);
+            await Assert.That(weak.RawGet("field").IsNil).IsTrue().ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
         public async Task WeakTableCursorValidationMatchesReference(LuaCompatibilityVersion version)
         {
             Script script = new(version, CoreModulePresets.Complete);

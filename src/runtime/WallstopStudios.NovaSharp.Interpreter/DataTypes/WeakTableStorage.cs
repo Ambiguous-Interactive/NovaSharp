@@ -62,6 +62,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         private int _deadCount;
         private int _collectedCount;
         private int _presentNilCount;
+        private int _logicalArrayCapacity;
+        private bool _logicalArrayCapacityDirty;
         private long _version;
         private long _structureVersion;
         private byte _mode;
@@ -150,6 +152,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             _deadCount = 0;
             _collectedCount = 0;
             _presentNilCount = 0;
+            _logicalArrayCapacity = 0;
+            _logicalArrayCapacityDirty = false;
             _ephemerons = null;
             unchecked
             {
@@ -594,18 +598,34 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             out TablePair pair
         )
         {
-            arrayIndex = 0;
+            int logicalArrayCapacity = GetLogicalArrayCapacity();
+            if (arrayIndex < 0)
+            {
+                arrayIndex = 0;
+            }
+
+            if (arrayIndex < logicalArrayCapacity)
+            {
+                while (arrayIndex < logicalArrayCapacity)
+                {
+                    int intKey = ++arrayIndex;
+                    int slot = FindEntryByKey(
+                        LuaValue.FromInteger(intKey),
+                        cleanDead: true,
+                        includeCollected: includeCollected
+                    );
+                    if (slot >= 0 && TryReadSlot(slot, skipNilValues, includeCollected, out pair))
+                    {
+                        return true;
+                    }
+                }
+            }
+
             while (_entries != null && nodeIndex < _entryCount)
             {
                 int slot = nodeIndex++;
                 ref Entry entry = ref _entries[slot];
                 if (entry.hash < 0)
-                {
-                    continue;
-                }
-
-                bool collected = (entry.flags & (byte)EntryFlags.Collected) != 0;
-                if (collected && !includeCollected)
                 {
                     continue;
                 }
@@ -616,52 +636,101 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                     continue;
                 }
 
-                if (collected)
+                if (
+                    TableStorage.TryGetPositiveIntKey(key, out int intKey)
+                    && intKey <= logicalArrayCapacity
+                )
                 {
-                    if (skipNilValues)
-                    {
-                        continue;
-                    }
+                    continue;
+                }
 
-                    pair = new TablePair(key, LuaValue.Nil);
+                if (TryReadSlot(slot, skipNilValues, includeCollected, out pair))
+                {
                     return true;
                 }
-
-                if (!TryResolveValue(ref entry, out LuaValue value))
-                {
-                    if ((entry.flags & (byte)EntryFlags.WeakValue) != 0)
-                    {
-                        MarkCollected(slot);
-                    }
-                    else
-                    {
-                        MarkDead(slot);
-                    }
-
-                    continue;
-                }
-
-                if (skipNilValues && value.IsNil)
-                {
-                    continue;
-                }
-
-                pair = new TablePair(key, value);
-                return true;
             }
 
             pair = default;
             return false;
         }
 
-        /// Reports whether a positive integer key belongs to the logical array part under the
-        /// same sizing heuristic used by strong table storage. This preserves Lua 5.3 cursor
-        /// validation for integral float keys without maintaining separate array storage.
-        internal bool IsLogicalArrayKey(int key)
+        private bool TryReadSlot(
+            int slot,
+            bool skipNilValues,
+            bool includeCollected,
+            out TablePair pair
+        )
         {
-            if (key <= 0 || _entries == null)
+            ref Entry entry = ref _entries[slot];
+            if (entry.hash < 0)
             {
+                pair = default;
                 return false;
+            }
+
+            bool collected = (entry.flags & (byte)EntryFlags.Collected) != 0;
+            if (collected && !includeCollected)
+            {
+                pair = default;
+                return false;
+            }
+
+            if (!TryGetEntryKey(ref entry, out LuaValue key))
+            {
+                MarkDead(slot);
+                pair = default;
+                return false;
+            }
+
+            if (collected)
+            {
+                if (skipNilValues)
+                {
+                    pair = default;
+                    return false;
+                }
+
+                pair = new TablePair(key, LuaValue.Nil);
+                return true;
+            }
+
+            if (!TryResolveValue(ref entry, out LuaValue value))
+            {
+                if ((entry.flags & (byte)EntryFlags.WeakValue) != 0)
+                {
+                    MarkCollected(slot);
+                }
+                else
+                {
+                    MarkDead(slot);
+                }
+
+                pair = default;
+                return false;
+            }
+
+            if (skipNilValues && value.IsNil)
+            {
+                pair = default;
+                return false;
+            }
+
+            pair = new TablePair(key, value);
+            return true;
+        }
+
+        private int GetLogicalArrayCapacity()
+        {
+            if (!_logicalArrayCapacityDirty)
+            {
+                return _logicalArrayCapacity;
+            }
+
+            if (_entries == null)
+            {
+                _logicalArrayCapacity = 0;
+                _logicalArrayCapacityDirty = false;
+                return 0;
             }
 
             Span<int> nums = stackalloc int[32];
@@ -687,7 +756,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 }
             }
 
-            return key <= TableStorage.ComputeArrayCapacity(nums, totalIntKeys);
+            _logicalArrayCapacity = TableStorage.ComputeArrayCapacity(nums, totalIntKeys);
+            _logicalArrayCapacityDirty = false;
+            return _logicalArrayCapacity;
+        }
+
+        /// Reports whether a positive integer key belongs to the logical array part under the
+        /// same sizing heuristic used by strong table storage. This preserves Lua 5.3 cursor
+        /// validation for integral float keys without maintaining separate array storage.
+        internal bool IsLogicalArrayKey(int key)
+        {
+            return key > 0 && key <= GetLogicalArrayCapacity();
         }
 
         /// Locates the traversal cursor after a positive integer key.
@@ -798,6 +877,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             }
 
             EnsureCapacity(_entryCount + 1);
+            _logicalArrayCapacityDirty = true;
             int slot = _entryCount++;
             ref Entry newEntry = ref _entries[slot];
             newEntry = default;
@@ -844,7 +924,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 return false;
             }
 
-            arrayIndex = 0;
+            int logicalArrayCapacity = GetLogicalArrayCapacity();
+            if (
+                TableStorage.TryGetPositiveIntKey(key, out int intKey)
+                && intKey <= logicalArrayCapacity
+            )
+            {
+                arrayIndex = intKey;
+                nodeIndex = 0;
+                return true;
+            }
+
+            arrayIndex = logicalArrayCapacity;
             nodeIndex = index + 1;
             return true;
         }
@@ -1298,6 +1389,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             }
 
             _deadCount++;
+            _logicalArrayCapacityDirty = true;
             unchecked
             {
                 _version++;
@@ -1462,6 +1554,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             _collectedCount = retainedCollectedCount;
             _presentNilCount = retainedPresentNilCount;
             _deadCount = 0;
+            _logicalArrayCapacityDirty = true;
             return true;
         }
 
