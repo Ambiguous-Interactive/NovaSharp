@@ -477,6 +477,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 )
             )
             {
+                if (pair.Value.IsNil && WeakTableStorage.IsCollectibleKey(pair.Key))
+                {
+                    continue;
+                }
+
                 InsertStrong(pair.Key, pair.Value);
             }
         }

@@ -108,7 +108,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                         && ReferenceEquals(table.MetaTable, metaTable)
                     )
                     {
-                        table.RefreshWeakMode();
+                        Script owner = table.OwnerScript;
+                        if (owner == null || !owner.MainProcessor.IsActiveOnAnotherThread())
+                        {
+                            table.RefreshWeakMode();
+                        }
                     }
                 }
             }

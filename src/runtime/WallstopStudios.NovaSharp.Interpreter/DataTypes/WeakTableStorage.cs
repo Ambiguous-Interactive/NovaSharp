@@ -1145,6 +1145,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             return flags;
         }
 
+        internal static bool IsCollectibleKey(LuaValue key)
+        {
+            return IsWeakCollectible(key, out _, out _);
+        }
+
         private static bool IsWeakCollectible(LuaValue value, out object payload, out DataType type)
         {
             type = value.Type;

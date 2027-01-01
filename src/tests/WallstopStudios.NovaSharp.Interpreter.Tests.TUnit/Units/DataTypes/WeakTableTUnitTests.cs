@@ -8,9 +8,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
     using WallstopStudios.NovaSharp.Interpreter;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
+    using WallstopStudios.NovaSharp.Interpreter.Execution.VM;
     using WallstopStudios.NovaSharp.Interpreter.Interop;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
     using WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop;
+    using WallstopStudios.NovaSharp.Tests.TestInfrastructure.Scopes;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
     [ScriptDefaultOptionsIsolation]
@@ -655,6 +657,81 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]
+        public async Task WeakModeChangeReleasesCollectibleCursorKey(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            LuaValue result = script.DoString(
+                @"
+                local weakValues = setmetatable({}, { __mode = 'v' })
+                local weakKeys = setmetatable({}, { __mode = 'k' })
+                local shared = {}
+                do
+                    local value = {}
+                    weakValues[shared] = value
+                end
+                weakKeys[shared] = 'kept'
+                collectgarbage('collect')
+                collectgarbage('collect')
+                getmetatable(weakValues).__mode = ''
+                shared = nil
+                collectgarbage('collect')
+                collectgarbage('collect')
+                local total = 0
+                for _ in pairs(weakKeys) do
+                    total = total + 1
+                end
+                print(total)
+                local outcome = total == 0 and 'PASS' or 'FAIL'
+                print(outcome)
+                return outcome
+                "
+            );
+
+            await Assert.That(result.String).IsEqualTo("PASS").ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task SharedHostMetatableDefersForeignMigrationWhileScriptActive(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script foreignScript = new(version, CoreModulePresets.Complete);
+            Table meta = new((Script)null);
+            meta.Set("__mode", LuaValue.NewString(""));
+            Table weak = new(foreignScript);
+            weak.MetaTable = meta;
+            WeakReference<Table> valueReference = StoreHostStringField(weak);
+            Processor foreignProcessor = foreignScript.GetMainProcessorForTests();
+            foreignProcessor.SetThreadOwnershipStateForTests(
+                Environment.CurrentManagedThreadId + 1000,
+                1
+            );
+            bool aliveWhileDeferred;
+            using (
+                DeferredActionScope.Run(() =>
+                    foreignProcessor.SetThreadOwnershipStateForTests(-1, 0)
+                )
+            )
+            {
+                meta.Set("__mode", LuaValue.NewString("v"));
+                CollectHostGarbage();
+                aliveWhileDeferred = IsAlive(valueReference);
+            }
+
+            foreignScript.DoString("collectgarbage('collect')");
+            CollectHostGarbage();
+            bool aliveAfterOwnerCollection = IsAlive(valueReference);
+
+            await Assert.That(aliveWhileDeferred).IsTrue().ConfigureAwait(false);
+            await Assert.That(aliveAfterOwnerCollection).IsFalse().ConfigureAwait(false);
+            await Assert.That(weak.RawGet("field").IsNil).IsTrue().ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
         public async Task WeakTableCursorValidationMatchesReference(LuaCompatibilityVersion version)
         {
             Script script = new(version, CoreModulePresets.Complete);
@@ -1008,6 +1085,21 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
             enumerator.MoveNext();
             GC.KeepAlive(key1);
             return enumerator;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool IsAlive(WeakReference<Table> reference)
+        {
+            return reference.TryGetTarget(out _);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static WeakReference<Table> StoreHostStringField(Table table)
+        {
+            Table value = new(table.OwnerScript);
+            WeakReference<Table> reference = new WeakReference<Table>(value);
+            table.Set("field", LuaValue.NewTable(value));
+            return reference;
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

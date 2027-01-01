@@ -2,7 +2,7 @@
 
 _Generated via tools/DocumentationAudit/documentation_audit.py_
 
-Found 255 undocumented public/internal type declarations.
+Found 256 undocumented public/internal type declarations.
 
 - src/analyzers/WallstopStudios.NovaSharp.Analyzers/HotPathAllocationAnalyzer.cs
   - line 32: missing XML docs for `Initialize()`
@@ -156,6 +156,8 @@ Found 255 undocumented public/internal type declarations.
   - line 127: missing XML docs for `GetSharedMetatableType()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/DataTypes/SymbolRef.cs
   - line 78: missing XML docs for `IsVarArgs`
+- src/runtime/WallstopStudios.NovaSharp.Interpreter/DataTypes/WeakTableStorage.cs
+  - line 1148: missing XML docs for `IsCollectibleKey()`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Debugging/WatchItem.cs
   - line 61: missing XML docs for `IsIteratorMetamethodDispatcher`
 - src/runtime/WallstopStudios.NovaSharp.Interpreter/Errors/InterpreterException.cs

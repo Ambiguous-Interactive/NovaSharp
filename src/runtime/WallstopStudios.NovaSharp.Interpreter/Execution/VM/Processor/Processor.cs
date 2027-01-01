@@ -1117,6 +1117,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution.VM
         }
 
         /// <summary>
+        /// Gets whether another thread currently owns this processor's execution state.
+        /// </summary>
+        internal bool IsActiveOnAnotherThread()
+        {
+            int owner = DecodeExecutionOwner(Volatile.Read(ref _executionState));
+            return owner != -1 && owner != GetThreadId();
+        }
+
+        /// <summary>
         /// Gets the managed thread identifier used by processor ownership and frame-cache checks.
         /// </summary>
         private static int GetThreadId()
