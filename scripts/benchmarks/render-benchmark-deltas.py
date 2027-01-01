@@ -30,11 +30,11 @@ PHASE_ALLOCATION_RELATIVE_TOLERANCE = 0.0002
 # (observed: 24.6 KB on CI, e.g. a 235 ms fib(30) Execute sample with 3
 # operations) becomes several KiB per operation for slow benchmarks. Allow a
 # bounded background-noise budget per sample window, divided by the sample's
-# operation count, only when the sample has at most 64 operations (roughly an
-# operation of 8 ms or longer in a 500 ms window); larger samples keep the
-# existing gate that catches per-call allocation regressions.
+# operation count, alongside the short-op tolerance. Reports without operation
+# counts fall back to the previous one-second long-operation allowance.
 PHASE_SAMPLE_BACKGROUND_ALLOCATION_NOISE_BYTES = 32768.0
-PHASE_SMALL_SAMPLE_MAX_OPERATIONS = 64.0
+PHASE_LONG_OP_MEAN_NS = 1_000_000_000.0
+PHASE_LONG_OP_ALLOCATION_TOLERANCE_BYTES = 32768.0
 # Sub-millisecond compile/cached-compile P95 samples are scheduler jitter on
 # hosted runners (2.0-3.7x swings across runs of identical code); their ratio
 # gates run on the mean only.
@@ -800,6 +800,7 @@ def build_phase_gate_failures(
         allocation_failure = allocation_gate_failure(
             current_nova.metrics.allocated_bytes,
             baseline_nova.metrics.allocated_bytes,
+            baseline_nova.metrics.mean_ns,
             current_nova.metrics.total_operations,
         )
         if allocation_failure:
@@ -886,6 +887,7 @@ def build_phase_timing_signals(
 def allocation_gate_failure(
     current: float,
     baseline: float,
+    baseline_mean_ns: float,
     current_total_operations: float,
 ) -> str:
     if not math.isfinite(current):
@@ -896,7 +898,11 @@ def allocation_gate_failure(
         return ""
 
     delta = current - baseline
-    tolerance = phase_allocation_tolerance(baseline, current_total_operations)
+    tolerance = phase_allocation_tolerance(
+        baseline,
+        baseline_mean_ns,
+        current_total_operations,
+    )
     if delta <= tolerance:
         return ""
 
@@ -907,16 +913,19 @@ def allocation_gate_failure(
     )
 
 
-def phase_allocation_tolerance(baseline: float, total_operations: float) -> float:
+def phase_allocation_tolerance(
+    baseline: float,
+    baseline_mean_ns: float,
+    total_operations: float,
+) -> float:
     tolerance = phase_allocation_tolerance_for_short_ops(baseline)
-    if (
-        math.isfinite(total_operations)
-        and 0 < total_operations <= PHASE_SMALL_SAMPLE_MAX_OPERATIONS
-    ):
+    if math.isfinite(total_operations) and total_operations > 0:
         tolerance = max(
             tolerance,
             PHASE_SAMPLE_BACKGROUND_ALLOCATION_NOISE_BYTES / total_operations,
         )
+    elif baseline_mean_ns >= PHASE_LONG_OP_MEAN_NS:
+        tolerance = max(tolerance, PHASE_LONG_OP_ALLOCATION_TOLERANCE_BYTES)
     return tolerance
 
 

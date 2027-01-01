@@ -30,18 +30,19 @@ NovaSharp.
 
 ## Change
 
-- Parse BenchmarkDotNet's `Memory.TotalOperations` into `Metrics` and for
-  samples with at most 64 operations compute the Phase A0 allocation tolerance
-  as the short-op tolerance or the per-sample background-noise budget
-  (`32768 B`) divided by the sample's operation count, whichever is larger.
+- Parse BenchmarkDotNet's `Memory.TotalOperations` into `Metrics` and compute
+  the Phase A0 allocation tolerance as the short-op tolerance or the
+  per-sample background-noise budget (`32768 B`) divided by the sample's
+  operation count, whichever is larger. Reports without operation counts keep
+  the previous one-second long-operation allowance.
 - Removed the absolute one-second mean threshold that misclassified the
-  ~212 ms `FibonacciRecursive` row; operations with larger samples keep the
-  existing gate, and reports missing `TotalOperations` retain the short-op
-  tolerance.
+  ~212 ms `FibonacciRecursive` row; fast operations with large samples receive
+  only a proportionally small share of the window budget.
 - Added unit tests for the observed `168 B -> 8376 B` three-operation noise
-  case passing, a delta above the `10.7 KB` sample allowance failing, the
-  64/65-operation boundary, and a large sample (`1024` operations) still
-  enforcing the exact gate.
+  case passing, a delta above the `10.7 KB` sample allowance failing, smooth
+  scaling across the 64/65-operation boundary, a large sample (`1024`
+  operations) limited to its `32 B` noise share, and the long-operation
+  fallback for reports without operation counts.
 - Updated [`scripts/benchmarks/README.md`](../scripts/benchmarks/README.md) to
   document the sample-window allowance.
 
@@ -51,7 +52,7 @@ NovaSharp.
   `progress/benchmarks/phase-a0-scoreboard-baseline.json`:
   - Before: exit `1`, `phase_gate_failures=1`, `error=phase gate failures: 1`.
   - After: exit `0`, `phase_gate_failures=0`, `Phase A0 enforced gate failures: 0`.
-- `python3 tools/test_render_benchmark_deltas.py` — 26 tests passed.
+- `python3 tools/test_render_benchmark_deltas.py` — 27 tests passed.
 - `python3 scripts/benchmarks/performance-budget.py --self-test` — 0 failures.
 - `python3 scripts/benchmarks/check-allocation-budget.py --self-test` — 0
   failures.
