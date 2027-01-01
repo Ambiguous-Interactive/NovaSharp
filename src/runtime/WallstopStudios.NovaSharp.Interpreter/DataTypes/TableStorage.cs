@@ -444,18 +444,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 
         private static void CopyWeakToWeak(WeakTableStorage source, WeakTableStorage destination)
         {
-            int arrayIndex = 0;
-            int nodeIndex = 0;
-            while (
-                source.TryAdvanceIncludingCollected(
-                    ref arrayIndex,
-                    ref nodeIndex,
-                    out TablePair pair
-                )
-            )
-            {
-                destination.SetValue(pair.Key, pair.Value, out _);
-            }
+            source.CopyEntriesTo(destination);
         }
 
         private static void InsertWeak(WeakTableStorage destination, LuaValue key, LuaValue value)

@@ -590,6 +590,128 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             );
         }
 
+        /// Copies traversal entries into a replacement storage while preserving collected cursor
+        /// tombstones and present-nil entries as distinct states.
+        internal void CopyEntriesTo(WeakTableStorage destination)
+        {
+            int logicalArrayCapacity = GetLogicalArrayCapacity();
+            if (_entries == null)
+            {
+                return;
+            }
+
+            for (int intKey = 1; intKey <= logicalArrayCapacity; intKey++)
+            {
+                int slot = FindEntryByKey(
+                    LuaValue.FromInteger(intKey),
+                    cleanDead: true,
+                    includeCollected: true
+                );
+                if (slot >= 0)
+                {
+                    CopySlotTo(destination, slot);
+                }
+            }
+
+            for (int slot = 0; slot < _entryCount; slot++)
+            {
+                ref Entry entry = ref _entries[slot];
+                if (entry.hash < 0)
+                {
+                    continue;
+                }
+
+                if (!TryGetEntryKey(ref entry, out LuaValue key))
+                {
+                    continue;
+                }
+
+                if (
+                    TableStorage.TryGetPositiveIntKey(key, out int intKey)
+                    && intKey <= logicalArrayCapacity
+                )
+                {
+                    continue;
+                }
+
+                CopySlotTo(destination, slot);
+            }
+        }
+
+        private void CopySlotTo(WeakTableStorage destination, int slot)
+        {
+            ref Entry entry = ref _entries[slot];
+            if (entry.hash < 0 || !TryGetEntryKey(ref entry, out LuaValue key))
+            {
+                return;
+            }
+
+            if ((entry.flags & (byte)EntryFlags.Collected) != 0)
+            {
+                if ((entry.flags & (byte)EntryFlags.PresentNil) != 0)
+                {
+                    destination.SetCore(key, LuaValue.Nil, out _);
+                }
+                else
+                {
+                    destination.InsertCollectedTombstone(key);
+                }
+
+                return;
+            }
+
+            if (!TryResolveValue(ref entry, out LuaValue value))
+            {
+                if ((entry.flags & (byte)EntryFlags.WeakValue) != 0)
+                {
+                    destination.InsertCollectedTombstone(key);
+                }
+
+                return;
+            }
+
+            destination.SetCore(key, value, out _);
+        }
+
+        private void InsertCollectedTombstone(LuaValue key)
+        {
+            EnsureCapacity(_entryCount + 1);
+            _logicalArrayCapacityDirty = true;
+            int slot = _entryCount++;
+            ref Entry newEntry = ref _entries[slot];
+            newEntry = default;
+            newEntry.hash = HashKey(key);
+            newEntry.next = -1;
+            int bucket = newEntry.hash & (_buckets.Length - 1);
+            newEntry.next = _buckets[bucket] - 1;
+            _buckets[bucket] = slot + 1;
+            newEntry.keyType = key.Type;
+            newEntry.valueType = DataType.Nil;
+            byte flags = (byte)EntryFlags.Collected;
+            if (IsWeakCollectible(key, out object keyPayload, out DataType keyType))
+            {
+                newEntry.strongKey = LuaValue.Nil;
+                newEntry.weakKey = new WeakReference<object>(keyPayload);
+                newEntry.keyType = keyType;
+                flags |= (byte)EntryFlags.WeakKey;
+            }
+            else
+            {
+                newEntry.strongKey = key;
+                newEntry.weakKey = null;
+            }
+
+            newEntry.flags = flags;
+            newEntry.strongValue = LuaValue.Nil;
+            newEntry.weakValue = null;
+            _collectedCount++;
+            unchecked
+            {
+                _version++;
+                _structureVersion++;
+            }
+        }
+
         private bool TryAdvanceCore(
             ref int arrayIndex,
             ref int nodeIndex,

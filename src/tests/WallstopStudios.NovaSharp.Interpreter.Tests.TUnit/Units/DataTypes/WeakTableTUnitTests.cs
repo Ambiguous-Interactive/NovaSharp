@@ -903,6 +903,32 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]
+        public async Task CollectedTombstoneMigrationDoesNotBecomePresentNil(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            Table weak = new(script);
+            Table meta = new(script);
+            meta.Set("__mode", LuaValue.NewString("v"));
+            weak.MetaTable = meta;
+            Table key = new(script);
+            StoreHostWeakValueKeyedByTable(weak, key);
+            CollectHostGarbage();
+            await Assert.That(weak.Count).IsEqualTo(0).ConfigureAwait(false);
+
+            meta.Set("__mode", LuaValue.NewString(""));
+
+            await Assert.That(weak.Count).IsEqualTo(0).ConfigureAwait(false);
+            await Assert
+                .That(weak.TryRawGetValue(LuaValue.NewTable(key), out _))
+                .IsFalse()
+                .ConfigureAwait(false);
+            GC.KeepAlive(key);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
         public async Task WeakTableCursorValidationMatchesReference(LuaCompatibilityVersion version)
         {
             Script script = new(version, CoreModulePresets.Complete);
@@ -1262,6 +1288,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
         private static bool IsAlive(WeakReference<Table> reference)
         {
             return reference.TryGetTarget(out _);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void StoreHostWeakValueKeyedByTable(Table weak, Table key)
+        {
+            Table value = new(weak.OwnerScript);
+            weak.SetValue(LuaValue.NewTable(key), LuaValue.NewTable(value));
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

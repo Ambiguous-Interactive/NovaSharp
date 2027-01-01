@@ -45,8 +45,8 @@ across Lua 5.1–5.5.
   marked `novasharp-only`); the ephemeron cycle fixture prints
   `1` on Lua 5.1 and `0` on Lua 5.2–5.5 in both drivers.
 - `./scripts/build/quick.sh` — passed with 0 warnings and 0 errors.
-- Focused `WeakTable` TUnit tests — 171 passed, 0 failed.
-- `./scripts/test/quick.sh --full` — 16,740 passed, 0 failed, 0 skipped.
+- Focused `WeakTable` TUnit tests — 176 passed, 0 failed.
+- `./scripts/test/quick.sh --full` — 16,745 passed, 0 failed, 0 skipped.
 - Local `check-allocation-budget.py` against the accepted performance budget:
   all scenarios at or below budget after keeping the 64-byte table header
   unchanged (local runtime provenance differs from the CI `.NET 10` budget;
