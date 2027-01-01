@@ -1656,7 +1656,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                             located
                             && integralFloat
                             && version == LuaCompatibilityVersion.Lua53
-                            && nodeIndex == 0
+                            && _storage.IsArrayPartCursor(idx, nodeIndex)
                             && !HasSingleKeyedConstructorIntegerKey()
                         )
                         {

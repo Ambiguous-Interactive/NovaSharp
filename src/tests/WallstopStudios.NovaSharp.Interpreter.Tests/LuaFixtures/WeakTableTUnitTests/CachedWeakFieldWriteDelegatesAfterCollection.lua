@@ -5,13 +5,16 @@
 -- @test: WeakTableTUnitTests.CachedWeakFieldWriteDelegatesAfterCollection
 local weak = setmetatable({}, { __mode = 'v' })
                 local meta = getmetatable(weak)
-                meta.__newindex = function(t, key, value)
-                    rawset(t, 'handled', key .. ':' .. tostring(value))
-                end
                 local function setField(value)
                     weak.field = value
                 end
-                setField({})
+                local seeded = {}
+                rawset(weak, 'field', seeded)
+                setField(seeded)
+                meta.__newindex = function(t, key, value)
+                    rawset(t, 'handled', key .. ':' .. tostring(value))
+                end
+                seeded = nil
                 collectgarbage('collect')
                 collectgarbage('collect')
                 setField('fresh')

@@ -6,13 +6,14 @@
 local weakValues = setmetatable({}, { __mode = 'v' })
                 local weakKeys = setmetatable({}, { __mode = 'k' })
                 local shared = {}
+                local absent = {}
                 weakValues[shared] = 1
                 weakValues[shared] = nil
+                weakValues[absent] = nil
                 weakKeys[shared] = 'kept'
+                weakKeys[absent] = 'kept'
                 shared = nil
-                collectgarbage('collect')
-                collectgarbage('collect')
-                collectgarbage('collect')
+                absent = nil
                 collectgarbage('collect')
                 local total = 0
                 for _ in pairs(weakKeys) do

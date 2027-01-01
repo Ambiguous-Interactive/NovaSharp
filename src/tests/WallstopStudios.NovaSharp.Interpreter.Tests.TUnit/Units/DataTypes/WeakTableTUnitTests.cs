@@ -565,13 +565,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
                 @"
                 local weak = setmetatable({}, { __mode = 'v' })
                 local meta = getmetatable(weak)
-                meta.__newindex = function(t, key, value)
-                    rawset(t, 'handled', key .. ':' .. tostring(value))
-                end
                 local function setField(value)
                     weak.field = value
                 end
-                setField({})
+                local seeded = {}
+                rawset(weak, 'field', seeded)
+                setField(seeded)
+                meta.__newindex = function(t, key, value)
+                    rawset(t, 'handled', key .. ':' .. tostring(value))
+                end
+                seeded = nil
                 collectgarbage('collect')
                 collectgarbage('collect')
                 setField('fresh')
@@ -599,8 +602,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
             Table meta = new(tableScript);
             meta.Set("__mode", LuaValue.NewString("v"));
             weak.MetaTable = meta;
-            StoreHostWeakStringField(weak, "field");
-            bool found = weak.TryFindStringNode("field", out int node);
+            bool found = StoreHostWeakStringField(weak, "field", out int node);
 
             CollectHostGarbage();
             LuaValue foreign = LuaValue.NewTable(new Table(valueScript));
@@ -649,6 +651,78 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
                 .That(ReferenceEquals(latest.TableUnchecked, value))
                 .IsTrue()
                 .ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task WeakTableCursorValidationMatchesReference(LuaCompatibilityVersion version)
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            LuaValue result = script.DoString(
+                @"
+                local array = setmetatable({true}, { __mode = 'v' })
+                local hash = setmetatable({}, { __mode = 'v' })
+                hash[2] = true
+                local intArray = pcall(next, array, 1)
+                local floatArray = pcall(next, array, 1.0)
+                local intHash = pcall(next, hash, 2)
+                local floatHash = pcall(next, hash, 2.0)
+                local outcome = tostring(intArray) .. ',' .. tostring(floatArray) .. ',' .. tostring(intHash) .. ',' .. tostring(floatHash)
+                print(outcome)
+                return outcome
+                "
+            );
+            string expected =
+                version == LuaCompatibilityVersion.Lua53 ? "true,false,true,true"
+                : version >= LuaCompatibilityVersion.Lua54 ? "true,false,true,false"
+                : "true,true,true,true";
+
+            await Assert.That(result.String).IsEqualTo(expected).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task WeakModeChangePreservesCollectedCursor(LuaCompatibilityVersion version)
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            LuaValue result = script.DoString(
+                @"
+                local weak = setmetatable({}, { __mode = 'v' })
+                local function store()
+                    local value = {}
+                    weak[1] = value
+                    weak[2] = 'two'
+                    weak[3] = 'three'
+                end
+                store()
+                local cursor = next(weak)
+                collectgarbage('collect')
+                collectgarbage('collect')
+                local beforeOk, beforeKey, beforeValue = pcall(next, weak, cursor)
+                getmetatable(weak).__mode = ''
+                local afterOk, afterKey, afterValue = pcall(next, weak, cursor)
+                local tailOk, tailKey, tailValue = pcall(next, weak, 2)
+                print(weak[1] == nil, cursor, beforeOk, beforeKey, beforeValue)
+                print(afterOk, afterKey, afterValue)
+                print(tailOk, tailKey, tailValue)
+                local outcome = weak[1] == nil
+                    and cursor == 1
+                    and beforeOk
+                    and beforeKey == 2
+                    and beforeValue == 'two'
+                    and afterOk
+                    and afterKey == 2
+                    and afterValue == 'two'
+                    and tailOk
+                    and tailKey == 3
+                    and tailValue == 'three'
+                    and 'PASS' or 'FAIL'
+                print(outcome)
+                return outcome
+                "
+            );
+
+            await Assert.That(result.String).IsEqualTo("PASS").ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]
@@ -744,13 +818,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
                 local weakValues = setmetatable({}, { __mode = 'v' })
                 local weakKeys = setmetatable({}, { __mode = 'k' })
                 local shared = {}
+                local absent = {}
                 weakValues[shared] = 1
                 weakValues[shared] = nil
+                weakValues[absent] = nil
                 weakKeys[shared] = 'kept'
+                weakKeys[absent] = 'kept'
                 shared = nil
-                collectgarbage('collect')
-                collectgarbage('collect')
-                collectgarbage('collect')
+                absent = nil
                 collectgarbage('collect')
                 local total = 0
                 for _ in pairs(weakKeys) do
@@ -931,14 +1006,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
             TableKeysEnumerator enumerator = weak.GetKeysEnumerator();
             enumerator.MoveNext();
             enumerator.MoveNext();
+            GC.KeepAlive(key1);
             return enumerator;
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static void StoreHostWeakStringField(Table weak, string key)
+        private static bool StoreHostWeakStringField(Table weak, string key, out int node)
         {
             Table value = new(weak.OwnerScript);
             weak.Set(key, LuaValue.NewTable(value));
+            bool found = weak.TryFindStringNode(key, out node);
+            GC.KeepAlive(value);
+            return found;
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

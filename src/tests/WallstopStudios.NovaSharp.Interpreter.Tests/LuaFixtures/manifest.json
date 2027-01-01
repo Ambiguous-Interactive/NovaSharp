@@ -1,14 +1,14 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2096,
+  "total_snippets": 2098,
   "novasharp_only": 438,
-  "comparable": 1658,
+  "comparable": 1660,
   "by_version": {
-    "5.1": 1061,
-    "5.2": 803,
-    "5.3": 1058,
-    "5.4": 1178,
-    "5.5": 1228
+    "5.1": 1063,
+    "5.2": 805,
+    "5.3": 1060,
+    "5.4": 1180,
+    "5.5": 1230
   },
   "snippets": [
     {
@@ -23684,20 +23684,6 @@
       "expects_error": false
     },
     {
-      "path": "WeakTableTUnitTests/WeakValueNilEntryReleasesCollectibleKey.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/DataTypes/WeakTableTUnitTests.cs:581",
-      "test": "WeakTableTUnitTests.WeakValueNilEntryReleasesCollectibleKey",
-      "lua_versions": [
-        "5.1",
-        "5.2",
-        "5.3",
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
       "path": "WeakTableTUnitTests/WeakKeyIterationSurvivesCollectionDuringTraversal.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/DataTypes/WeakTableTUnitTests.cs:110",
       "test": "WeakTableTUnitTests.WeakKeyIterationSurvivesCollectionDuringTraversal",
@@ -23715,6 +23701,48 @@
       "path": "WeakTableTUnitTests/CachedWeakFieldWriteDelegatesAfterCollection.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/DataTypes/WeakTableTUnitTests.cs:564",
       "test": "WeakTableTUnitTests.CachedWeakFieldWriteDelegatesAfterCollection",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "WeakTableTUnitTests/WeakValueNilEntryReleasesCollectibleKey.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/DataTypes/WeakTableTUnitTests.cs:581",
+      "test": "WeakTableTUnitTests.WeakValueNilEntryReleasesCollectibleKey",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "WeakTableTUnitTests/WeakModeChangePreservesCollectedCursor.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/DataTypes/WeakTableTUnitTests.cs:694",
+      "test": "WeakTableTUnitTests.WeakModeChangePreservesCollectedCursor",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "WeakTableTUnitTests/WeakTableCursorValidationMatchesReference.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/DataTypes/WeakTableTUnitTests.cs:663",
+      "test": "WeakTableTUnitTests.WeakTableCursorValidationMatchesReference",
       "lua_versions": [
         "5.1",
         "5.2",

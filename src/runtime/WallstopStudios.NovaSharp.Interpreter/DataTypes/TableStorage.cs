@@ -470,10 +470,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             int arrayIndex = 0;
             int nodeIndex = 0;
             while (
-                source.TryAdvance(
+                source.TryAdvanceIncludingCollected(
                     ref arrayIndex,
                     ref nodeIndex,
-                    skipNilValues: false,
                     out TablePair pair
                 )
             )
@@ -487,10 +486,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             int arrayIndex = 0;
             int nodeIndex = 0;
             while (
-                source.TryAdvance(
+                source.TryAdvanceIncludingCollected(
                     ref arrayIndex,
                     ref nodeIndex,
-                    skipNilValues: false,
                     out TablePair pair
                 )
             )
@@ -731,6 +729,27 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// Reports whether a positive integer key represents an array-part cursor rather than a
+        /// hash-part cursor. Weak storage uses the reference table sizing heuristic to preserve
+        /// Lua 5.3 integral-float cursor validation.
+        /// </summary>
+        internal bool IsArrayPartCursor(int key, int nodeIndex)
+        {
+            if (_weakActive)
+            {
+                lock (WeakTableRegistry.WeakOperationSync)
+                {
+                    if (_weakActive)
+                    {
+                        return GetWeakStorage().IsLogicalArrayKey(key);
+                    }
+                }
+            }
+
+            return nodeIndex == 0;
         }
 
         /// <summary>
@@ -2020,7 +2039,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// Applies PUC-Lua's <c>computesizes</c> rule: the array part is the largest power of two
         /// <c>n</c> for which more than <c>n / 2</c> of the integer keys in <c>[1, n]</c> are present.
         /// </summary>
-        private static int ComputeArrayCapacity(ReadOnlySpan<int> nums, int totalIntKeys)
+        internal static int ComputeArrayCapacity(ReadOnlySpan<int> nums, int totalIntKeys)
         {
             int optimal = 0;
             int cumulative = 0;
@@ -2199,7 +2218,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// Reports whether <paramref name="key"/> is a number that routes through the integer path.
         /// Mirrors <c>Table.GetIntegralKey</c>.
         /// </summary>
-        private static bool TryGetPositiveIntKey(LuaValue key, out int intKey)
+        internal static bool TryGetPositiveIntKey(LuaValue key, out int intKey)
         {
             if (key.Type == DataType.Number)
             {
@@ -2354,7 +2373,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <summary>
         /// Returns the smallest <c>i</c> with <c>2^i &gt;= value</c>, for <c>value &gt;= 1</c>.
         /// </summary>
-        private static int CeilLog2(uint value)
+        internal static int CeilLog2(uint value)
         {
             int result = 0;
             value--;

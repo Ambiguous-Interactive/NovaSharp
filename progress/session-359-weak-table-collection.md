@@ -40,12 +40,12 @@ across Lua 5.1–5.5.
 - Reproduction from #415 prints `COLLECTED` for `__mode = 'v'` after two
   `collectgarbage('collect')` calls (Lua 5.4 CLI), and weak-key/block-local
   probes collect as expected.
-- Differential check of all thirteen fixtures against `lua5.1`–`lua5.5`
+- Differential check of all fifteen fixtures against `lua5.1`–`lua5.5`
   matched byte-for-byte on every version; the ephemeron cycle fixture prints
   `1` on Lua 5.1 and `0` on Lua 5.2–5.5 in both drivers.
 - `./scripts/build/quick.sh` — passed with 0 warnings and 0 errors.
-- Focused `WeakTable` TUnit tests — 126 passed, 0 failed.
-- `./scripts/test/quick.sh --full` — 16,695 passed, 0 failed, 0 skipped.
+- Focused `WeakTable` TUnit tests — 136 passed, 0 failed.
+- `./scripts/test/quick.sh --full` — 16,705 passed, 0 failed, 0 skipped.
 - Local `check-allocation-budget.py` against the accepted performance budget:
   all scenarios at or below budget after keeping the 64-byte table header
   unchanged (local runtime provenance differs from the CI `.NET 10` budget;
@@ -64,11 +64,13 @@ across Lua 5.1–5.5.
   weakly and survive lazy collection, shared weak-value/weak-key release
   coverage, second-pass rebuild counts, NUL mode truncation, monotonic
   structure tokens after migration, deterministic mode-change test pinning,
-  cached-node version validation with weak-path key lookup, nil-valued
-  weak-entry tombstoning that releases collectible keys, bounded rebuilds sized
+  cached-node version validation with weak-path key lookup, write-time
+  nil-valued weak-entry tombstoning that releases collectible keys before host
+  GC, bounded rebuilds sized
   from retained entries, owner-sweep memory reconciliation without nested
   locks, deferred sweep compaction that keeps active host enumerator cursors
   stable across cross-script collection, existence-before-ownership checks on
-  cached weak writes, allocation-safe weak-to-strong migration, and atomic
-  structure-version validation for cached weak reads. PR CI and merge —
-  pending rerun.
+  cached weak writes, allocation-safe weak-to-strong migration, atomic
+  structure-version validation for cached weak reads, migration-preserved
+  cursor tombstones, and Lua 5.3 weak-array cursor validation parity. PR CI
+  and merge — pending rerun.

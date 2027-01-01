@@ -556,12 +556,53 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             out TablePair pair
         )
         {
+            return TryAdvanceCore(
+                ref arrayIndex,
+                ref nodeIndex,
+                skipNilValues,
+                includeCollected: false,
+                out pair
+            );
+        }
+
+        /// Advances iteration over live entries and collected cursor tombstones during mode
+        /// migration. Tombstones with live keys are yielded with a nil value so cursor validation
+        /// and traversal order survive the storage replacement.
+        internal bool TryAdvanceIncludingCollected(
+            ref int arrayIndex,
+            ref int nodeIndex,
+            out TablePair pair
+        )
+        {
+            return TryAdvanceCore(
+                ref arrayIndex,
+                ref nodeIndex,
+                skipNilValues: false,
+                includeCollected: true,
+                out pair
+            );
+        }
+
+        private bool TryAdvanceCore(
+            ref int arrayIndex,
+            ref int nodeIndex,
+            bool skipNilValues,
+            bool includeCollected,
+            out TablePair pair
+        )
+        {
             arrayIndex = 0;
             while (_entries != null && nodeIndex < _entryCount)
             {
                 int slot = nodeIndex++;
                 ref Entry entry = ref _entries[slot];
-                if (entry.hash < 0 || (entry.flags & (byte)EntryFlags.Collected) != 0)
+                if (entry.hash < 0)
+                {
+                    continue;
+                }
+
+                bool collected = (entry.flags & (byte)EntryFlags.Collected) != 0;
+                if (collected && !includeCollected)
                 {
                     continue;
                 }
@@ -570,6 +611,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 {
                     MarkDead(slot);
                     continue;
+                }
+
+                if (collected)
+                {
+                    if (skipNilValues)
+                    {
+                        continue;
+                    }
+
+                    pair = new TablePair(key, LuaValue.Nil);
+                    return true;
                 }
 
                 if (!TryResolveValue(ref entry, out LuaValue value))
@@ -597,6 +649,42 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 
             pair = default;
             return false;
+        }
+
+        /// Reports whether a positive integer key belongs to the logical array part under the
+        /// same sizing heuristic used by strong table storage. This preserves Lua 5.3 cursor
+        /// validation for integral float keys without maintaining separate array storage.
+        internal bool IsLogicalArrayKey(int key)
+        {
+            if (key <= 0 || _entries == null)
+            {
+                return false;
+            }
+
+            Span<int> nums = stackalloc int[32];
+            nums.Clear();
+            int totalIntKeys = 0;
+            for (int i = 0; i < _entryCount; i++)
+            {
+                ref Entry entry = ref _entries[i];
+                if (entry.hash < 0)
+                {
+                    continue;
+                }
+
+                if (!TryGetEntryKey(ref entry, out LuaValue storedKey))
+                {
+                    continue;
+                }
+
+                if (TableStorage.TryGetPositiveIntKey(storedKey, out int intKey))
+                {
+                    nums[TableStorage.CeilLog2((uint)intKey)]++;
+                    totalIntKeys++;
+                }
+            }
+
+            return key <= TableStorage.ComputeArrayCapacity(nums, totalIntKeys);
         }
 
         /// Locates the traversal cursor after a positive integer key.
@@ -714,6 +802,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             _buckets[bucket] = slot + 1;
             AssignEntryPayload(ref newEntry, key, value);
             _count++;
+            if (value.IsNil)
+            {
+                MarkCollected(slot);
+            }
             previous = LuaValue.Nil;
             unchecked
             {
@@ -984,6 +1076,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             if (!TryResolveValue(ref entry, out previous))
             {
                 previous = LuaValue.Nil;
+            }
+
+            if (value.IsNil)
+            {
+                MarkCollected(index);
+                return true;
             }
 
             RemoveEphemeron(ref entry);
