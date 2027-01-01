@@ -23,7 +23,9 @@ with the untruncated name.
   normal names, `io.lines` success and failure, and `io.input`/`io.output`
   success and failure over embedded NULs for Lua 5.1–5.5. Added
   `IoModuleTUnitTests.OpenFilePassesNulTruncatedNameToPlatformAccessor` to pin
-  the truncated name at the host `IPlatformAccessor` boundary.
+  the truncated name at the host `IPlatformAccessor` boundary; its portable
+  fixture creates and removes its own temporary path instead of writing a
+  literal placeholder filename.
 - Updated [`docs/LuaCompatibility.md`](../docs/LuaCompatibility.md) and removed
   the completed item from [`PLAN.md`](../PLAN.md).
 

@@ -528,26 +528,34 @@ return summary
             LuaCompatibilityVersion version
         )
         {
-            using TempFileScope temp = TempFileScope.CreateEmpty();
-            string path = temp.FilePath;
-            string escapedPath = temp.EscapedPath;
             RecordingPlatformAccessor accessor = new(Script.GlobalOptions.Platform);
+            string path;
+            string diskContents;
 
             using (ScriptPlatformScope platformScope = ScriptPlatformScope.Override(accessor))
             {
                 Script script = CreateScriptWithVersion(version);
-                script.DoString(
-                    $@"
-                local f = assert(io.open('{escapedPath}\0suffix', 'w'))
-                f:write('nul payload')
-                f:close()
-                "
+                LuaValue result = script.DoString(
+                    @"
+local base = os.tmpname()
+os.remove(base)
+local f = assert(io.open(base .. '\0suffix', 'w'))
+f:write('nul payload')
+f:close()
+local reader = assert(io.open(base, 'rb'))
+local content = reader:read('*a')
+reader:close()
+os.remove(base)
+print(content)
+return base, content
+"
                 );
+                path = result.Tuple[0].String;
+                diskContents = result.Tuple[1].String;
             }
 
             await Assert.That(accessor.OpenCalls.Count).IsGreaterThan(0);
             await Assert.That(accessor.OpenCalls[0].FileName).IsEqualTo(path);
-            string diskContents = await File.ReadAllTextAsync(path).ConfigureAwait(false);
             await Assert.That(diskContents).IsEqualTo("nul payload");
         }
 
