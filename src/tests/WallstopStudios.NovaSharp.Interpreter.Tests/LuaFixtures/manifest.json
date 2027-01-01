@@ -23657,7 +23657,7 @@
     },
     {
       "path": "WeakTableTUnitTests/CollectGarbageInAnotherScriptSweepsWeakValueTombstones.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/DataTypes/WeakTableTUnitTests.cs:1031",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/DataTypes/WeakTableTUnitTests.cs:1039",
       "test": "WeakTableTUnitTests.CollectGarbageInAnotherScriptSweepsWeakValueTombstones",
       "lua_versions": [
         "5.1",
@@ -23671,7 +23671,7 @@
     },
     {
       "path": "WeakTableTUnitTests/WeakValueCollectionReleasesSharedWeakKey.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/DataTypes/WeakTableTUnitTests.cs:982",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/DataTypes/WeakTableTUnitTests.cs:990",
       "test": "WeakTableTUnitTests.WeakValueCollectionReleasesSharedWeakKey",
       "lua_versions": [
         "5.1",
@@ -23713,7 +23713,7 @@
     },
     {
       "path": "WeakTableTUnitTests/WeakValueNilEntryReleasesCollectibleKey.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/DataTypes/WeakTableTUnitTests.cs:1046",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/DataTypes/WeakTableTUnitTests.cs:1054",
       "test": "WeakTableTUnitTests.WeakValueNilEntryReleasesCollectibleKey",
       "lua_versions": [
         "5.1",
@@ -23727,7 +23727,7 @@
     },
     {
       "path": "WeakTableTUnitTests/WeakModeChangePreservesCollectedCursor.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/DataTypes/WeakTableTUnitTests.cs:918",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/DataTypes/WeakTableTUnitTests.cs:926",
       "test": "WeakTableTUnitTests.WeakModeChangePreservesCollectedCursor",
       "lua_versions": [
         "5.1",
@@ -23741,7 +23741,7 @@
     },
     {
       "path": "WeakTableTUnitTests/WeakTableCursorValidationMatchesReference.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/DataTypes/WeakTableTUnitTests.cs:891",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/DataTypes/WeakTableTUnitTests.cs:899",
       "test": "WeakTableTUnitTests.WeakTableCursorValidationMatchesReference",
       "lua_versions": [
         "5.1",
@@ -23797,7 +23797,7 @@
     },
     {
       "path": "WeakTableTUnitTests/AnotherScriptCollectionAppliesDeferredWeakMigration.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/DataTypes/WeakTableTUnitTests.cs:877",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/DataTypes/WeakTableTUnitTests.cs:885",
       "test": "WeakTableTUnitTests.AnotherScriptCollectionAppliesDeferredWeakMigration",
       "lua_versions": [
         "5.1",

@@ -1,7 +1,7 @@
 -- @lua-versions: all
 -- @novasharp-only: false
 -- @expects-error: false
--- @source: src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/DataTypes/WeakTableTUnitTests.cs:982
+-- @source: src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/DataTypes/WeakTableTUnitTests.cs:990
 -- @test: WeakTableTUnitTests.WeakValueCollectionReleasesSharedWeakKey
 local weakValues = setmetatable({}, { __mode = 'v' })
                 local weakKeys = setmetatable({}, { __mode = 'k' })

@@ -772,6 +772,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// Locates the traversal cursor after a positive integer key.
         public bool TryLocateInt(int key, out int arrayIndex, out int nodeIndex)
         {
+            if (key > 0 && key <= GetLogicalArrayCapacity())
+            {
+                arrayIndex = key;
+                nodeIndex = 0;
+                return true;
+            }
+
             return TryLocateCore(LuaValue.FromInteger(key), out arrayIndex, out nodeIndex);
         }
 

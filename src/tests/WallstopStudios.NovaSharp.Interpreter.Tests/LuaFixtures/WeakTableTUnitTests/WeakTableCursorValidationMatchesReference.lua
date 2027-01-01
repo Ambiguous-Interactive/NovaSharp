@@ -1,7 +1,7 @@
 -- @lua-versions: all
 -- @novasharp-only: false
 -- @expects-error: false
--- @source: src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/DataTypes/WeakTableTUnitTests.cs:891
+-- @source: src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/DataTypes/WeakTableTUnitTests.cs:899
 -- @test: WeakTableTUnitTests.WeakTableCursorValidationMatchesReference
 local array = setmetatable({true}, { __mode = 'v' })
                 local hash = setmetatable({}, { __mode = 'v' })
