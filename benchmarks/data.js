@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798797735140,
+  "lastUpdate": 1798838776644,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -19846,6 +19846,48 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarks.ExecuteScenario(ScenarioName: \"TableMutation\")",
             "value": 3.431,
+            "unit": "μs",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "45d44ac5737028b686c03ed139c5e8b2a0560c25",
+          "message": "fix: tolerate benchmark allocation sample-window noise (#538)\n\n## Summary\n\nFixes the failing `Benchmarks` run `53187520665` on `main` (`e6738467`).\n\n- Root cause: the benchmark aggregate report failed only the Phase A0\n  allocation gate on `FibonacciRecursive` `Execute`\n  (`168 B -> 8.18 KB`, `+8.02 KB`; allowed `0 B`). The same run's\n  deterministic allocation ratchet passed `FibonacciRecursive` at\n`32464 B -> 32464 B (+0)`, and a local BenchmarkDotNet run of the same\nrow\n  reported `168 B/op`. The uploaded artifact records\n  `Memory.TotalOperations = 3` and its log reports\n`// GC: 0 0 0 25128 3`: `3 * 168 = 504 B` of steady-state allocation\nplus\n`24,624 B` of background allocation in the 500 ms memory sample window,\ndivided by three operations to produce `8376 B/op`. The old tolerance\nonly\nallowed sample-window noise when the baseline operation mean was at\nleast one\nsecond; after optimizations the `fib(30)` `Execute` mean is ~212 ms\nwhile\nBenchmarkDotNet still samples only three operations per window, so the\ngate\n  fell back to a zero-byte allowance.\n- Parse BenchmarkDotNet's `Memory.TotalOperations` into `Metrics` and\ncompute\n  the Phase A0 allocation tolerance as the short-op tolerance or\n`32768 B / TotalOperations` for background allocation in the sample\nwindow,\nwhichever is larger. Scaling continuously for every positive operation\ncount\n  avoids a cliff at any sample-size boundary; fast operations get only a\n  proportionally small share of the window budget. Reports without\n  `TotalOperations` keep the previous one-second/32 KiB long-operation\n  fallback.\n- Added tests covering the observed `168 B -> 8376 B` three-operation\nnoise\ncase passing, a delta above the `10.7 KB` allowance failing, smooth\n64/65\n  operation scaling, the 1024-operation `32 B` share, and the\n  long-operation fallback for reports without operation counts.\n- Updated `scripts/benchmarks/README.md` and added\n  `progress/session-361-phase-a0-allocation-window-noise.md`.\n\n## Review follow-up\n\n- `7e4a1ff3` removes the 64-operation allowance cliff by scaling the\nsample-window noise budget across all operation counts and restores the\none-second long-operation fallback when `Memory.TotalOperations` is\nabsent.\n  Tests cover both changes.\n\n## Testing\n\n- Red-to-green replay of the exact failed CI artifacts against\n  `progress/benchmarks/phase-a0-scoreboard-baseline.json`:\n  - Before: exit `1`, `phase_gate_failures=1`,\n    `error=phase gate failures: 1`.\n  - After: exit `0`, `phase_gate_failures=0`,\n    `Phase A0 enforced gate failures: 0`.\n- `python3 tools/test_render_benchmark_deltas.py` — 27 passed.\n- `python3 scripts/benchmarks/performance-budget.py --self-test` — 0\nfailures.\n- `python3 scripts/benchmarks/check-allocation-budget.py --self-test` —\n0\n  failures.\n- `./scripts/build/quick.sh` — passed, 0 warnings, 0 errors.\n- `./scripts/test/quick.sh` — 16,760 passed, 0 failed, 0 skipped (8m\n19s).\n- `bash ./scripts/dev/pre-commit.sh` — passed.\n- PR CI — checked on this pull request before merge.\n- Lua reference comparison: not applicable (benchmark script, test, and\n  documentation only; no runtime or Lua behavior changed).\n\n## Analyzer Coverage\n\n- [x] Ran `./scripts/build/quick.sh` (interpreter Release build; no C#\nruntime\n  source changed in this PR).\n- Additional analyzer/build/test commands:\n  - `python3 tools/test_render_benchmark_deltas.py`\n  - `python3 scripts/benchmarks/performance-budget.py --self-test`\n  - `python3 scripts/benchmarks/check-allocation-budget.py --self-test`\n\n## Checklist\n\n- [x] Updated relevant docs (`scripts/benchmarks/README.md`).\n- [x] Updated `scripts/benchmarks/README.md` alongside the benchmark\nhelper\n  changes.\n- [x] Listed exact local verification commands and results.\n- [ ] PR CI is green, or any failing/pending check is named with current\n  diagnosis.\n- [ ] Benchmark comparison/Lua comparison PR comments reviewed when\nthose\n  workflows ran.",
+          "timestamp": "2027-01-01T13:20:35-08:00",
+          "tree_id": "c386c717c02206e3c5c144320fb5f4a709dd7e3c",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/45d44ac5737028b686c03ed139c5e8b2a0560c25"
+        },
+        "date": 1798838776109,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarks.ExecuteScenario(ScenarioName: \"CoroutinePipeline\")",
+            "value": 492.65,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarks.ExecuteScenario(ScenarioName: \"NumericLoops\")",
+            "value": 332.522,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarks.ExecuteScenario(ScenarioName: \"TableMutation\")",
+            "value": 7.028,
             "unit": "μs",
             "extra": ""
           }
