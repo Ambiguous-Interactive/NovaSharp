@@ -12,15 +12,23 @@ across Lua 5.1–5.5.
 - Weak-key tables use `ConditionalWeakTable` ephemeron retention from Lua 5.2+
   while Lua 5.1 keeps strong values, preserving the reference interpreter's
   version-specific cycle behavior.
-- Added per-script `WeakTableRegistry`: `collectgarbage` refreshes `__mode`
-  before the host collection (including mode additions/removals after table
-  creation) and sweeps collected entries afterward. Reads, iteration, and
-  `Table.Count` also lazily drop dead entries.
-- Added `TableStorage` weak-mode migration when `__mode` changes, length-cache
-  invalidation for weak tables, and weak-aware `TableStorage` dispatch. The
-  compact 64-byte table header size is preserved by storing the weak backing
-  store in the existing array reference slot with a mode flag, so the accepted
-  allocation baselines remain unchanged.
+- Added `WeakTableRegistry` with bounded registration pruning and host-wide
+  mode refresh, plus immediate dependent-table refresh when a metatable's
+  `__mode` field changes. `collectgarbage` refreshes modes before the host
+  collection and sweeps the current script's entries afterward. Reads,
+  iteration, and `Table.Count` also lazily drop dead entries.
+- Added `TableStorage` weak-mode migration when `__mode` changes, monotonic
+  structure/value tokens across storage swaps, length-cache invalidation for
+  weak tables, and weak-aware `TableStorage` dispatch. The compact 64-byte
+  table header size is preserved by storing the weak backing store in the
+  existing array reference slot with a mode flag, so the accepted allocation
+  baselines remain unchanged.
+- Weak-key entries keep Lua 5.2+ ephemeron retention for every strong value,
+  including CLR callbacks; overwriting an equal key preserves the original
+  stored key wrapper. Weak-value collection leaves a traversal tombstone so a
+  pending `next` cursor remains valid, and `collectgarbage` releases deferred
+  value-stack and borrowed-tuple roots before collecting. `__mode` scanning
+  stops at an embedded NUL like reference `strchr`.
 - Added `WeakTableTUnitTests` C# coverage (including a host `WeakReference`
   collection test) and Lua differential fixtures under
   `LuaFixtures/WeakTableTUnitTests/`; updated
@@ -32,12 +40,12 @@ across Lua 5.1–5.5.
 - Reproduction from #415 prints `COLLECTED` for `__mode = 'v'` after two
   `collectgarbage('collect')` calls (Lua 5.4 CLI), and weak-key/block-local
   probes collect as expected.
-- Differential check of all four new fixtures against `lua5.1`–`lua5.5`
+- Differential check of all eight fixtures against `lua5.1`–`lua5.5`
   matched byte-for-byte on every version; the ephemeron cycle fixture prints
   `1` on Lua 5.1 and `0` on Lua 5.2–5.5 in both drivers.
 - `./scripts/build/quick.sh` — passed with 0 warnings and 0 errors.
-- Focused `WeakTable` TUnit tests — 25 passed, 0 failed.
-- `./scripts/test/quick.sh --full` — 16,594 passed, 0 failed, 0 skipped.
+- Focused `WeakTable` TUnit tests — 61 passed, 0 failed.
+- `./scripts/test/quick.sh --full` — 16,630 passed, 0 failed, 0 skipped.
 - Local `check-allocation-budget.py` against the accepted performance budget:
   all scenarios at or below budget after keeping the 64-byte table header
   unchanged (local runtime provenance differs from the CI `.NET 10` budget;
@@ -46,4 +54,8 @@ across Lua 5.1–5.5.
   0 errors.
 - `bash ./scripts/dev/pre-commit.sh` — passed, including CSharpier, Markdown,
   PLAN hygiene, naming audit, and VM hot-path allocation lint.
-- PR #536 CI and merge — pending.
+- PR #536 review feedback addressed: cross-script mode refresh, periodic
+  registration pruning, ephemeron retention for callback values, original-key
+  preservation on overwrite, pending-`next` cursor tombstones, NUL mode
+  truncation, monotonic structure tokens after migration, and deterministic
+  mode-change test pinning. PR CI and merge — pending rerun.

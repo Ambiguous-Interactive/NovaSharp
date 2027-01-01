@@ -80,6 +80,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 
         private bool _weakRegistered;
         private bool _weakActive;
+        private bool _isUsedAsMetatable;
 
         private int _arrayCount;
         private int _nodeCount;
@@ -96,6 +97,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         {
             get { return _weakRegistered; }
             set { _weakRegistered = value; }
+        }
+
+        /// Gets whether the owning table has been attached as another table's metatable.
+        internal bool IsUsedAsMetatable => _isUsedAsMetatable;
+
+        /// Records that the owning table has been attached as another table's metatable.
+        internal void MarkUsedAsMetatable()
+        {
+            _isUsedAsMetatable = true;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -252,6 +262,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// Migrates between strong and weak storage for the requested mode.
         internal bool SetWeakMode(byte mode, LuaCompatibilityVersion version)
         {
+            long publishedVersion = Version;
+            long publishedStructureVersion = StructureVersion;
             if (_weakActive)
             {
                 WeakTableStorage current = GetWeakStorage();
@@ -266,25 +278,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                     ResetStrongStorage();
                     CopyWeakToStrong(current);
                     current.Clear();
-                    unchecked
-                    {
-                        _version++;
-                        _structureVersion++;
-                    }
-
+                    SeedStrongVersions(publishedVersion + 1, publishedStructureVersion + 1);
                     return true;
                 }
 
                 WeakTableStorage replacement = new WeakTableStorage(mode, version);
                 CopyWeakToWeak(current, replacement);
                 current.Clear();
+                replacement.SeedVersionCounters(
+                    publishedVersion + 1,
+                    publishedStructureVersion + 1
+                );
                 SetWeakStorage(replacement);
-                unchecked
-                {
-                    _version++;
-                    _structureVersion++;
-                }
-
+                SeedStrongVersions(publishedVersion + 1, publishedStructureVersion + 1);
                 return true;
             }
 
@@ -296,14 +302,23 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             WeakTableStorage weakStorage = new WeakTableStorage(mode, version);
             CopyStrongToWeak(weakStorage);
             ResetStrongStorage();
+            weakStorage.SeedVersionCounters(publishedVersion + 1, publishedStructureVersion + 1);
             SetWeakStorage(weakStorage);
-            unchecked
+            SeedStrongVersions(publishedVersion + 1, publishedStructureVersion + 1);
+            return true;
+        }
+
+        private void SeedStrongVersions(long version, long structureVersion)
+        {
+            if (_version < version)
             {
-                _version++;
-                _structureVersion++;
+                _version = version;
             }
 
-            return true;
+            if (_structureVersion < structureVersion)
+            {
+                _structureVersion = structureVersion;
+            }
         }
 
         /// Sweeps collected weak entries and reports whether anything changed.

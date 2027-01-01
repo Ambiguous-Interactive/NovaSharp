@@ -115,6 +115,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             _constructorArrayLength = 0;
             _cachedLength = -1;
             _nilEntryCount = 0;
+            if (_storage.IsUsedAsMetatable)
+            {
+                WeakTableRegistry.RefreshTablesUsingMetatable(this);
+            }
+
             SyncTrackedMemory();
         }
 
@@ -534,6 +539,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             this.CheckScriptOwnership(value);
             bool hadPrevious = _storage.SetString(key, value, out LuaValue previous);
             OnEntryWritten(hadPrevious, previous, value, false, 0, -1);
+            NotifyModeFieldChanged(key);
         }
 
         /// <summary>
@@ -1401,7 +1407,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <returns><c>true</c> if values was successfully removed; otherwise, <c>false</c>.</returns>
         public bool Remove(string key)
         {
-            return key != null && OnEntryRemoved(_storage.RemoveString(key), false);
+            if (key == null)
+            {
+                return false;
+            }
+
+            bool removed = OnEntryRemoved(_storage.RemoveString(key), false);
+            if (removed)
+            {
+                NotifyModeFieldChanged(key);
+            }
+
+            return removed;
         }
 
         /// <summary>
@@ -1796,6 +1813,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                     -1,
                     isConstructorField: true
                 );
+                NotifyModeFieldChanged(key.String);
                 return;
             }
 
@@ -1887,6 +1905,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 _metaTable = value;
                 if (value != null)
                 {
+                    value._storage.MarkUsedAsMetatable();
                     WeakTableRegistry.Register(this);
                 }
 
@@ -1894,6 +1913,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             }
         }
         private Table _metaTable;
+
+        private void NotifyModeFieldChanged(string key)
+        {
+            if (
+                _storage.IsUsedAsMetatable
+                && string.Equals(key, Metamethods.Mode, StringComparison.Ordinal)
+            )
+            {
+                WeakTableRegistry.RefreshTablesUsingMetatable(this);
+            }
+        }
 
         /// Gets or sets whether this table is in the per-script weak-table registry.
         internal bool WeakRegistryRegistered
@@ -1919,6 +1949,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                     for (int i = 0; i < text.Length; i++)
                     {
                         char c = text[i];
+                        if (c == '\0')
+                        {
+                            break;
+                        }
+
                         if (c == 'k')
                         {
                             mode |= WeakTableStorage.ModeWeakKeys;

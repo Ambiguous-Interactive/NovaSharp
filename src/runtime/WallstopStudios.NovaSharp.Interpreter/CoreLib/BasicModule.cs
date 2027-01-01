@@ -203,8 +203,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
             if (mode == null || mode == "collect" || mode == "restart")
             {
+                executionContext.ReleaseCollectionRoots();
                 Script script = executionContext.GetScriptOrNull();
-                WeakTableRegistry.PrepareForCollection(script);
+                WeakTableRegistry.PrepareForCollection();
 #if PCL || ENABLE_DOTNET
                 GC.Collect();
 #else

@@ -649,6 +649,20 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
         }
 
         /// <summary>
+        /// Releases value-stack and borrowed tuple slots that are no longer referenced before a
+        /// host-wide garbage collection so discarded iterator results cannot root weak values.
+        /// </summary>
+        internal void ReleaseCollectionRoots()
+        {
+            Processor processor = _identity < 0 ? _processor.ActiveProcessor : _processor;
+            if (processor != null && processor.IsOwnedByCurrentThread())
+            {
+                processor.ReleaseDeferredValueStackSlots();
+                processor.ReleaseUnreferencedBorrowedTuples();
+            }
+        }
+
+        /// <summary>
         /// Gets the coroutine currently performing the call.
         /// </summary>
         public Coroutine CallingCoroutine => _processor.AssociatedCoroutine;

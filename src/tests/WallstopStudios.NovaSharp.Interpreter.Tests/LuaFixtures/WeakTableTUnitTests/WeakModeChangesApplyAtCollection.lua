@@ -1,16 +1,17 @@
 -- @lua-versions: all
 -- @novasharp-only: false
 -- @expects-error: false
--- @source: src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/DataTypes/WeakTableTUnitTests.cs:147
+-- @source: src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/DataTypes/WeakTableTUnitTests.cs:146
 -- @test: WeakTableTUnitTests.WeakModeChangesApplyAtCollection
 local meta = { __mode = 'v' }
                 local weak = setmetatable({}, meta)
-                local function store()
-                    local value = {}
-                    weak[1] = value
-                end
-                store()
+                local kept = {}
+                weak[1] = kept
                 meta.__mode = ''
+                collectgarbage('collect')
+                collectgarbage('collect')
+                print(weak[1] == kept)
+                kept = nil
                 collectgarbage('collect')
                 collectgarbage('collect')
                 print(weak[1] ~= nil)

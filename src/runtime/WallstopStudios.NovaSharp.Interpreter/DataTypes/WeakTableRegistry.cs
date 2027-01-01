@@ -2,43 +2,26 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 {
     using System;
     using System.Collections.Generic;
-    using System.Runtime.CompilerServices;
 
     /// <summary>
     /// Tracks tables that have a metatable so Lua-visible collections can refresh weak-table modes
     /// before the host collector runs and sweep collected entries afterward. The registry stores
-    /// only weak references and is scoped per script so one script's collection never touches
-    /// another script's tables.
+    /// only weak references and prunes dead entries while registering new tables so it never
+    /// extends a table's lifetime or grows without bound.
     /// </summary>
     internal static class WeakTableRegistry
     {
-        private sealed class RegistrationState
-        {
-            private readonly object _syncRoot = new object();
-            private readonly List<WeakReference<Table>> _tableReferences =
-                new List<WeakReference<Table>>();
-
-            /// <summary>Gets the per-script registry lock.</summary>
-            internal object SyncRoot => _syncRoot;
-
-            /// <summary>Gets the weak references to tables registered for this script.</summary>
-            internal List<WeakReference<Table>> TableReferences => _tableReferences;
-        }
+        private const int PruneInterval = 64;
 
         private static readonly object Sync = new object();
-        private static readonly ConditionalWeakTable<Script, RegistrationState> States =
-            new ConditionalWeakTable<Script, RegistrationState>();
+        private static readonly List<WeakReference<Table>> RegisteredTables =
+            new List<WeakReference<Table>>();
+        private static int RegistrationsSincePrune;
 
         /// Registers a table that has a metatable for mode refresh and sweeping.
         internal static void Register(Table table)
         {
             if (table == null || table.WeakRegistryRegistered)
-            {
-                return;
-            }
-
-            Script owner = table.OwnerScript;
-            if (owner == null)
             {
                 return;
             }
@@ -50,81 +33,114 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                     return;
                 }
 
-                if (!States.TryGetValue(owner, out RegistrationState state))
+                table.WeakRegistryRegistered = true;
+                RegisteredTables.Add(new WeakReference<Table>(table));
+                RegistrationsSincePrune++;
+                if (RegistrationsSincePrune >= PruneInterval)
                 {
-                    state = new RegistrationState();
-                    States.Add(owner, state);
-                }
-
-                lock (state.SyncRoot)
-                {
-                    table.WeakRegistryRegistered = true;
-                    state.TableReferences.Add(new WeakReference<Table>(table));
+                    PruneDeadRegistrationsLocked();
+                    RegistrationsSincePrune = 0;
                 }
             }
         }
 
-        /// Refreshes weak modes for a script before the host collector runs.
-        internal static void PrepareForCollection(Script script)
+        /// Refreshes weak modes for all registered tables before a host-wide collection.
+        internal static void PrepareForCollection()
         {
-            RegistrationState state = GetState(script);
-            if (state == null)
+            lock (Sync)
             {
-                return;
-            }
-
-            lock (state.SyncRoot)
-            {
-                RefreshTables(state, sweep: false);
+                PruneDeadRegistrationsLocked();
+                for (int i = 0; i < RegisteredTables.Count; i++)
+                {
+                    if (RegisteredTables[i].TryGetTarget(out Table table))
+                    {
+                        table.RefreshWeakMode();
+                    }
+                }
             }
         }
 
-        /// Sweeps collected weak entries for a script after the host collector runs.
+        /// Sweeps collected weak entries for tables owned by the collecting script.
         internal static void SweepAfterCollection(Script script)
-        {
-            RegistrationState state = GetState(script);
-            if (state == null)
-            {
-                return;
-            }
-
-            lock (state.SyncRoot)
-            {
-                RefreshTables(state, sweep: true);
-            }
-        }
-
-        private static RegistrationState GetState(Script script)
         {
             if (script == null)
             {
-                return null;
+                return;
             }
 
             lock (Sync)
             {
-                return States.TryGetValue(script, out RegistrationState state) ? state : null;
+                PruneDeadRegistrationsLocked();
+                for (int i = 0; i < RegisteredTables.Count; i++)
+                {
+                    if (
+                        RegisteredTables[i].TryGetTarget(out Table table)
+                        && ReferenceEquals(table.OwnerScript, script)
+                    )
+                    {
+                        table.SweepWeakEntries();
+                    }
+                }
             }
         }
 
-        private static void RefreshTables(RegistrationState state, bool sweep)
+        /// Refreshes every table whose metatable is the supplied table after its mode field changes.
+        internal static void RefreshTablesUsingMetatable(Table metaTable)
         {
-            for (int i = state.TableReferences.Count - 1; i >= 0; i--)
+            if (metaTable == null)
             {
-                WeakReference<Table> reference = state.TableReferences[i];
-                if (!reference.TryGetTarget(out Table table))
+                return;
+            }
+
+            lock (Sync)
+            {
+                for (int i = 0; i < RegisteredTables.Count; i++)
                 {
-                    state.TableReferences.RemoveAt(i);
-                    continue;
+                    if (
+                        RegisteredTables[i].TryGetTarget(out Table table)
+                        && ReferenceEquals(table.MetaTable, metaTable)
+                    )
+                    {
+                        table.RefreshWeakMode();
+                    }
+                }
+            }
+        }
+
+        /// Gets the number of live table registrations for tests.
+        internal static int GetRegisteredTableCountForTests()
+        {
+            lock (Sync)
+            {
+                int count = 0;
+                for (int i = 0; i < RegisteredTables.Count; i++)
+                {
+                    if (RegisteredTables[i].TryGetTarget(out _))
+                    {
+                        count++;
+                    }
                 }
 
-                if (sweep)
+                return count;
+            }
+        }
+
+        /// Gets the number of stored registration slots, including dead weak references, for tests.
+        internal static int GetRegisteredSlotCountForTests()
+        {
+            lock (Sync)
+            {
+                return RegisteredTables.Count;
+            }
+        }
+
+        private static void PruneDeadRegistrationsLocked()
+        {
+            for (int i = RegisteredTables.Count - 1; i >= 0; i--)
+            {
+                if (!RegisteredTables[i].TryGetTarget(out _))
                 {
-                    table.SweepWeakEntries();
-                }
-                else
-                {
-                    table.RefreshWeakMode();
+                    RegisteredTables.RemoveAt(i);
                 }
             }
         }

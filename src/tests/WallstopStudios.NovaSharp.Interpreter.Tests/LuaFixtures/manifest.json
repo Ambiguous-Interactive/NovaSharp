@@ -1,14 +1,14 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2087,
+  "total_snippets": 2091,
   "novasharp_only": 438,
-  "comparable": 1649,
+  "comparable": 1653,
   "by_version": {
-    "5.1": 1052,
-    "5.2": 794,
-    "5.3": 1049,
-    "5.4": 1169,
-    "5.5": 1219
+    "5.1": 1056,
+    "5.2": 798,
+    "5.3": 1053,
+    "5.4": 1173,
+    "5.5": 1223
   },
   "snippets": [
     {
@@ -23572,9 +23572,9 @@
       "expects_error": false
     },
     {
-      "path": "WeakTableTUnitTests/WeakModeChangesApplyAtCollection.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/DataTypes/WeakTableTUnitTests.cs:147",
-      "test": "WeakTableTUnitTests.WeakModeChangesApplyAtCollection",
+      "path": "WeakTableTUnitTests/WeakValueEntriesDropCollectedValues.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/DataTypes/WeakTableTUnitTests.cs:22",
+      "test": "WeakTableTUnitTests.WeakValueEntriesDropCollectedValues",
       "lua_versions": [
         "5.1",
         "5.2",
@@ -23586,9 +23586,65 @@
       "expects_error": false
     },
     {
-      "path": "WeakTableTUnitTests/WeakValueEntriesDropCollectedValues.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/DataTypes/WeakTableTUnitTests.cs:22",
-      "test": "WeakTableTUnitTests.WeakValueEntriesDropCollectedValues",
+      "path": "WeakTableTUnitTests/CollectGarbageRefreshesWeakModesAcrossScripts.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/DataTypes/WeakTableTUnitTests.cs:401",
+      "test": "WeakTableTUnitTests.CollectGarbageRefreshesWeakModesAcrossScripts",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "WeakTableTUnitTests/WeakModeMigrationKeepsNamedFieldCacheValid.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/DataTypes/WeakTableTUnitTests.cs:362",
+      "test": "WeakTableTUnitTests.WeakModeMigrationKeepsNamedFieldCacheValid",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "WeakTableTUnitTests/WeakModesSupportNulBytesAndCollectiblePayloads.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/DataTypes/WeakTableTUnitTests.cs:189",
+      "test": "WeakTableTUnitTests.WeakModesSupportNulBytesAndCollectiblePayloads",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "WeakTableTUnitTests/WeakTableNextCursorSurvivesCollectedValue.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/DataTypes/WeakTableTUnitTests.cs:301",
+      "test": "WeakTableTUnitTests.WeakTableNextCursorSurvivesCollectedValue",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "WeakTableTUnitTests/WeakModeChangesApplyAtCollection.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/DataTypes/WeakTableTUnitTests.cs:146",
+      "test": "WeakTableTUnitTests.WeakModeChangesApplyAtCollection",
       "lua_versions": [
         "5.1",
         "5.2",

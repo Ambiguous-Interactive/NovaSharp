@@ -8,7 +8,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
     using WallstopStudios.NovaSharp.Interpreter;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
+    using WallstopStudios.NovaSharp.Interpreter.Interop;
     using WallstopStudios.NovaSharp.Interpreter.Modules;
+    using WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.Interop;
     using WallstopStudios.NovaSharp.Tests.TestInfrastructure.TUnit;
 
     [ScriptDefaultOptionsIsolation]
@@ -147,12 +149,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
                 @"
                 local meta = { __mode = 'v' }
                 local weak = setmetatable({}, meta)
-                local function store()
-                    local value = {}
-                    weak[1] = value
-                end
-                store()
+                local kept = {}
+                weak[1] = kept
                 meta.__mode = ''
+                collectgarbage('collect')
+                collectgarbage('collect')
+                print(weak[1] == kept)
+                kept = nil
                 collectgarbage('collect')
                 collectgarbage('collect')
                 print(weak[1] ~= nil)
@@ -176,6 +179,293 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
             );
 
             await Assert.That(result.String).IsEqualTo("PASS").ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task WeakModesSupportNulBytesAndCollectiblePayloads(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            LuaValue result = script.DoString(
+                @"
+                local function count(t)
+                    local total = 0
+                    for _ in pairs(t) do
+                        total = total + 1
+                    end
+                    return total
+                end
+
+                local nul = setmetatable({}, { __mode = string.char(0) .. 'v' })
+                do
+                    local value = {}
+                    nul[1] = value
+                end
+                collectgarbage('collect')
+                collectgarbage('collect')
+                print(nul[1] ~= nil)
+
+                local nulKey = setmetatable({}, { __mode = 'v' .. string.char(0) .. 'k' })
+                local keptKey = {}
+                do
+                    local deadKey = {}
+                    nulKey[deadKey] = 1
+                    nulKey[keptKey] = 'kept'
+                end
+                collectgarbage('collect')
+                collectgarbage('collect')
+                print(nulKey[keptKey], count(nulKey))
+
+                local kv = setmetatable({}, { __mode = 'kv' })
+                local strongKey = {}
+                local strongValue = {}
+                local function storeKv(target, key, value)
+                    local weakKey = {}
+                    local weakValue = {}
+                    target[key] = weakValue
+                    target[weakKey] = value
+                end
+                storeKv(kv, strongKey, strongValue)
+                collectgarbage('collect')
+                collectgarbage('collect')
+                local kvFirstNil = kv[strongKey] == nil
+                local kvFirstCount = count(kv)
+                print(kvFirstNil, kvFirstCount)
+                kv[strongKey] = strongValue
+                collectgarbage('collect')
+                collectgarbage('collect')
+                local kvBothAlive = kv[strongKey] == strongValue
+                local kvBothCount = count(kv)
+                print(kvBothAlive, kvBothCount)
+                strongKey = nil
+                strongValue = nil
+                collectgarbage('collect')
+                collectgarbage('collect')
+                local kvCollectedCount = count(kv)
+                print(kvCollectedCount)
+
+                local closures = setmetatable({}, { __mode = 'v' })
+                local keptClosure = function()
+                    return 'kept'
+                end
+                local function storeClosure()
+                    local deadClosure = function()
+                        return 'dead'
+                    end
+                    closures[1] = deadClosure
+                    closures[2] = keptClosure
+                end
+                storeClosure()
+                collectgarbage('collect')
+                collectgarbage('collect')
+                print(closures[1] == nil, closures[2] == keptClosure)
+
+                local threads = setmetatable({}, { __mode = 'v' })
+                local keptThread = coroutine.create(function() end)
+                local function storeThread()
+                    local deadThread = coroutine.create(function() end)
+                    threads[1] = deadThread
+                    threads[2] = keptThread
+                end
+                storeThread()
+                collectgarbage('collect')
+                collectgarbage('collect')
+                print(threads[1] == nil, threads[2] == keptThread)
+
+                local outcome = nul[1] ~= nil
+                    and nulKey[keptKey] == 'kept'
+                    and count(nulKey) == 2
+                    and kvFirstNil
+                    and kvFirstCount == 0
+                    and kvBothAlive
+                    and kvBothCount == 1
+                    and kvCollectedCount == 0
+                    and closures[1] == nil
+                    and closures[2] == keptClosure
+                    and threads[1] == nil
+                    and threads[2] == keptThread
+                    and 'PASS' or 'FAIL'
+                print(outcome)
+                return outcome
+                "
+            );
+
+            await Assert.That(result.String).IsEqualTo("PASS").ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task WeakTableNextCursorSurvivesCollectedValue(LuaCompatibilityVersion version)
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            LuaValue result = script.DoString(
+                @"
+                local function firstKey(t)
+                    for key in pairs(t) do
+                        return key
+                    end
+                end
+
+                local weak = setmetatable({}, { __mode = 'v' })
+                local function store()
+                    local value = {}
+                    weak[1] = value
+                end
+                store()
+                local cursor = firstKey(weak)
+                collectgarbage('collect')
+                collectgarbage('collect')
+                print(weak[1] == nil, cursor)
+                local ok1, key1, value1 = pcall(next, weak, cursor)
+                print(ok1, key1 == nil, value1 == nil)
+
+                local middle = setmetatable({}, { __mode = 'v' })
+                local function storeMiddle()
+                    local value = {}
+                    middle[1] = value
+                    middle[2] = 'two'
+                    middle[3] = 'three'
+                end
+                storeMiddle()
+                local cursor2 = firstKey(middle)
+                collectgarbage('collect')
+                collectgarbage('collect')
+                print(middle[1] == nil)
+                local ok2, key2, value2 = pcall(next, middle, cursor2)
+                print(ok2, key2, value2)
+
+                local outcome = weak[1] == nil
+                    and cursor == 1
+                    and ok1
+                    and key1 == nil
+                    and value1 == nil
+                    and middle[1] == nil
+                    and ok2
+                    and key2 == 2
+                    and value2 == 'two'
+                    and 'PASS' or 'FAIL'
+                print(outcome)
+                return outcome
+                "
+            );
+
+            await Assert.That(result.String).IsEqualTo("PASS").ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task WeakModeMigrationKeepsNamedFieldCacheValid(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            LuaValue result = script.DoString(
+                @"
+                local meta = {}
+                local t = setmetatable({}, meta)
+                t[1] = 'one'
+                t[2] = 'two'
+                t.a = 'A'
+                local before = t.a
+                meta.__mode = 'k'
+                collectgarbage('collect')
+                collectgarbage('collect')
+                local after = t.a
+                print(before, after, t[1] == 'one')
+                local outcome = before == 'A'
+                    and after == 'A'
+                    and t[1] == 'one'
+                    and 'PASS' or 'FAIL'
+                print(outcome)
+                return outcome
+                "
+            );
+
+            await Assert.That(result.String).IsEqualTo("PASS").ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task CollectGarbageRefreshesWeakModesAcrossScripts(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script weakScript = new(version, CoreModulePresets.Complete);
+            Script collectingScript = new(version, CoreModulePresets.Complete);
+            Table meta = new(weakScript);
+            meta.Set("__mode", LuaValue.NewString("v"));
+            Table weak = new(weakScript);
+            weak.MetaTable = meta;
+            WeakReference<Table> valueReference = StoreHostWeakValueAndRemoveWeakMode(weak, meta);
+
+            collectingScript.DoString("collectgarbage('collect'); collectgarbage('collect')");
+
+            await Assert.That(valueReference.TryGetTarget(out _)).IsTrue().ConfigureAwait(false);
+            await Assert.That(weak.RawGet(1).IsNil).IsFalse().ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task WeakKeyEphemeronAllowsCallbackValueToReleaseKey(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            Table weak = new(script);
+            Table meta = new(script);
+            meta.Set("__mode", LuaValue.NewString("k"));
+            weak.MetaTable = meta;
+            WeakReference<Table> keyReference = StoreCallbackRetainingKey(weak);
+
+            CollectHostGarbage();
+
+            if (version == LuaCompatibilityVersion.Lua51)
+            {
+                await Assert.That(keyReference.TryGetTarget(out _)).IsTrue().ConfigureAwait(false);
+                await Assert.That(weak.Count).IsEqualTo(1).ConfigureAwait(false);
+            }
+            else
+            {
+                await Assert.That(keyReference.TryGetTarget(out _)).IsFalse().ConfigureAwait(false);
+                await Assert.That(weak.Count).IsEqualTo(0).ConfigureAwait(false);
+            }
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task WeakTableRegistryDoesNotRetainOrdinaryMetatabledTables(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            WeakReference<Table> tableReference = CreateOrdinaryMetatabledTable(script);
+
+            CollectHostGarbage();
+
+            await Assert.That(tableReference.TryGetTarget(out _)).IsFalse().ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [global::TUnit.Core.NotInParallel]
+        public async Task WeakTableRegistryPrunesDeadRegistrationsDuringRegistration()
+        {
+            Script script = new(LuaCompatibilityVersion.Lua54, CoreModulePresets.Complete);
+            CollectHostGarbage();
+            int baselineSlots = WeakTableRegistry.GetRegisteredSlotCountForTests();
+
+            CreateTemporaryMetatabledTables(script, 1200);
+            CollectHostGarbage();
+            Table[] retained = CreateRetainedMetatabledTables(script, 1000);
+            int slotsAfterRegistration = WeakTableRegistry.GetRegisteredSlotCountForTests();
+
+            GC.KeepAlive(retained);
+
+            await Assert
+                .That(slotsAfterRegistration - baselineSlots)
+                .IsLessThan(1500)
+                .ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]
@@ -221,6 +511,109 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
             WeakReference<Table> reference = new WeakReference<Table>(key);
             weak.SetValue(LuaValue.NewTable(key), LuaValue.NewNumber(1));
             return reference;
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task WeakKeyOverwritePreservesOriginalStoredWrapper(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            Table weak = new(script);
+            Table meta = new(script);
+            meta.Set("__mode", LuaValue.NewString("k"));
+            weak.MetaTable = meta;
+            CustomHostDescriptor descriptor = new CustomHostDescriptor();
+            LuaValue first = StoreUserDataWeakKeyOverwrite(
+                weak,
+                script,
+                descriptor,
+                out WeakReference<UserData> releasedWrapper
+            );
+
+            CollectHostGarbage();
+
+            await Assert.That(releasedWrapper.TryGetTarget(out _)).IsFalse().ConfigureAwait(false);
+            await Assert.That(weak.GetValue(first).Number).IsEqualTo(2d).ConfigureAwait(false);
+            await Assert.That(weak.Count).IsEqualTo(1).ConfigureAwait(false);
+            GC.KeepAlive(first);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static LuaValue StoreUserDataWeakKeyOverwrite(
+            Table weak,
+            Script script,
+            IUserDataDescriptor descriptor,
+            out WeakReference<UserData> releasedWrapper
+        )
+        {
+            LuaValue first = UserData.Create(script, new EqualityHost("value"), descriptor);
+            LuaValue second = UserData.Create(script, new EqualityHost("value"), descriptor);
+            releasedWrapper = new WeakReference<UserData>(second.UserData);
+            weak.SetValue(first, LuaValue.NewNumber(1));
+            weak.SetValue(second, LuaValue.NewNumber(2));
+            return first;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static WeakReference<Table> StoreHostWeakValueAndRemoveWeakMode(
+            Table weak,
+            Table meta
+        )
+        {
+            Table value = new(weak.OwnerScript);
+            WeakReference<Table> reference = new WeakReference<Table>(value);
+            weak.Set(1, LuaValue.NewTable(value));
+            meta.Set("__mode", LuaValue.NewString(""));
+            return reference;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static WeakReference<Table> StoreCallbackRetainingKey(Table weak)
+        {
+            Table key = new(weak.OwnerScript);
+            WeakReference<Table> reference = new WeakReference<Table>(key);
+            LuaValue callback = LuaValue.NewCallback(weak.OwnerScript, (context, arguments) =>
+                LuaValue.NewTable(key)
+            );
+            weak.SetValue(LuaValue.NewTable(key), callback);
+            return reference;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static WeakReference<Table> CreateOrdinaryMetatabledTable(Script script)
+        {
+            Table meta = new(script);
+            Table table = new(script);
+            table.MetaTable = meta;
+            return new WeakReference<Table>(table);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void CreateTemporaryMetatabledTables(Script script, int count)
+        {
+            Table meta = new(script);
+            for (int i = 0; i < count; i++)
+            {
+                Table table = new(script);
+                table.MetaTable = meta;
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static Table[] CreateRetainedMetatabledTables(Script script, int count)
+        {
+            Table meta = new(script);
+            Table[] tables = new Table[count];
+            for (int i = 0; i < count; i++)
+            {
+                Table table = new(script);
+                table.MetaTable = meta;
+                tables[i] = table;
+            }
+
+            return tables;
         }
 
         private static void CollectHostGarbage()

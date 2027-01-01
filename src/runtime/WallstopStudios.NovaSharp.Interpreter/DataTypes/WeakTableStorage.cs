@@ -27,6 +27,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             WeakKey = 1,
             WeakValue = 2,
             Ephemeron = 4,
+            Collected = 8,
         }
 
         private struct Entry
@@ -58,6 +59,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         private int _entryCount;
         private int _count;
         private int _deadCount;
+        private int _collectedCount;
         private long _version;
         private long _structureVersion;
         private byte _mode;
@@ -102,6 +104,20 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// Gets the layout-change version token.
         internal long StructureVersion => _structureVersion;
 
+        /// Raises the version counters so a storage swap keeps published tokens monotonic.
+        internal void SeedVersionCounters(long version, long structureVersion)
+        {
+            if (_version < version)
+            {
+                _version = version;
+            }
+
+            if (_structureVersion < structureVersion)
+            {
+                _structureVersion = structureVersion;
+            }
+        }
+
         /// Gets an estimate of the bytes retained by the entry and bucket arrays.
         public long StructuralBytes
         {
@@ -130,6 +146,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             _entryCount = 0;
             _count = 0;
             _deadCount = 0;
+            _collectedCount = 0;
             _ephemerons = null;
             unchecked
             {
@@ -250,6 +267,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             ref Entry entry = ref _entries[node];
             if (
                 entry.hash < 0
+                || (entry.flags & (byte)EntryFlags.Collected) != 0
                 || !TryResolveValue(ref entry, out LuaValue candidate)
                 || candidate.IsNil
             )
@@ -285,7 +303,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 return false;
             }
 
-            UpdateEntry(node, LuaValue.NewString(key), value, out _);
+            UpdateEntry(node, value, out _);
             unchecked
             {
                 _version++;
@@ -302,13 +320,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 return;
             }
 
-            if (!TryGetEntryKey(ref _entries[index], out LuaValue key))
+            if (!UpdateEntry(index, value, out _))
             {
                 MarkDead(index);
                 return;
             }
-
-            UpdateEntry(index, key, value, out _);
             unchecked
             {
                 _version++;
@@ -324,7 +340,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             }
 
             ref Entry entry = ref _entries[index];
-            if (entry.hash < 0)
+            if (entry.hash < 0 || (entry.flags & (byte)EntryFlags.Collected) != 0)
             {
                 return false;
             }
@@ -334,13 +350,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 return false;
             }
 
-            if (!TryGetEntryKey(ref _entries[index], out LuaValue key))
+            if (!UpdateEntry(index, value, out _))
             {
                 MarkDead(index);
                 return false;
             }
-
-            UpdateEntry(index, key, value, out _);
             unchecked
             {
                 _version++;
@@ -442,7 +456,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// Drops collected weak entries and present-nil entries.
         public void CollectDeadKeys()
         {
-            bool needsRebuild = RebuildEntries(minimumCapacity: 1, dropNilValues: true);
+            bool needsRebuild = RebuildEntries(
+                minimumCapacity: 1,
+                dropNilValues: true,
+                dropCollectedEntries: true
+            );
             if (needsRebuild)
             {
                 unchecked
@@ -456,7 +474,68 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// Drops entries whose weak references have been collected.
         internal bool SweepWeakReferences()
         {
-            bool changed = RebuildEntries(minimumCapacity: 1, dropNilValues: false);
+            bool changed = false;
+            if (_entries == null)
+            {
+                return false;
+            }
+
+            int entryCount = _entryCount;
+            for (int i = 0; i < entryCount; i++)
+            {
+                ref Entry entry = ref _entries[i];
+                if (entry.hash < 0)
+                {
+                    continue;
+                }
+
+                if ((entry.flags & (byte)EntryFlags.Collected) != 0)
+                {
+                    if (!TryGetEntryKey(ref entry, out _))
+                    {
+                        MarkDead(i);
+                        changed = true;
+                    }
+
+                    continue;
+                }
+
+                if (!TryGetEntryKey(ref entry, out _))
+                {
+                    MarkDead(i);
+                    changed = true;
+                    continue;
+                }
+
+                if (
+                    (entry.flags & (byte)EntryFlags.WeakValue) != 0
+                    && !TryResolveValue(ref entry, out _)
+                )
+                {
+                    MarkCollected(i);
+                    changed = true;
+                    continue;
+                }
+
+                if (
+                    (entry.flags & (byte)EntryFlags.Ephemeron) != 0
+                    && !TryResolveValue(ref entry, out _)
+                )
+                {
+                    MarkDead(i);
+                    changed = true;
+                }
+            }
+
+            if (_deadCount > 0)
+            {
+                changed |= RebuildEntries(
+                    minimumCapacity: 1,
+                    dropNilValues: false,
+                    dropCollectedEntries: false
+                );
+            }
+
             if (changed)
             {
                 unchecked
@@ -482,7 +561,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             {
                 int slot = nodeIndex++;
                 ref Entry entry = ref _entries[slot];
-                if (entry.hash < 0)
+                if (entry.hash < 0 || (entry.flags & (byte)EntryFlags.Collected) != 0)
                 {
                     continue;
                 }
@@ -495,7 +574,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 
                 if (!TryResolveValue(ref entry, out LuaValue value))
                 {
-                    MarkDead(slot);
+                    if ((entry.flags & (byte)EntryFlags.WeakValue) != 0)
+                    {
+                        MarkCollected(slot);
+                    }
+                    else
+                    {
+                        MarkDead(slot);
+                    }
+
                     continue;
                 }
 
@@ -549,7 +636,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             ref Entry entry = ref _entries[index];
             if (!TryResolveValue(ref entry, out value))
             {
-                MarkDead(index);
+                if ((entry.flags & (byte)EntryFlags.WeakValue) != 0)
+                {
+                    MarkCollected(index);
+                }
+                else
+                {
+                    MarkDead(index);
+                }
+
                 value = LuaValue.Nil;
                 return false;
             }
@@ -567,13 +662,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             }
 
             ref Entry entry = ref _entries[index];
-            if (!TryResolveValue(ref entry, out previous) || previous.IsNil)
+            if (
+                !TryResolveValue(ref entry, out previous)
+                || previous.IsNil
+                || !UpdateEntry(index, value, out _)
+            )
             {
                 previous = LuaValue.Nil;
                 return false;
             }
-
-            UpdateEntry(index, key, value, out _);
             unchecked
             {
                 _version++;
@@ -593,7 +690,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                     previous = LuaValue.Nil;
                 }
 
-                UpdateEntry(index, key, value, out _);
+                if (!UpdateEntry(index, value, out _))
+                {
+                    MarkDead(index);
+                    previous = LuaValue.Nil;
+                }
                 unchecked
                 {
                     _version++;
@@ -637,7 +738,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 
         private bool TryLocateCore(LuaValue key, out int arrayIndex, out int nodeIndex)
         {
-            int index = FindEntryByKey(key, true);
+            int index = FindEntryByKey(key, true, includeCollected: true);
             if (index < 0)
             {
                 arrayIndex = 0;
@@ -659,7 +760,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             }
 
             ref Entry entry = ref _entries[node];
-            if (entry.hash < 0)
+            if (entry.hash < 0 || (entry.flags & (byte)EntryFlags.Collected) != 0)
             {
                 index = -1;
                 return false;
@@ -671,6 +772,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 
         private int FindEntryByKey(LuaValue key, bool cleanDead)
         {
+            return FindEntryByKey(key, cleanDead, includeCollected: false);
+        }
+
+        private int FindEntryByKey(LuaValue key, bool cleanDead, bool includeCollected)
+        {
             Entry[] entries = _entries;
             int[] buckets = _buckets;
             if (entries == null || buckets == null)
@@ -679,6 +785,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             }
 
             int hash = HashKey(key);
+            int collectedIndex = -1;
             for (int i = buckets[hash & (buckets.Length - 1)] - 1; i >= 0; i = entries[i].next)
             {
                 ref Entry entry = ref entries[i];
@@ -702,11 +809,28 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                     continue;
                 }
 
+                if ((entry.flags & (byte)EntryFlags.Collected) != 0)
+                {
+                    if (includeCollected && collectedIndex < 0)
+                    {
+                        collectedIndex = i;
+                    }
+
+                    continue;
+                }
+
                 if (!IsEntryValueAlive(ref entry))
                 {
                     if (cleanDead)
                     {
-                        MarkDead(i);
+                        if ((entry.flags & (byte)EntryFlags.WeakValue) != 0)
+                        {
+                            MarkCollected(i);
+                        }
+                        else
+                        {
+                            MarkDead(i);
+                        }
                     }
 
                     continue;
@@ -715,7 +839,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 return i;
             }
 
-            return -1;
+            return collectedIndex;
         }
 
         private bool IsEntryValueAlive(ref Entry entry)
@@ -844,9 +968,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             }
         }
 
-        private void UpdateEntry(int index, LuaValue key, LuaValue value, out LuaValue previous)
+        private bool UpdateEntry(int index, LuaValue value, out LuaValue previous)
         {
             ref Entry entry = ref _entries[index];
+            if (!TryGetEntryKey(ref entry, out LuaValue storedKey))
+            {
+                previous = LuaValue.Nil;
+                return false;
+            }
+
             if (!TryResolveValue(ref entry, out previous))
             {
                 previous = LuaValue.Nil;
@@ -857,7 +987,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             entry.strongValue = LuaValue.Nil;
             entry.weakKey = null;
             entry.weakValue = null;
-            AssignEntryPayload(ref entry, key, value);
+            AssignEntryPayload(ref entry, storedKey, value);
+            return true;
         }
 
         private byte ComputeFlags(
@@ -904,7 +1035,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 (flags & (byte)EntryFlags.WeakKey) != 0
                 && (flags & (byte)EntryFlags.WeakValue) == 0
                 && _useEphemerons
-                && valueCollectible
             )
             {
                 flags |= (byte)EntryFlags.Ephemeron;
@@ -944,6 +1074,35 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             }
         }
 
+        private void MarkCollected(int index)
+        {
+            if (_entries == null || (uint)index >= (uint)_entryCount)
+            {
+                return;
+            }
+
+            ref Entry entry = ref _entries[index];
+            if (entry.hash < 0 || (entry.flags & (byte)EntryFlags.Collected) != 0)
+            {
+                return;
+            }
+
+            bool weakKey = (entry.flags & (byte)EntryFlags.WeakKey) != 0;
+            entry.flags = (byte)(
+                (weakKey ? (byte)EntryFlags.WeakKey : (byte)EntryFlags.None)
+                | (byte)EntryFlags.Collected
+            );
+            entry.strongValue = LuaValue.Nil;
+            entry.weakValue = null;
+            _count--;
+            _collectedCount++;
+            unchecked
+            {
+                _version++;
+                _structureVersion++;
+            }
+        }
+
         private void MarkDead(int index)
         {
             if (_entries == null || (uint)index >= (uint)_entryCount)
@@ -957,6 +1116,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 return;
             }
 
+            bool wasCollected = (entry.flags & (byte)EntryFlags.Collected) != 0;
             RemoveEphemeron(ref entry);
             entry.hash = -1;
             entry.flags = 0;
@@ -964,7 +1124,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             entry.strongValue = LuaValue.Nil;
             entry.weakKey = null;
             entry.weakValue = null;
-            _count--;
+            if (wasCollected)
+            {
+                _collectedCount--;
+            }
+            else
+            {
+                _count--;
+            }
+
             _deadCount++;
             unchecked
             {
@@ -973,7 +1141,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             }
         }
 
-        private bool RebuildEntries(int minimumCapacity, bool dropNilValues)
+        private bool RebuildEntries(
+            int minimumCapacity,
+            bool dropNilValues,
+            bool dropCollectedEntries
+        )
         {
             Entry[] oldEntries = _entries;
             if (oldEntries == null)
@@ -982,13 +1154,28 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             }
 
             bool hasRemoved = _deadCount > 0;
+            int keptCount = 0;
             int liveCount = 0;
+            int collectedCount = 0;
             for (int i = 0; i < _entryCount; i++)
             {
                 ref Entry entry = ref oldEntries[i];
                 if (entry.hash < 0)
                 {
                     hasRemoved = true;
+                    continue;
+                }
+
+                if ((entry.flags & (byte)EntryFlags.Collected) != 0)
+                {
+                    if (dropCollectedEntries || !TryGetEntryKey(ref entry, out _))
+                    {
+                        hasRemoved = true;
+                        continue;
+                    }
+
+                    keptCount++;
+                    collectedCount++;
                     continue;
                 }
 
@@ -1001,6 +1188,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 if (!TryResolveValue(ref entry, out LuaValue value))
                 {
                     hasRemoved = true;
+                    if (!dropCollectedEntries && (entry.flags & (byte)EntryFlags.WeakValue) != 0)
+                    {
+                        MarkCollected(i);
+                        keptCount++;
+                        collectedCount++;
+                    }
+
                     continue;
                 }
 
@@ -1010,6 +1204,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                     continue;
                 }
 
+                keptCount++;
                 liveCount++;
             }
 
@@ -1019,7 +1214,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             }
 
             int capacity = NextPowerOfTwo(
-                Math.Max(MinCapacity, Math.Max(minimumCapacity, liveCount))
+                Math.Max(MinCapacity, Math.Max(minimumCapacity, keptCount))
             );
             Entry[] newEntries = new Entry[capacity];
             int[] newBuckets = new int[capacity];
@@ -1032,20 +1227,39 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                     continue;
                 }
 
-                if (!TryGetEntryKey(ref entry, out LuaValue key))
+                if ((entry.flags & (byte)EntryFlags.Collected) != 0)
                 {
-                    continue;
+                    if (dropCollectedEntries || !TryGetEntryKey(ref entry, out _))
+                    {
+                        continue;
+                    }
                 }
-
-                if (!TryResolveValue(ref entry, out LuaValue value))
+                else
                 {
-                    continue;
-                }
+                    if (!TryGetEntryKey(ref entry, out LuaValue key))
+                    {
+                        continue;
+                    }
 
-                if (dropNilValues && value.IsNil)
-                {
-                    RemoveEphemeron(ref entry);
-                    continue;
+                    if (!TryResolveValue(ref entry, out LuaValue value))
+                    {
+                        if (
+                            !dropCollectedEntries
+                            && (entry.flags & (byte)EntryFlags.WeakValue) != 0
+                        )
+                        {
+                            MarkCollected(i);
+                        }
+                        else
+                        {
+                            continue;
+                        }
+                    }
+                    else if (dropNilValues && value.IsNil)
+                    {
+                        RemoveEphemeron(ref entry);
+                        continue;
+                    }
                 }
 
                 ref Entry target = ref newEntries[newIndex];
@@ -1059,7 +1273,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             _entries = newEntries;
             _buckets = newBuckets;
             _entryCount = newIndex;
-            _count = newIndex;
+            _count = liveCount;
+            _collectedCount = collectedCount;
             _deadCount = 0;
             return true;
         }
@@ -1079,9 +1294,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 return;
             }
 
-            if (_deadCount > 0)
+            if (_deadCount > 0 || _collectedCount > 0)
             {
-                bool rebuilt = RebuildEntries(needed, dropNilValues: false);
+                bool rebuilt = RebuildEntries(
+                    needed,
+                    dropNilValues: false,
+                    dropCollectedEntries: true
+                );
                 if (needed <= _entries.Length)
                 {
                     if (rebuilt)
