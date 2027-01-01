@@ -50,6 +50,7 @@ class RenderBenchmarkDeltasTests(unittest.TestCase):
         gen0: float = 0,
         gen1: float = 0,
         gen2: float = 0,
+        total_operations: float | None = None,
     ) -> dict:
         method = method_title.replace(" ", "")
         return {
@@ -66,6 +67,7 @@ class RenderBenchmarkDeltasTests(unittest.TestCase):
             },
             "Memory": {
                 "BytesAllocatedPerOperation": allocated,
+                "TotalOperations": total_operations,
             },
             "Metrics": [
                 {
@@ -106,16 +108,19 @@ class RenderBenchmarkDeltasTests(unittest.TestCase):
         p95: float,
         allocated: float,
         gen0: float = 0,
+        total_operations: float | None = None,
+        scenario: str = "NumericLoops",
     ) -> dict:
         return self.benchmark(
             "WallstopStudios.NovaSharp.Comparison",
             "LuaPerformanceBenchmarks",
             method_title,
-            "ScenarioName=NumericLoops",
+            f"ScenarioName={scenario}",
             mean,
             p95,
             allocated,
             gen0=gen0,
+            total_operations=total_operations,
         )
 
     def interop_benchmark(
@@ -605,6 +610,251 @@ class RenderBenchmarkDeltasTests(unittest.TestCase):
 
         self.assertEqual(0, result.returncode)
         self.assertIn("phase_gate_failures=0", result.stdout)
+
+    def test_phase_gate_attributes_few_operation_noise_to_sample_window(self) -> None:
+        phase_baseline = self.work_dir / "phase-a0-baseline.json"
+        self.write_report(
+            self.comparison_root,
+            "LuaPerformanceBenchmarks",
+            [
+                self.comparison_benchmark(
+                    "NovaSharp Execute",
+                    mean=212_000_000,
+                    p95=214_000_000,
+                    allocated=168,
+                    total_operations=3,
+                    scenario="FibonacciRecursive",
+                ),
+                self.comparison_benchmark(
+                    "NLua Execute",
+                    mean=102_000_000,
+                    p95=103_000_000,
+                    allocated=144,
+                    total_operations=3,
+                    scenario="FibonacciRecursive",
+                ),
+            ],
+        )
+        self.assertEqual(0, self.run_script(write_phase_baseline=phase_baseline).returncode)
+        self.write_report(
+            self.comparison_root,
+            "LuaPerformanceBenchmarks",
+            [
+                self.comparison_benchmark(
+                    "NovaSharp Execute",
+                    mean=235_000_000,
+                    p95=249_000_000,
+                    allocated=8_376,
+                    total_operations=3,
+                    scenario="FibonacciRecursive",
+                ),
+                self.comparison_benchmark(
+                    "NLua Execute",
+                    mean=93_000_000,
+                    p95=95_000_000,
+                    allocated=144,
+                    total_operations=3,
+                    scenario="FibonacciRecursive",
+                ),
+            ],
+        )
+
+        result = self.run_script(phase_baseline=phase_baseline, enforce_phase_gates=True)
+
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertIn("phase_gate_failures=0", result.stdout)
+        report = self.output.read_text(encoding="utf-8")
+        self.assertIn("Phase A0 enforced gate failures: 0", report)
+        self.assertNotIn("NovaSharp B/op", report)
+
+    def test_phase_gate_fails_when_few_operation_noise_exceeds_sample_allowance(self) -> None:
+        phase_baseline = self.work_dir / "phase-a0-baseline.json"
+        self.write_report(
+            self.comparison_root,
+            "LuaPerformanceBenchmarks",
+            [
+                self.comparison_benchmark(
+                    "NovaSharp Execute",
+                    mean=212_000_000,
+                    p95=214_000_000,
+                    allocated=168,
+                    total_operations=3,
+                    scenario="FibonacciRecursive",
+                ),
+                self.comparison_benchmark(
+                    "NLua Execute",
+                    mean=102_000_000,
+                    p95=103_000_000,
+                    allocated=144,
+                    total_operations=3,
+                    scenario="FibonacciRecursive",
+                ),
+            ],
+        )
+        self.assertEqual(0, self.run_script(write_phase_baseline=phase_baseline).returncode)
+        self.write_report(
+            self.comparison_root,
+            "LuaPerformanceBenchmarks",
+            [
+                self.comparison_benchmark(
+                    "NovaSharp Execute",
+                    mean=235_000_000,
+                    p95=249_000_000,
+                    allocated=20_168,
+                    total_operations=3,
+                    scenario="FibonacciRecursive",
+                ),
+                self.comparison_benchmark(
+                    "NLua Execute",
+                    mean=93_000_000,
+                    p95=95_000_000,
+                    allocated=144,
+                    total_operations=3,
+                    scenario="FibonacciRecursive",
+                ),
+            ],
+        )
+
+        result = self.run_script(phase_baseline=phase_baseline, enforce_phase_gates=True)
+
+        self.assertEqual(1, result.returncode)
+        self.assertIn("phase_gate_failures=1", result.stdout)
+        report = self.output.read_text(encoding="utf-8")
+        self.assertIn(
+            "NovaSharp allocation increased from 168 B to 19.7 KB (+19.5 KB; allowed 10.7 KB).",
+            report,
+        )
+
+    def test_phase_gate_keeps_exact_gate_for_large_operation_samples(self) -> None:
+        phase_baseline = self.work_dir / "phase-a0-baseline.json"
+        self.write_report(
+            self.comparison_root,
+            "LuaPerformanceBenchmarks",
+            [
+                self.comparison_benchmark(
+                    "NovaSharp Execute",
+                    mean=1_000_000,
+                    p95=1_100_000,
+                    allocated=168,
+                    total_operations=1_024,
+                ),
+                self.comparison_benchmark(
+                    "NLua Execute",
+                    mean=500_000,
+                    p95=600_000,
+                    allocated=144,
+                    total_operations=1_024,
+                ),
+            ],
+        )
+        self.assertEqual(0, self.run_script(write_phase_baseline=phase_baseline).returncode)
+        self.write_report(
+            self.comparison_root,
+            "LuaPerformanceBenchmarks",
+            [
+                self.comparison_benchmark(
+                    "NovaSharp Execute",
+                    mean=1_000_000,
+                    p95=1_100_000,
+                    allocated=8_376,
+                    total_operations=1_024,
+                ),
+                self.comparison_benchmark(
+                    "NLua Execute",
+                    mean=500_000,
+                    p95=600_000,
+                    allocated=144,
+                    total_operations=1_024,
+                ),
+            ],
+        )
+
+        result = self.run_script(phase_baseline=phase_baseline, enforce_phase_gates=True)
+
+        self.assertEqual(1, result.returncode)
+        self.assertIn("phase_gate_failures=1", result.stdout)
+        report = self.output.read_text(encoding="utf-8")
+        self.assertIn(
+            "NovaSharp allocation increased from 168 B to 8.18 KB (+8.02 KB; allowed 0 B).",
+            report,
+        )
+
+    def test_phase_gate_sample_window_boundary_uses_operation_count(self) -> None:
+        phase_baseline = self.work_dir / "phase-a0-baseline.json"
+        self.write_report(
+            self.comparison_root,
+            "LuaPerformanceBenchmarks",
+            [
+                self.comparison_benchmark(
+                    "NovaSharp Execute",
+                    mean=8_000_000,
+                    p95=8_500_000,
+                    allocated=168,
+                    total_operations=64,
+                ),
+                self.comparison_benchmark(
+                    "NLua Execute",
+                    mean=4_000_000,
+                    p95=4_500_000,
+                    allocated=144,
+                    total_operations=64,
+                ),
+            ],
+        )
+        self.assertEqual(0, self.run_script(write_phase_baseline=phase_baseline).returncode)
+        self.write_report(
+            self.comparison_root,
+            "LuaPerformanceBenchmarks",
+            [
+                self.comparison_benchmark(
+                    "NovaSharp Execute",
+                    mean=8_000_000,
+                    p95=8_500_000,
+                    allocated=680,
+                    total_operations=64,
+                ),
+                self.comparison_benchmark(
+                    "NLua Execute",
+                    mean=4_000_000,
+                    p95=4_500_000,
+                    allocated=144,
+                    total_operations=64,
+                ),
+            ],
+        )
+
+        included = self.run_script(phase_baseline=phase_baseline, enforce_phase_gates=True)
+        self.assertEqual(0, included.returncode, included.stdout + included.stderr)
+        self.assertIn("phase_gate_failures=0", included.stdout)
+
+        self.write_report(
+            self.comparison_root,
+            "LuaPerformanceBenchmarks",
+            [
+                self.comparison_benchmark(
+                    "NovaSharp Execute",
+                    mean=8_000_000,
+                    p95=8_500_000,
+                    allocated=680,
+                    total_operations=65,
+                ),
+                self.comparison_benchmark(
+                    "NLua Execute",
+                    mean=4_000_000,
+                    p95=4_500_000,
+                    allocated=144,
+                    total_operations=65,
+                ),
+            ],
+        )
+
+        excluded = self.run_script(phase_baseline=phase_baseline, enforce_phase_gates=True)
+        self.assertEqual(1, excluded.returncode)
+        self.assertIn("phase_gate_failures=1", excluded.stdout)
+        self.assertIn(
+            "NovaSharp allocation increased from 168 B to 680 B (+512 B; allowed 0 B).",
+            self.output.read_text(encoding="utf-8"),
+        )
 
     def test_phase_gate_allows_novasharp_allocation_decrease(self) -> None:
         phase_baseline = self.work_dir / "phase-a0-baseline.json"
