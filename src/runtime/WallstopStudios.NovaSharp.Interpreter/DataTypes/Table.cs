@@ -758,6 +758,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 if (updated)
                 {
                     OnEntryWritten(true, previousHashed, value, false, 0, -1);
+                    NotifyModeFieldChanged(key.String);
                     return true;
                 }
 
@@ -832,6 +833,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             {
                 OnEntryWritten(true, previous, value, false, 0, -1);
             }
+
+            NotifyMetatableChanged();
         }
 
         private static bool NeedsOwnershipCheck(LuaValue value)
@@ -1082,7 +1085,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 && _nilEntryCount == 0
             )
             {
-                return _storage.TrySetValidatedExistingNodeNonNil(node, in value);
+                bool updated = _storage.TrySetValidatedExistingNodeNonNil(node, in value);
+                if (updated)
+                {
+                    NotifyMetatableChanged();
+                }
+
+                return updated;
             }
 
             return TrySetExistingStringNodeSlow(node, in value);
@@ -1920,6 +1929,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 _storage.IsUsedAsMetatable
                 && string.Equals(key, Metamethods.Mode, StringComparison.Ordinal)
             )
+            {
+                WeakTableRegistry.RefreshTablesUsingMetatable(this);
+            }
+        }
+
+        private void NotifyMetatableChanged()
+        {
+            if (_storage.IsUsedAsMetatable)
             {
                 WeakTableRegistry.RefreshTablesUsingMetatable(this);
             }

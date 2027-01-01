@@ -826,6 +826,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                         if ((entry.flags & (byte)EntryFlags.WeakValue) != 0)
                         {
                             MarkCollected(i);
+                            if (includeCollected && collectedIndex < 0)
+                            {
+                                collectedIndex = i;
+                            }
                         }
                         else
                         {
@@ -1167,8 +1171,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 
             bool hasRemoved = _deadCount > 0;
             int keptCount = 0;
-            int liveCount = 0;
-            int collectedCount = 0;
             for (int i = 0; i < _entryCount; i++)
             {
                 ref Entry entry = ref oldEntries[i];
@@ -1187,11 +1189,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                     }
 
                     keptCount++;
-                    collectedCount++;
                     continue;
                 }
 
-                if (!TryGetEntryKey(ref entry, out LuaValue key))
+                if (!TryGetEntryKey(ref entry, out _))
                 {
                     hasRemoved = true;
                     continue;
@@ -1204,7 +1205,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                     {
                         MarkCollected(i);
                         keptCount++;
-                        collectedCount++;
                     }
 
                     continue;
@@ -1217,7 +1217,6 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 }
 
                 keptCount++;
-                liveCount++;
             }
 
             if (!hasRemoved && minimumCapacity <= oldEntries.Length)
@@ -1231,6 +1230,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             Entry[] newEntries = new Entry[capacity];
             int[] newBuckets = new int[capacity];
             int newIndex = 0;
+            int retainedLiveCount = 0;
+            int retainedCollectedCount = 0;
             for (int i = 0; i < _entryCount; i++)
             {
                 ref Entry entry = ref oldEntries[i];
@@ -1274,6 +1275,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                     }
                 }
 
+                if ((entry.flags & (byte)EntryFlags.Collected) != 0)
+                {
+                    retainedCollectedCount++;
+                }
+                else
+                {
+                    retainedLiveCount++;
+                }
+
                 ref Entry target = ref newEntries[newIndex];
                 target = entry;
                 int bucket = target.hash & (newBuckets.Length - 1);
@@ -1285,8 +1295,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             _entries = newEntries;
             _buckets = newBuckets;
             _entryCount = newIndex;
-            _count = liveCount;
-            _collectedCount = collectedCount;
+            _count = retainedLiveCount;
+            _collectedCount = retainedCollectedCount;
             _deadCount = 0;
             return true;
         }

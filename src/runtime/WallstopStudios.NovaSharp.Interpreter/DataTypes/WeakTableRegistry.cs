@@ -146,12 +146,25 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 
         private static void PruneDeadRegistrationsLocked()
         {
-            for (int i = RegisteredTables.Count - 1; i >= 0; i--)
+            int writeIndex = 0;
+            for (int readIndex = 0; readIndex < RegisteredTables.Count; readIndex++)
             {
-                if (!RegisteredTables[i].TryGetTarget(out _))
+                WeakReference<Table> reference = RegisteredTables[readIndex];
+                if (reference.TryGetTarget(out _))
                 {
-                    RegisteredTables.RemoveAt(i);
+                    if (writeIndex != readIndex)
+                    {
+                        RegisteredTables[writeIndex] = reference;
+                    }
+
+                    writeIndex++;
                 }
+            }
+
+            int removed = RegisteredTables.Count - writeIndex;
+            if (removed > 0)
+            {
+                RegisteredTables.RemoveRange(writeIndex, removed);
             }
         }
     }

@@ -470,6 +470,80 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]
+        public async Task CachedModeFieldWriteRefreshesDependentTable(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            Table meta = new(script);
+            meta.Set("__mode", LuaValue.NewString("v"));
+            Table weak = new(script);
+            weak.MetaTable = meta;
+            WeakReference<Table> valueReference = StoreHostWeakValueAndRemoveWeakModeViaNode(
+                weak,
+                meta
+            );
+
+            CollectHostGarbage();
+
+            await Assert.That(valueReference.TryGetTarget(out _)).IsTrue().ConfigureAwait(false);
+            await Assert.That(weak.RawGet(1).IsNil).IsFalse().ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task LazyLookupPreservesCollectedCursorForNext(LuaCompatibilityVersion version)
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            Table weak = new(script);
+            Table meta = new(script);
+            meta.Set("__mode", LuaValue.NewString("v"));
+            weak.MetaTable = meta;
+            StoreHostWeakValue(weak);
+
+            CollectHostGarbage();
+
+            bool hasNext = weak.TryNextKey(LuaValue.FromInteger(1), out TablePair pair);
+            await Assert.That(hasNext).IsTrue().ConfigureAwait(false);
+            await Assert.That(pair.Key.IsNil).IsTrue().ConfigureAwait(false);
+            await Assert.That(weak.Count).IsEqualTo(0).ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task WeakValueCollectionReleasesSharedWeakKey(LuaCompatibilityVersion version)
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            LuaValue result = script.DoString(
+                @"
+                local weakValues = setmetatable({}, { __mode = 'v' })
+                local weakKeys = setmetatable({}, { __mode = 'k' })
+                local shared = {}
+                local value = {}
+                weakValues[shared] = value
+                weakKeys[shared] = 'kept'
+                value = nil
+                shared = nil
+                collectgarbage('collect')
+                collectgarbage('collect')
+                collectgarbage('collect')
+                collectgarbage('collect')
+                local total = 0
+                for _ in pairs(weakKeys) do
+                    total = total + 1
+                end
+                print(total)
+                local outcome = total == 0 and 'PASS' or 'FAIL'
+                print(outcome)
+                return outcome
+                "
+            );
+
+            await Assert.That(result.String).IsEqualTo("PASS").ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
         public async Task WeakStorageDoesNotRetainHostCreatedObjects(
             LuaCompatibilityVersion version
         )
@@ -522,7 +596,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
             Table meta = new(script);
             meta.Set("__mode", LuaValue.NewString("v"));
             weak.MetaTable = meta;
-            WeakReference<Table> keyReference = StoreWeakValueWithCollectibleKey(weak);
+            Table weakKeys = new(script);
+            Table keyMeta = new(script);
+            keyMeta.Set("__mode", LuaValue.NewString("k"));
+            weakKeys.MetaTable = keyMeta;
+            WeakReference<Table> keyReference = StoreWeakValueWithCollectibleKey(weak, weakKeys);
 
             CollectHostGarbage();
             await Assert.That(weak.Count).IsEqualTo(0).ConfigureAwait(false);
@@ -530,6 +608,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
 
             await Assert.That(keyReference.TryGetTarget(out _)).IsFalse().ConfigureAwait(false);
             await Assert.That(weak.Count).IsEqualTo(0).ConfigureAwait(false);
+            await Assert.That(weakKeys.Count).IsEqualTo(0).ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]
@@ -560,12 +639,33 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static WeakReference<Table> StoreWeakValueWithCollectibleKey(Table weak)
+        private static WeakReference<Table> StoreWeakValueWithCollectibleKey(
+            Table weakValues,
+            Table weakKeys
+        )
         {
-            Table key = new(weak.OwnerScript);
-            Table value = new(weak.OwnerScript);
+            Table key = new(weakValues.OwnerScript);
+            Table value = new(weakValues.OwnerScript);
             WeakReference<Table> reference = new WeakReference<Table>(key);
-            weak.SetValue(LuaValue.NewTable(key), LuaValue.NewTable(value));
+            weakValues.SetValue(LuaValue.NewTable(key), LuaValue.NewTable(value));
+            weakKeys.SetValue(LuaValue.NewTable(key), LuaValue.NewString("kept"));
+            return reference;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static WeakReference<Table> StoreHostWeakValueAndRemoveWeakModeViaNode(
+            Table weak,
+            Table meta
+        )
+        {
+            Table value = new(weak.OwnerScript);
+            WeakReference<Table> reference = new WeakReference<Table>(value);
+            weak.Set(1, LuaValue.NewTable(value));
+            if (meta.TryFindStringNode("__mode", out int node))
+            {
+                meta.TrySetExistingStringNode(node, LuaValue.NewString(""));
+            }
+
             return reference;
         }
 

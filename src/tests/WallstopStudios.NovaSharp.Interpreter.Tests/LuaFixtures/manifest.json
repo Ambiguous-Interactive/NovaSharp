@@ -1,14 +1,14 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2091,
+  "total_snippets": 2092,
   "novasharp_only": 438,
-  "comparable": 1653,
+  "comparable": 1654,
   "by_version": {
-    "5.1": 1056,
-    "5.2": 798,
-    "5.3": 1053,
-    "5.4": 1173,
-    "5.5": 1223
+    "5.1": 1057,
+    "5.2": 799,
+    "5.3": 1054,
+    "5.4": 1174,
+    "5.5": 1224
   },
   "snippets": [
     {
@@ -23645,6 +23645,20 @@
       "path": "WeakTableTUnitTests/WeakModeChangesApplyAtCollection.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/DataTypes/WeakTableTUnitTests.cs:146",
       "test": "WeakTableTUnitTests.WeakModeChangesApplyAtCollection",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "WeakTableTUnitTests/WeakValueCollectionReleasesSharedWeakKey_1.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/DataTypes/WeakTableTUnitTests.cs:517",
+      "test": "WeakTableTUnitTests.WeakValueCollectionReleasesSharedWeakKey",
       "lua_versions": [
         "5.1",
         "5.2",
