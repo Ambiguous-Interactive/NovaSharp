@@ -1,7 +1,7 @@
 -- @lua-versions: all
 -- @novasharp-only: false
 -- @expects-error: false
--- @source: src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/DataTypes/WeakTableTUnitTests.cs:566
+-- @source: src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/DataTypes/WeakTableTUnitTests.cs:569
 -- @test: WeakTableTUnitTests.CachedWeakFieldWriteDelegatesAfterCollection
 local weak = setmetatable({}, { __mode = 'v' })
                 local meta = getmetatable(weak)

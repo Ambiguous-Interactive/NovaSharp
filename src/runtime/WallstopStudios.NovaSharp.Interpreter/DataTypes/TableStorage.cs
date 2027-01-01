@@ -3,6 +3,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
     using System;
     using System.Diagnostics;
     using System.Runtime.CompilerServices;
+    using System.Threading;
     using global::NovaSharp;
     using Compatibility;
     using WallstopStudios.NovaSharp.Interpreter.DataStructs;
@@ -86,11 +87,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         private int _nodeCount;
         private int _deadCount;
         private bool _hasSequenceReservation;
+        private byte _publishedWeakMode;
         private long _version;
         private long _structureVersion;
 
         /// Gets whether this store is backed by weak-table storage.
         internal bool HasWeakStorage => _weakActive;
+
+        /// Gets or publishes the latest __mode byte for concurrent metatable readers.
+        internal byte PublishedWeakMode
+        {
+            get { return Volatile.Read(ref _publishedWeakMode); }
+            set { Volatile.Write(ref _publishedWeakMode, value); }
+        }
 
         /// Gets or sets whether the owning table is in the weak-table registry.
         internal bool WeakRegistryRegistered

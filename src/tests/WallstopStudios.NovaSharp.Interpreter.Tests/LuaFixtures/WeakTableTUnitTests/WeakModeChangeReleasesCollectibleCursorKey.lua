@@ -1,7 +1,7 @@
 -- @lua-versions: all
 -- @novasharp-only: false
 -- @expects-error: false
--- @source: src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/DataTypes/WeakTableTUnitTests.cs:665
+-- @source: src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/DataTypes/WeakTableTUnitTests.cs:668
 -- @test: WeakTableTUnitTests.WeakModeChangeReleasesCollectibleCursorKey
 local weakValues = setmetatable({}, { __mode = 'v' })
                 local weakKeys = setmetatable({}, { __mode = 'k' })

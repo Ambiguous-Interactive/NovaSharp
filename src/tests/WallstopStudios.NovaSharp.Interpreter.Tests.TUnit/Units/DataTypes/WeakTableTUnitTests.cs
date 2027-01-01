@@ -434,11 +434,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
                 t[1] = 'one'
                 t[2] = 'two'
                 t.a = 'A'
-                local before = t.a
+                local function readField()
+                    return t.a
+                end
+                local before = readField()
                 meta.__mode = 'k'
                 collectgarbage('collect')
                 collectgarbage('collect')
-                local after = t.a
+                local after = readField()
                 print(before, after, t[1] == 'one')
                 local outcome = before == 'A'
                     and after == 'A'
@@ -826,6 +829,33 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
 
             await Assert.That(aliveAfterPromotion).IsTrue().ConfigureAwait(false);
             await Assert.That(weak.RawGet("field").IsNil).IsFalse().ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
+        public async Task WeakNilArrayKeysInvalidateAfterRehash(LuaCompatibilityVersion version)
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            LuaValue result = script.DoString(
+                @"
+                local weak = setmetatable({}, { __mode = 'v' })
+                weak[1], weak[2], weak[3], weak[4] = true, true, true, true
+                weak[1], weak[2], weak[3] = nil, nil, nil
+                local beforeOk, beforeKey, beforeValue = pcall(next, weak, 1)
+                weak[5] = true
+                local afterOk = pcall(next, weak, 1)
+                print(beforeOk, beforeKey, beforeValue, afterOk)
+                local outcome = beforeOk
+                    and beforeKey == 4
+                    and beforeValue == true
+                    and not afterOk
+                    and 'PASS' or 'FAIL'
+                print(outcome)
+                return outcome
+                "
+            );
+
+            await Assert.That(result.String).IsEqualTo("PASS").ConfigureAwait(false);
         }
 
         [global::TUnit.Core.Test]

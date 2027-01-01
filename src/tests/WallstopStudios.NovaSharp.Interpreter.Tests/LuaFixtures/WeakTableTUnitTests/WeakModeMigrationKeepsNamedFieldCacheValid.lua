@@ -8,11 +8,14 @@ local meta = {}
                 t[1] = 'one'
                 t[2] = 'two'
                 t.a = 'A'
-                local before = t.a
+                local function readField()
+                    return t.a
+                end
+                local before = readField()
                 meta.__mode = 'k'
                 collectgarbage('collect')
                 collectgarbage('collect')
-                local after = t.a
+                local after = readField()
                 print(before, after, t[1] == 'one')
                 local outcome = before == 'A'
                     and after == 'A'

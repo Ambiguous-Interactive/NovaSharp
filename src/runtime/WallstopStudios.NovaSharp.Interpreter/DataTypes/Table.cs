@@ -117,6 +117,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             _nilEntryCount = 0;
             if (_storage.IsUsedAsMetatable)
             {
+                _storage.PublishedWeakMode = 0;
                 WeakTableRegistry.RefreshTablesUsingMetatable(this);
             }
 
@@ -1946,6 +1947,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 if (value != null)
                 {
                     value._storage.MarkUsedAsMetatable();
+                    value._storage.PublishedWeakMode = value.ReadOwnWeakMode();
                     WeakTableRegistry.Register(this);
                 }
 
@@ -1961,6 +1963,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 && string.Equals(key, Metamethods.Mode, StringComparison.Ordinal)
             )
             {
+                _storage.PublishedWeakMode = ReadOwnWeakMode();
                 WeakTableRegistry.RefreshTablesUsingMetatable(this);
             }
         }
@@ -1969,28 +1972,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         {
             if (_storage.IsUsedAsMetatable)
             {
+                _storage.PublishedWeakMode = ReadOwnWeakMode();
                 WeakTableRegistry.RefreshTablesUsingMetatable(this);
             }
         }
 
-        /// Gets whether this table currently uses weak-table backing storage.
-        internal bool HasWeakStorage => _storage.HasWeakStorage;
-
-        /// Gets or sets whether this table is in the per-script weak-table registry.
-        internal bool WeakRegistryRegistered
-        {
-            get { return _storage.WeakRegistryRegistered; }
-            set { _storage.WeakRegistryRegistered = value; }
-        }
-
-        /// Reads the metatable __mode field and migrates storage to match.
-        internal void RefreshWeakMode()
+        private byte ReadOwnWeakMode()
         {
             byte mode = 0;
-            Table metaTable = _metaTable;
             if (
-                metaTable != null
-                && metaTable.TryRawGet(Metamethods.Mode, out LuaValue modeValue)
+                TryRawGet(Metamethods.Mode, out LuaValue modeValue)
                 && modeValue.Type == DataType.String
             )
             {
@@ -2017,6 +2008,23 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 }
             }
 
+            return mode;
+        }
+
+        /// Gets whether this table currently uses weak-table backing storage.
+        internal bool HasWeakStorage => _storage.HasWeakStorage;
+
+        /// Gets or sets whether this table is in the per-script weak-table registry.
+        internal bool WeakRegistryRegistered
+        {
+            get { return _storage.WeakRegistryRegistered; }
+            set { _storage.WeakRegistryRegistered = value; }
+        }
+
+        /// Reads the metatable __mode field and migrates storage to match.
+        internal void RefreshWeakMode()
+        {
+            byte mode = _metaTable?._storage.PublishedWeakMode ?? 0;
             if (_storage.SetWeakMode(mode, ResolveCompatibilityVersion()))
             {
                 _cachedLength = -1;

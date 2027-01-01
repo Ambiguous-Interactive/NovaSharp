@@ -40,13 +40,13 @@ across Lua 5.1–5.5.
 - Reproduction from #415 prints `COLLECTED` for `__mode = 'v'` after two
   `collectgarbage('collect')` calls (Lua 5.4 CLI), and weak-key/block-local
   probes collect as expected.
-- Differential check of all sixteen comparable fixtures against `lua5.1`–`lua5.5`
+- Differential check of all seventeen comparable fixtures against `lua5.1`–`lua5.5`
   matched byte-for-byte on every version (four host-only cross-script snippets are
   marked `novasharp-only`); the ephemeron cycle fixture prints
   `1` on Lua 5.1 and `0` on Lua 5.2–5.5 in both drivers.
 - `./scripts/build/quick.sh` — passed with 0 warnings and 0 errors.
-- Focused `WeakTable` TUnit tests — 176 passed, 0 failed.
-- `./scripts/test/quick.sh --full` — 16,745 passed, 0 failed, 0 skipped.
+- Focused `WeakTable` TUnit tests — 181 passed, 0 failed.
+- `./scripts/test/quick.sh --full` — 16,750 passed, 0 failed, 0 skipped.
 - Local `check-allocation-budget.py` against the accepted performance budget:
   all scenarios at or below budget after keeping the 64-byte table header
   unchanged (local runtime provenance differs from the CI `.NET 10` budget;
@@ -77,5 +77,6 @@ across Lua 5.1–5.5.
   Lua 5.3 weak-array cursor validation parity, weak-storage mode-0 promotion
   retaining weak cursor tombstones, present-nil weak-entry count parity,
   idle-script deferred migration replay with exclusive processor-idle claims
-  before collections, and array-part traversal ordering. PR CI and merge —
-  pending rerun.
+  before collections, array-part traversal ordering, published metatable mode
+  snapshots for concurrent readers, and rehash-cleared nil array cursors.
+  PR CI and merge — pending rerun.

@@ -1554,7 +1554,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 {
                     bool presentNil = (entry.flags & (byte)EntryFlags.PresentNil) != 0;
                     if (
-                        (dropCollectedEntries && !presentNil)
+                        dropCollectedEntries
                         || (dropNilValues && presentNil)
                         || !TryGetEntryKey(ref entry, out _)
                     )
@@ -1620,7 +1620,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 {
                     bool presentNil = (entry.flags & (byte)EntryFlags.PresentNil) != 0;
                     if (
-                        (dropCollectedEntries && !presentNil)
+                        dropCollectedEntries
                         || (dropNilValues && presentNil)
                         || !TryGetEntryKey(ref entry, out _)
                     )
