@@ -1073,8 +1073,24 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// mutation-version, and nil-entry bookkeeping.
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal bool TrySetExistingStringNode(int node, in LuaValue value)
+        internal bool TrySetExistingStringNode(int node, string key, in LuaValue value)
         {
+            if (_storage.HasWeakStorage)
+            {
+                if (NeedsOwnershipCheck(value))
+                {
+                    this.CheckScriptOwnership(value);
+                }
+
+                if (!_storage.TrySetStringExisting(key, value, out LuaValue previousWeak))
+                {
+                    return false;
+                }
+
+                CompleteExistingStringWrite(in previousWeak, in value);
+                return true;
+            }
+
             // A plain non-nil scalar write keeps structure, length, and nil bookkeeping
             // unchanged; allocation tracking observes structural bytes only, so its sync is a
             // no-op for this existing-node value update.
@@ -1138,6 +1154,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 this.CheckScriptOwnership(value);
             }
 
+            long structureVersionBefore = _storage.StructureVersion;
             if (
                 !_storage.TrySetStringNodeExistingHashed(
                     key,
@@ -1152,6 +1169,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             }
 
             CompleteExistingStringWrite(in previous, in value);
+            if (_storage.StructureVersion != structureVersionBefore)
+            {
+                node = -1;
+            }
+
             return true;
         }
 
@@ -1993,9 +2015,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// Removes weak entries collected by the host collector.
         internal void SweepWeakEntries(bool updateOwnerState)
         {
-            if (_storage.SweepWeakEntries() && updateOwnerState)
+            bool changed = _storage.SweepWeakEntries();
+            if (updateOwnerState)
             {
-                _cachedLength = -1;
+                if (changed)
+                {
+                    _cachedLength = -1;
+                }
+
                 SyncTrackedMemory();
             }
         }

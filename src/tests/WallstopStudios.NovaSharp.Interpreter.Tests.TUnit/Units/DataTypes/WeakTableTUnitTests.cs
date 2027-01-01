@@ -575,6 +575,41 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
 
         [global::TUnit.Core.Test]
         [AllLuaVersions]
+        public async Task SelfMetatableCachedModeWriteDoesNotCorruptEntries(
+            LuaCompatibilityVersion version
+        )
+        {
+            Script script = new(version, CoreModulePresets.Complete);
+            Table table = new(script);
+            table.Set(1, LuaValue.NewString("one"));
+            table.Set("__mode", LuaValue.NewString(""));
+            table.MetaTable = table;
+
+            bool found = table.TryFindStringNode("__mode", out _);
+            bool updated = table.TrySetExistingStringHashedNode(
+                "__mode",
+                TableStorage.ComputeStringHash("__mode"),
+                LuaValue.NewString("v"),
+                out int node
+            );
+            await Assert.That(found).IsTrue().ConfigureAwait(false);
+            await Assert.That(updated).IsTrue().ConfigureAwait(false);
+            await Assert.That(node).IsEqualTo(-1).ConfigureAwait(false);
+            await Assert.That(table.RawGet(1).String).IsEqualTo("one").ConfigureAwait(false);
+
+            bool foundWeakNode = table.TryFindStringNode("__mode", out int weakNode);
+            bool updatedBack = table.TrySetExistingStringNode(
+                weakNode,
+                "__mode",
+                LuaValue.NewString("")
+            );
+            await Assert.That(foundWeakNode).IsTrue().ConfigureAwait(false);
+            await Assert.That(updatedBack).IsTrue().ConfigureAwait(false);
+            await Assert.That(table.RawGet(1).String).IsEqualTo("one").ConfigureAwait(false);
+        }
+
+        [global::TUnit.Core.Test]
+        [AllLuaVersions]
         public async Task WeakStorageDoesNotRetainHostCreatedObjects(
             LuaCompatibilityVersion version
         )
@@ -694,7 +729,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Tests.TUnit.Units.DataTypes
             weak.Set(1, LuaValue.NewTable(value));
             if (meta.TryFindStringNode("__mode", out int node))
             {
-                meta.TrySetExistingStringNode(node, LuaValue.NewString(""));
+                meta.TrySetExistingStringNode(node, "__mode", LuaValue.NewString(""));
             }
 
             return reference;

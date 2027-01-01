@@ -44,8 +44,8 @@ across Lua 5.1–5.5.
   matched byte-for-byte on every version; the ephemeron cycle fixture prints
   `1` on Lua 5.1 and `0` on Lua 5.2–5.5 in both drivers.
 - `./scripts/build/quick.sh` — passed with 0 warnings and 0 errors.
-- Focused `WeakTable` TUnit tests — 86 passed, 0 failed.
-- `./scripts/test/quick.sh --full` — 16,655 passed, 0 failed, 0 skipped.
+- Focused `WeakTable` TUnit tests — 91 passed, 0 failed.
+- `./scripts/test/quick.sh --full` — 16,660 passed, 0 failed, 0 skipped.
 - Local `check-allocation-budget.py` against the accepted performance budget:
   all scenarios at or below budget after keeping the 64-byte table header
   unchanged (local runtime provenance differs from the CI `.NET 10` budget;
@@ -57,9 +57,11 @@ across Lua 5.1–5.5.
 - PR #536 review feedback addressed: immediate metatable mode propagation from
   all write paths including cached node writes, script-scoped pre-GC mode
   refresh, thread-safe host-wide post-GC weak sweeps under a shared
-  weak-operation lock, periodic O(n) registration pruning, ephemeron retention
-  for callback values, original-key preservation on overwrite, pending-`next`
-  cursor tombstones that retain collectible keys weakly and survive lazy
-  collection, shared weak-value/weak-key release coverage, second-pass rebuild
-  counts, NUL mode truncation, monotonic structure tokens after migration, and
-  deterministic mode-change test pinning. PR CI and merge — pending rerun.
+  weak-operation lock, owner-sweep memory reconciliation, cached-node version
+  validation and weak-path key lookup, periodic O(n) registration pruning,
+  ephemeron retention for callback values, original-key preservation on
+  overwrite, pending-`next` cursor tombstones that retain collectible keys
+  weakly and survive lazy collection, shared weak-value/weak-key release
+  coverage, second-pass rebuild counts, NUL mode truncation, monotonic
+  structure tokens after migration, and deterministic mode-change test pinning.
+  PR CI and merge — pending rerun.
