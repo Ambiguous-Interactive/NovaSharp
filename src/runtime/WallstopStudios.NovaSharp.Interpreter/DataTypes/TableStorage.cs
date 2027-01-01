@@ -85,20 +85,54 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 
         private int _arrayCount;
         private int _nodeCount;
-        private int _deadCount;
+        private const int DeadCountMask = (1 << 30) - 1;
+        private int _deadCountAndMode;
         private bool _hasSequenceReservation;
-        private byte _publishedWeakMode;
         private long _version;
         private long _structureVersion;
 
         /// Gets whether this store is backed by weak-table storage.
         internal bool HasWeakStorage => _weakActive;
 
+        private int DeadCount
+        {
+            get { return Volatile.Read(ref _deadCountAndMode) & DeadCountMask; }
+            set
+            {
+                while (true)
+                {
+                    int current = Volatile.Read(ref _deadCountAndMode);
+                    int desired = (current & ~DeadCountMask) | (value & DeadCountMask);
+                    if (
+                        Interlocked.CompareExchange(ref _deadCountAndMode, desired, current)
+                        == current
+                    )
+                    {
+                        return;
+                    }
+                }
+            }
+        }
+
         /// Gets or publishes the latest __mode byte for concurrent metatable readers.
         internal byte PublishedWeakMode
         {
-            get { return Volatile.Read(ref _publishedWeakMode); }
-            set { Volatile.Write(ref _publishedWeakMode, value); }
+            get { return (byte)((uint)Volatile.Read(ref _deadCountAndMode) >> 30); }
+            set
+            {
+                while (true)
+                {
+                    int current = Volatile.Read(ref _deadCountAndMode);
+                    int desired = (current & DeadCountMask) | ((value & 3) << 30);
+                    if (
+                        Interlocked.CompareExchange(ref _deadCountAndMode, desired, current)
+                        == current
+                    )
+                    {
+                        return;
+                    }
+                }
+            }
         }
 
         /// Gets or sets whether the owning table is in the weak-table registry.
@@ -153,7 +187,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                     }
                 }
 
-                return _arrayCount + _nodeCount - _deadCount;
+                return _arrayCount + _nodeCount - DeadCount;
             }
         }
 
@@ -305,7 +339,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             _buckets = null;
             _arrayCount = 0;
             _nodeCount = 0;
-            _deadCount = 0;
+            DeadCount = 0;
             _hasSequenceReservation = false;
             unchecked
             {
@@ -417,7 +451,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             _buckets = null;
             _arrayCount = 0;
             _nodeCount = 0;
-            _deadCount = 0;
+            DeadCount = 0;
             _hasSequenceReservation = false;
         }
 
@@ -1521,7 +1555,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                         node.key = LuaValue.Nil;
                         node.value = LuaValue.Nil;
                         node.hash = -1;
-                        _deadCount++;
+                        DeadCount++;
                         reclaimed = true;
                     }
                 }
@@ -1529,9 +1563,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 
             // Rebuild whenever anything was reclaimed, not just when a hash node died. A table whose
             // nils all lived in the array part would otherwise keep an array sized for keys it no
-            // longer holds, and keep it charged against the sandbox memory limit. _deadCount is
+            // longer holds, and keep it charged against the sandbox memory limit. DeadCount is
             // checked too so nodes removed earlier by Remove() are compacted here as well.
-            if (reclaimed || _deadCount > 0)
+            if (reclaimed || DeadCount > 0)
             {
                 Rehash(0, hasPendingEntry: false);
                 unchecked
@@ -1830,7 +1864,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             nodes[node].value = LuaValue.Nil;
             nodes[node].hash = -1;
             nodes[node].next = -1;
-            _deadCount++;
+            DeadCount++;
             unchecked
             {
                 _version++;
@@ -2032,7 +2066,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             _nodes = nodes;
             _buckets = buckets;
             _nodeCount = 0;
-            _deadCount = 0;
+            DeadCount = 0;
 
             // Preserve iteration order: the array prefix first, then surviving nodes in insertion order.
             if (!keepArray && oldArray != null)
