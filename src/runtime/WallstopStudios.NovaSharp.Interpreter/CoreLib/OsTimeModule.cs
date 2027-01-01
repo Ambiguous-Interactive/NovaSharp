@@ -153,14 +153,23 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 // Only reachable in Lua 5.1/5.2 mode where t1 is optional
                 LuaNumber t2Num = t2.LuaNumber;
                 double t2Value = t2Num.IsInteger ? t2Num.AsInteger : t2Num.AsFloat;
-                return LuaValue.NewNumber(t2Value);
+                return resolvedVersion >= LuaCompatibilityVersion.Lua53
+                    ? LuaValue.NewFloat(t2Value)
+                    : LuaValue.NewFloat(Math.Truncate(t2Value));
             }
 
             LuaNumber t2NumVal = t2.LuaNumber;
             LuaNumber t1NumVal = t1.LuaNumber;
             double t2Val = t2NumVal.IsInteger ? t2NumVal.AsInteger : t2NumVal.AsFloat;
             double t1Val = t1NumVal.IsInteger ? t1NumVal.AsInteger : t1NumVal.AsFloat;
-            return LuaValue.NewNumber(t2Val - t1Val);
+            if (resolvedVersion < LuaCompatibilityVersion.Lua53)
+            {
+                // Reference Lua casts both timestamps to time_t before calling difftime.
+                t2Val = Math.Truncate(t2Val);
+                t1Val = Math.Truncate(t1Val);
+            }
+
+            return LuaValue.NewFloat(t2Val - t1Val);
         }
 
         /// <summary>
@@ -227,9 +236,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         private static int? GetTimeTableField(Table t, string key, LuaCompatibilityVersion version)
         {
             LuaValue v = t.Get(key);
-
-            // In Lua 5.3+, fields must be integers (not strings or other types)
             LuaCompatibilityVersion resolvedVersion = LuaVersionDefaults.Resolve(version);
+
             if (resolvedVersion >= LuaCompatibilityVersion.Lua53)
             {
                 if (v.IsNil)
@@ -237,48 +245,59 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                     return null;
                 }
 
-                if (v.Type != DataType.Number)
+                LuaNumber number;
+                if (v.Type == DataType.Number)
                 {
-                    using Utf16ValueStringBuilder sb = ZStringBuilder.Create();
-                    sb.Append("field '");
-                    sb.Append(key);
-                    sb.Append("' is not an integer");
-                    throw new ScriptRuntimeException(sb.ToString());
+                    number = v.LuaNumber;
+                }
+                else if (
+                    v.Type == DataType.String
+                    && LuaNumber.TryParse(v.String, resolvedVersion, out number)
+                )
+                {
+                    // A numeric string is coerced by lua_tointegerx, matching reference Lua.
+                }
+                else
+                {
+                    throw DateTableFieldNotInteger(key);
                 }
 
-                // Check if it's a valid integer
-                LuaNumber num = v.LuaNumber;
-                if (num.IsInteger)
+                if (!LuaIntegerHelper.TryGetInteger(number, out long integer))
                 {
-                    return (int)num.AsInteger;
+                    throw DateTableFieldNotInteger(key);
                 }
 
-                // Float with integer value is OK
-                double floatVal = num.AsFloat;
-                double floored = Math.Floor(floatVal);
-                if (floored == floatVal && !double.IsNaN(floatVal) && !double.IsInfinity(floatVal))
-                {
-                    return (int)floored;
-                }
-
-                using (Utf16ValueStringBuilder sb = ZStringBuilder.Create())
-                {
-                    sb.Append("field '");
-                    sb.Append(key);
-                    sb.Append("' is not an integer");
-                    throw new ScriptRuntimeException(sb.ToString());
-                }
+                return (int)integer;
             }
 
-            // Lua 5.1/5.2: use CastToNumber which accepts strings
-            double? d = v.CastToNumber();
-
-            if (d.HasValue)
+            // Lua 5.1/5.2 accept numeric strings for these fields and truncate floats.
+            LuaNumber converted;
+            if (v.Type == DataType.Number)
             {
-                return (int)d.Value;
+                converted = v.LuaNumber;
+            }
+            else if (v.Type == DataType.String)
+            {
+                if (!LuaNumber.TryParse(v.String, resolvedVersion, out converted))
+                {
+                    return null;
+                }
+            }
+            else
+            {
+                return null;
             }
 
-            return null;
+            return (int)converted.ToDouble;
+        }
+
+        private static ScriptRuntimeException DateTableFieldNotInteger(string key)
+        {
+            using Utf16ValueStringBuilder sb = ZStringBuilder.Create();
+            sb.Append("field '");
+            sb.Append(key);
+            sb.Append("' is not an integer");
+            return new ScriptRuntimeException(sb.ToString());
         }
 
         /// <summary>

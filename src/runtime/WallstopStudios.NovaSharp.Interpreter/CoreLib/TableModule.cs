@@ -1004,31 +1004,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 return null;
             }
 
-            string text = argument.String;
-            ReadOnlySpan<char> numeral = text.AsSpan();
-            int terminator = numeral.IndexOf('\0');
-            if (terminator >= 0)
-            {
-                // Lua 5.1 converts a C string. Later versions require the full Lua string.
-                if (version != LuaCompatibilityVersion.Lua51)
-                {
-                    return null;
-                }
-
-                numeral = numeral.Slice(0, terminator);
-            }
-
-            // The shared parser also trims Unicode whitespace, which Lua numerals reject.
-            foreach (char character in numeral)
-            {
-                if (character > 0x7f)
-                {
-                    return null;
-                }
-            }
-
-            string numericText = terminator >= 0 ? text.Substring(0, terminator) : text;
-            return LuaNumber.TryParse(numericText, version, out LuaNumber number) ? number : null;
+            return LuaNumber.TryParse(argument.String, version, out LuaNumber number)
+                ? number
+                : null;
         }
 
         private static void ShiftSparseInsertRange(Table list, long position, long end)

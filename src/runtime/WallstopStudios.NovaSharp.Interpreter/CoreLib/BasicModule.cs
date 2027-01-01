@@ -437,28 +437,23 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 1
             );
 
-            // Use LuaNumber for proper integer extraction
             LuaNumber luaNum = vNum.LuaNumber;
-            int num = luaNum.IsInteger ? (int)luaNum.AsInteger : (int)Math.Floor(luaNum.AsFloat);
-
-            int startIndex;
-            if (num > 0)
+            long index = luaNum.IsInteger ? luaNum.AsInteger : unchecked((long)luaNum.AsFloat);
+            if (index < 0)
             {
-                startIndex = num;
+                index += args.Count;
             }
-            else if (num < 0)
+            else if (index > args.Count)
             {
-                startIndex = args.Count + num;
-
-                if (startIndex < 1)
-                {
-                    throw ScriptRuntimeException.BadArgumentIndexOutOfRange("select", 0);
-                }
+                index = args.Count;
             }
-            else
+
+            if (index < 1)
             {
                 throw ScriptRuntimeException.BadArgumentIndexOutOfRange("select", 0);
             }
+
+            int startIndex = (int)index;
 
             int resultCount = args.Count - startIndex;
 
@@ -651,7 +646,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         )
         {
             value = LuaNumber.Zero;
-            ReadOnlySpan<char> span = LuaNumber.GetNumeralSpan(text, resolved).TrimWhitespace();
+            ReadOnlySpan<char> span = LuaNumber.TrimNumeralWhitespace(
+                LuaNumber.GetNumeralSpan(text, resolved)
+            );
             if (span.IsEmpty)
             {
                 return false;

@@ -314,13 +314,24 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 {
                     result = InvokeArgumentViewCallback(
                         executionContext,
-                        new CallbackArgumentsView(args, isMethodCall)
+                        new CallbackArgumentsView(
+                            args,
+                            isMethodCall,
+                            numberGrammarVersion: executionContext.Script.CompatibilityVersion
+                        )
                     );
                     executionContext.ActiveProcessor.CopyBorrowedTupleIfNeeded(ref result);
                     return result;
                 }
 
-                result = ClrCallback(executionContext, new CallbackArguments(args, isMethodCall));
+                result = ClrCallback(
+                    executionContext,
+                    new CallbackArguments(
+                        args,
+                        isMethodCall,
+                        numberGrammarVersion: executionContext.Script.CompatibilityVersion
+                    )
+                );
                 executionContext.ActiveProcessor.CopyBorrowedTupleIfNeeded(ref result);
                 return result;
             }
@@ -349,7 +360,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 isMethodCall
             );
 
-            return _argumentViewNoContextCallback(new CallbackArgumentsView(args, isMethodCall));
+            return _argumentViewNoContextCallback(
+                new CallbackArgumentsView(
+                    args,
+                    isMethodCall,
+                    numberGrammarVersion: script.CompatibilityVersion
+                )
+            );
         }
 
         /// <summary>
@@ -363,7 +380,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             isMethodCall = NormalizeMethodCall(executionContext, 0, LuaValue.Nil, isMethodCall);
             return InvokeArgumentViewCallback(
                 executionContext,
-                new CallbackArgumentsView(isMethodCall)
+                new CallbackArgumentsView(
+                    isMethodCall,
+                    numberGrammarVersion: executionContext.Script.CompatibilityVersion
+                )
             );
         }
 
@@ -381,7 +401,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             }
 
             isMethodCall = NormalizeMethodCall(script, 0, LuaValue.Nil, isMethodCall);
-            return _argumentViewNoContextCallback(new CallbackArgumentsView(isMethodCall));
+            return _argumentViewNoContextCallback(
+                new CallbackArgumentsView(
+                    isMethodCall,
+                    numberGrammarVersion: script.CompatibilityVersion
+                )
+            );
         }
 
         /// <summary>
@@ -396,7 +421,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             isMethodCall = NormalizeMethodCall(executionContext, 1, arg, isMethodCall);
             CallArguments1 buffer = default;
             CallArguments1.Init(ref buffer, arg);
-            CallbackArgumentsView view = new CallbackArgumentsView(buffer.AsSpan(), isMethodCall);
+            CallbackArgumentsView view = new CallbackArgumentsView(
+                buffer.AsSpan(),
+                isMethodCall,
+                numberGrammarVersion: executionContext.Script.CompatibilityVersion
+            );
             return InvokeArgumentViewCallback(executionContext, in view);
         }
 
@@ -422,7 +451,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             isMethodCall = NormalizeMethodCall(script, 1, arg, isMethodCall);
             CallArguments1 buffer = default;
             CallArguments1.Init(ref buffer, arg);
-            CallbackArgumentsView view = new CallbackArgumentsView(buffer.AsSpan(), isMethodCall);
+            CallbackArgumentsView view = new CallbackArgumentsView(
+                buffer.AsSpan(),
+                isMethodCall,
+                numberGrammarVersion: script.CompatibilityVersion
+            );
             return _argumentViewNoContextCallback(in view);
         }
 
@@ -439,7 +472,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             isMethodCall = NormalizeMethodCall(executionContext, 2, arg1, isMethodCall);
             CallArguments2 buffer = default;
             CallArguments2.Init(ref buffer, arg1, arg2);
-            CallbackArgumentsView view = new CallbackArgumentsView(buffer.AsSpan(), isMethodCall);
+            CallbackArgumentsView view = new CallbackArgumentsView(
+                buffer.AsSpan(),
+                isMethodCall,
+                numberGrammarVersion: executionContext.Script.CompatibilityVersion
+            );
             return InvokeArgumentViewCallback(executionContext, in view);
         }
 
@@ -466,7 +503,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             isMethodCall = NormalizeMethodCall(script, 2, arg1, isMethodCall);
             CallArguments2 buffer = default;
             CallArguments2.Init(ref buffer, arg1, arg2);
-            CallbackArgumentsView view = new CallbackArgumentsView(buffer.AsSpan(), isMethodCall);
+            CallbackArgumentsView view = new CallbackArgumentsView(
+                buffer.AsSpan(),
+                isMethodCall,
+                numberGrammarVersion: script.CompatibilityVersion
+            );
             return _argumentViewNoContextCallback(in view);
         }
 
@@ -484,7 +525,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             isMethodCall = NormalizeMethodCall(executionContext, 3, arg1, isMethodCall);
             CallArguments3 buffer = default;
             CallArguments3.Init(ref buffer, arg1, arg2, arg3);
-            CallbackArgumentsView view = new CallbackArgumentsView(buffer.AsSpan(), isMethodCall);
+            CallbackArgumentsView view = new CallbackArgumentsView(
+                buffer.AsSpan(),
+                isMethodCall,
+                numberGrammarVersion: executionContext.Script.CompatibilityVersion
+            );
             return InvokeArgumentViewCallback(executionContext, in view);
         }
 
@@ -513,7 +558,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             isMethodCall = NormalizeMethodCall(script, 3, arg1, isMethodCall);
             CallArguments3 buffer = default;
             CallArguments3.Init(ref buffer, arg1, arg2, arg3);
-            CallbackArgumentsView view = new CallbackArgumentsView(buffer.AsSpan(), isMethodCall);
+            CallbackArgumentsView view = new CallbackArgumentsView(
+                buffer.AsSpan(),
+                isMethodCall,
+                numberGrammarVersion: script.CompatibilityVersion
+            );
             return _argumentViewNoContextCallback(in view);
         }
 
@@ -532,7 +581,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             isMethodCall = NormalizeMethodCall(executionContext, 4, arg1, isMethodCall);
             CallArguments4 buffer = default;
             CallArguments4.Init(ref buffer, arg1, arg2, arg3, arg4);
-            CallbackArgumentsView view = new CallbackArgumentsView(buffer.AsSpan(), isMethodCall);
+            CallbackArgumentsView view = new CallbackArgumentsView(
+                buffer.AsSpan(),
+                isMethodCall,
+                numberGrammarVersion: executionContext.Script.CompatibilityVersion
+            );
             return InvokeArgumentViewCallback(executionContext, in view);
         }
 
@@ -563,7 +616,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             isMethodCall = NormalizeMethodCall(script, 4, arg1, isMethodCall);
             CallArguments4 buffer = default;
             CallArguments4.Init(ref buffer, arg1, arg2, arg3, arg4);
-            CallbackArgumentsView view = new CallbackArgumentsView(buffer.AsSpan(), isMethodCall);
+            CallbackArgumentsView view = new CallbackArgumentsView(
+                buffer.AsSpan(),
+                isMethodCall,
+                numberGrammarVersion: script.CompatibilityVersion
+            );
             return _argumentViewNoContextCallback(in view);
         }
 
@@ -583,7 +640,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             isMethodCall = NormalizeMethodCall(executionContext, 5, arg1, isMethodCall);
             CallArguments5 buffer = default;
             CallArguments5.Init(ref buffer, arg1, arg2, arg3, arg4, arg5);
-            CallbackArgumentsView view = new CallbackArgumentsView(buffer.AsSpan(), isMethodCall);
+            CallbackArgumentsView view = new CallbackArgumentsView(
+                buffer.AsSpan(),
+                isMethodCall,
+                numberGrammarVersion: executionContext.Script.CompatibilityVersion
+            );
             return InvokeArgumentViewCallback(executionContext, in view);
         }
 
@@ -616,7 +677,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             isMethodCall = NormalizeMethodCall(script, 5, arg1, isMethodCall);
             CallArguments5 buffer = default;
             CallArguments5.Init(ref buffer, arg1, arg2, arg3, arg4, arg5);
-            CallbackArgumentsView view = new CallbackArgumentsView(buffer.AsSpan(), isMethodCall);
+            CallbackArgumentsView view = new CallbackArgumentsView(
+                buffer.AsSpan(),
+                isMethodCall,
+                numberGrammarVersion: script.CompatibilityVersion
+            );
             return _argumentViewNoContextCallback(in view);
         }
 
@@ -637,7 +702,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             isMethodCall = NormalizeMethodCall(executionContext, 6, arg1, isMethodCall);
             CallArguments6 buffer = default;
             CallArguments6.Init(ref buffer, arg1, arg2, arg3, arg4, arg5, arg6);
-            CallbackArgumentsView view = new CallbackArgumentsView(buffer.AsSpan(), isMethodCall);
+            CallbackArgumentsView view = new CallbackArgumentsView(
+                buffer.AsSpan(),
+                isMethodCall,
+                numberGrammarVersion: executionContext.Script.CompatibilityVersion
+            );
             return InvokeArgumentViewCallback(executionContext, in view);
         }
 
@@ -672,7 +741,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             isMethodCall = NormalizeMethodCall(script, 6, arg1, isMethodCall);
             CallArguments6 buffer = default;
             CallArguments6.Init(ref buffer, arg1, arg2, arg3, arg4, arg5, arg6);
-            CallbackArgumentsView view = new CallbackArgumentsView(buffer.AsSpan(), isMethodCall);
+            CallbackArgumentsView view = new CallbackArgumentsView(
+                buffer.AsSpan(),
+                isMethodCall,
+                numberGrammarVersion: script.CompatibilityVersion
+            );
             return _argumentViewNoContextCallback(in view);
         }
 
@@ -694,7 +767,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             isMethodCall = NormalizeMethodCall(executionContext, 7, arg1, isMethodCall);
             CallArguments7 buffer = default;
             CallArguments7.Init(ref buffer, arg1, arg2, arg3, arg4, arg5, arg6, arg7);
-            CallbackArgumentsView view = new CallbackArgumentsView(buffer.AsSpan(), isMethodCall);
+            CallbackArgumentsView view = new CallbackArgumentsView(
+                buffer.AsSpan(),
+                isMethodCall,
+                numberGrammarVersion: executionContext.Script.CompatibilityVersion
+            );
             return InvokeArgumentViewCallback(executionContext, in view);
         }
 
@@ -731,7 +808,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             isMethodCall = NormalizeMethodCall(script, 7, arg1, isMethodCall);
             CallArguments7 buffer = default;
             CallArguments7.Init(ref buffer, arg1, arg2, arg3, arg4, arg5, arg6, arg7);
-            CallbackArgumentsView view = new CallbackArgumentsView(buffer.AsSpan(), isMethodCall);
+            CallbackArgumentsView view = new CallbackArgumentsView(
+                buffer.AsSpan(),
+                isMethodCall,
+                numberGrammarVersion: script.CompatibilityVersion
+            );
             return _argumentViewNoContextCallback(in view);
         }
 
@@ -775,7 +856,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 offset,
                 count,
                 isMethodCall,
-                skipValidation: true
+                skipValidation: true,
+                numberGrammarVersion: executionContext.Script.CompatibilityVersion
             );
             result = InvokeArgumentViewCallback(executionContext, in view);
         }
@@ -830,7 +912,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 offset,
                 count,
                 isMethodCall,
-                skipValidation: true
+                skipValidation: true,
+                numberGrammarVersion: script.CompatibilityVersion
             );
             result = _argumentViewNoContextCallback(in view);
         }
@@ -886,7 +969,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 );
             }
 
-            CallbackArgumentsView view = new CallbackArgumentsView(span, isMethodCall);
+            CallbackArgumentsView view = new CallbackArgumentsView(
+                span,
+                isMethodCall,
+                numberGrammarVersion: executionContext.Script.CompatibilityVersion
+            );
             result = InvokeArgumentViewCallback(executionContext, in view);
         }
 
@@ -913,7 +1000,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 );
             }
 
-            result = _argumentViewNoContextCallback(new CallbackArgumentsView(span, isMethodCall));
+            result = _argumentViewNoContextCallback(
+                new CallbackArgumentsView(
+                    span,
+                    isMethodCall,
+                    numberGrammarVersion: script.CompatibilityVersion
+                )
+            );
         }
 
         /// <summary>
@@ -972,7 +1065,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 isMethodCall = NormalizeStackMethodCall(script, args, offset, count);
             }
 
-            CallbackArgumentsView view = new CallbackArgumentsView(span, isMethodCall);
+            CallbackArgumentsView view = new CallbackArgumentsView(
+                span,
+                isMethodCall,
+                numberGrammarVersion: script.CompatibilityVersion
+            );
             result = _argumentViewNoContextCallback(in view);
         }
 
@@ -1032,7 +1129,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             );
             return InvokeArgumentViewCallback(
                 executionContext,
-                new CallbackArgumentsView(args, isMethodCall)
+                new CallbackArgumentsView(
+                    args,
+                    isMethodCall,
+                    numberGrammarVersion: executionContext.Script.CompatibilityVersion
+                )
             );
         }
 
@@ -1060,7 +1161,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 args.Length > 0 ? args[0] : LuaValue.Nil,
                 isMethodCall
             );
-            return _argumentViewNoContextCallback(new CallbackArgumentsView(args, isMethodCall));
+            return _argumentViewNoContextCallback(
+                new CallbackArgumentsView(
+                    args,
+                    isMethodCall,
+                    numberGrammarVersion: script.CompatibilityVersion
+                )
+            );
         }
 
         /// <summary>
@@ -1091,7 +1198,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 args.Count > 0 ? args[0] : LuaValue.Nil,
                 isMethodCall
             );
-            return ClrCallback(executionContext, new CallbackArguments(args, isMethodCall));
+            return ClrCallback(
+                executionContext,
+                new CallbackArguments(
+                    args,
+                    isMethodCall,
+                    numberGrammarVersion: executionContext.Script.CompatibilityVersion
+                )
+            );
         }
 
         /// <summary>
@@ -1104,7 +1218,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         )
         {
             isMethodCall = NormalizeMethodCall(executionContext, 0, LuaValue.Nil, isMethodCall);
-            return ClrCallback(executionContext, new CallbackArguments(isMethodCall));
+            return ClrCallback(
+                executionContext,
+                new CallbackArguments(
+                    isMethodCall,
+                    numberGrammarVersion: executionContext.Script.CompatibilityVersion
+                )
+            );
         }
 
         /// <summary>
@@ -1118,7 +1238,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         )
         {
             isMethodCall = NormalizeMethodCall(executionContext, 1, arg, isMethodCall);
-            return ClrCallback(executionContext, new CallbackArguments(arg, isMethodCall));
+            return ClrCallback(
+                executionContext,
+                new CallbackArguments(
+                    arg,
+                    isMethodCall,
+                    numberGrammarVersion: executionContext.Script.CompatibilityVersion
+                )
+            );
         }
 
         /// <summary>
@@ -1133,7 +1260,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         )
         {
             isMethodCall = NormalizeMethodCall(executionContext, 2, arg1, isMethodCall);
-            return ClrCallback(executionContext, new CallbackArguments(arg1, arg2, isMethodCall));
+            return ClrCallback(
+                executionContext,
+                new CallbackArguments(
+                    arg1,
+                    arg2,
+                    isMethodCall,
+                    numberGrammarVersion: executionContext.Script.CompatibilityVersion
+                )
+            );
         }
 
         /// <summary>
@@ -1151,7 +1286,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             isMethodCall = NormalizeMethodCall(executionContext, 3, arg1, isMethodCall);
             return ClrCallback(
                 executionContext,
-                new CallbackArguments(arg1, arg2, arg3, isMethodCall)
+                new CallbackArguments(
+                    arg1,
+                    arg2,
+                    arg3,
+                    isMethodCall,
+                    numberGrammarVersion: executionContext.Script.CompatibilityVersion
+                )
             );
         }
 
@@ -1171,7 +1312,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             isMethodCall = NormalizeMethodCall(executionContext, 4, arg1, isMethodCall);
             return ClrCallback(
                 executionContext,
-                new CallbackArguments(arg1, arg2, arg3, arg4, isMethodCall)
+                new CallbackArguments(
+                    arg1,
+                    arg2,
+                    arg3,
+                    arg4,
+                    isMethodCall,
+                    numberGrammarVersion: executionContext.Script.CompatibilityVersion
+                )
             );
         }
 
@@ -1192,7 +1340,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             isMethodCall = NormalizeMethodCall(executionContext, 5, arg1, isMethodCall);
             return ClrCallback(
                 executionContext,
-                new CallbackArguments(arg1, arg2, arg3, arg4, arg5, isMethodCall)
+                new CallbackArguments(
+                    arg1,
+                    arg2,
+                    arg3,
+                    arg4,
+                    arg5,
+                    isMethodCall,
+                    numberGrammarVersion: executionContext.Script.CompatibilityVersion
+                )
             );
         }
 
@@ -1214,7 +1370,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             isMethodCall = NormalizeMethodCall(executionContext, 6, arg1, isMethodCall);
             return ClrCallback(
                 executionContext,
-                new CallbackArguments(arg1, arg2, arg3, arg4, arg5, arg6, isMethodCall)
+                new CallbackArguments(
+                    arg1,
+                    arg2,
+                    arg3,
+                    arg4,
+                    arg5,
+                    arg6,
+                    isMethodCall,
+                    numberGrammarVersion: executionContext.Script.CompatibilityVersion
+                )
             );
         }
 
@@ -1237,7 +1402,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             isMethodCall = NormalizeMethodCall(executionContext, 7, arg1, isMethodCall);
             return ClrCallback(
                 executionContext,
-                new CallbackArguments(arg1, arg2, arg3, arg4, arg5, arg6, arg7, isMethodCall)
+                new CallbackArguments(
+                    arg1,
+                    arg2,
+                    arg3,
+                    arg4,
+                    arg5,
+                    arg6,
+                    arg7,
+                    isMethodCall,
+                    numberGrammarVersion: executionContext.Script.CompatibilityVersion
+                )
             );
         }
 

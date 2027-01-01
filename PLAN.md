@@ -8,9 +8,6 @@ finish it, and replace it rather than accumulating status here.
 
 ## Now
 
-1. Fix library number-argument parsing to use Lua's numeral grammar instead of
-   `double.TryParse` ([#395](https://github.com/Ambiguous-Interactive/NovaSharp/issues/395)).
-   Exit: decimal/hex/exponent/whitespace cases match reference Lua 5.1–5.5.
 1. Support the Lua 5.4 `%p` conversion in `string.format`
    ([#391](https://github.com/Ambiguous-Interactive/NovaSharp/issues/391)).
    Exit: `%p` formatting matches reference Lua 5.4–5.5 and has differential

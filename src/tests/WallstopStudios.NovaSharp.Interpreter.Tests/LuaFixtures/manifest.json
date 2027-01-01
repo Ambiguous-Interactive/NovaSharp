@@ -1,14 +1,14 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2106,
+  "total_snippets": 2112,
   "novasharp_only": 442,
-  "comparable": 1664,
+  "comparable": 1670,
   "by_version": {
-    "5.1": 1067,
-    "5.2": 809,
-    "5.3": 1064,
-    "5.4": 1184,
-    "5.5": 1234
+    "5.1": 1071,
+    "5.2": 814,
+    "5.3": 1070,
+    "5.4": 1190,
+    "5.5": 1240
   },
   "snippets": [
     {
@@ -23831,6 +23831,87 @@
       "path": "IoModuleTUnitTests/OpenFileNameStopsAtEmbeddedNul.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Modules/IoModuleTUnitTests.cs:407",
       "test": "IoModuleTUnitTests.OpenFileNameStopsAtEmbeddedNul",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "LibraryNumberArgumentTUnitTests/FloorParsesNumericStringsWithLuaNumeralGrammar.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/LibraryNumberArgumentTUnitTests.cs:78",
+      "test": "LibraryNumberArgumentTUnitTests.FloorParsesNumericStringsWithLuaNumeralGrammar",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "LibraryNumberArgumentTUnitTests/RepParsesNumericStringsWithLuaNumeralGrammar.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/LibraryNumberArgumentTUnitTests.cs:137",
+      "test": "LibraryNumberArgumentTUnitTests.RepParsesNumericStringsWithLuaNumeralGrammar",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "LibraryNumberArgumentTUnitTests/RepPreservesLongHexIntegerWrapForCount.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/LibraryNumberArgumentTUnitTests.cs:182",
+      "test": "LibraryNumberArgumentTUnitTests.RepPreservesLongHexIntegerWrapForCount",
+      "lua_versions": [
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "LibraryNumberArgumentTUnitTests/FormatParsesNumericStringsWithLuaNumeralGrammar.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/LibraryNumberArgumentTUnitTests.cs:26",
+      "test": "LibraryNumberArgumentTUnitTests.FormatParsesNumericStringsWithLuaNumeralGrammar",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "LibraryNumberArgumentTUnitTests/TracebackValidatesNumericLevelLikeReference.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/LibraryNumberArgumentTUnitTests.cs:253",
+      "test": "LibraryNumberArgumentTUnitTests.TracebackValidatesNumericLevelLikeReference",
+      "lua_versions": [
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "LibraryNumberArgumentTUnitTests/SharedNumberCoercionReachesOtherLibraryFunctions.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/LibraryNumberArgumentTUnitTests.cs:209",
+      "test": "LibraryNumberArgumentTUnitTests.SharedNumberCoercionReachesOtherLibraryFunctions",
       "lua_versions": [
         "5.1",
         "5.2",

@@ -85,11 +85,14 @@ floats for `%d` and `%x` as x86-64 C casts do, which Lua 5.2 rejects when the
 cast changes the value. From Lua 5.3, `%q` also writes number, nil, and boolean
 literals. The Lua 5.4 `%p` conversion is not supported
 ([#391](https://github.com/Ambiguous-Interactive/NovaSharp/issues/391)).
-For numeric-string arithmetic, numeric loop controls, and `tonumber`, Lua 5.1
-treats NUL as the end of the string. Lua 5.2–5.5 reject strings containing NUL
-in those conversions. NovaSharp also accepts bytes 133 and 160 as whitespace
-around numerals and in source code, where reference accepts only C `isspace`
-([#379](https://github.com/Ambiguous-Interactive/NovaSharp/issues/379)).
+Library number arguments, numeric-string arithmetic, numeric loop controls, and
+`tonumber` use the version-aware Lua numeral grammar, including decimal and hex
+integers, hex floats, exponents, and ASCII whitespace. Lua 5.1 keeps `strtod`
+spellings such as `nan` and `inf`, while Lua 5.2–5.5 reject them; Lua 5.3–5.5
+preserve exact integer subtypes and wrap oversized hex integers. Lua 5.1 treats
+NUL as the end of the string, and Lua 5.2–5.5 reject strings containing NUL in
+those conversions. Remaining whitespace divergences in source-code scanning are
+tracked by [#379](https://github.com/Ambiguous-Interactive/NovaSharp/issues/379).
 
 ## Metatables, GC, and Weak Tables
 

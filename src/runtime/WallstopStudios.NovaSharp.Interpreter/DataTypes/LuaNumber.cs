@@ -230,7 +230,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             value = Zero;
             LuaCompatibilityVersion resolved = LuaVersionDefaults.Resolve(version);
             ReadOnlySpan<char> numeral = GetNumeralSpan(text, resolved);
-            ReadOnlySpan<char> span = numeral.Trim();
+            for (int i = 0; i < numeral.Length; i++)
+            {
+                // Lua's C-locale numeral grammar is ASCII-only. In particular, it must not
+                // accept non-ASCII characters as whitespace or digits.
+                if (numeral[i] > 0x7f)
+                {
+                    return false;
+                }
+            }
+
+            ReadOnlySpan<char> span = TrimNumeralWhitespace(numeral);
             if (span.IsEmpty)
             {
                 return false;
@@ -298,7 +308,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 
             if (
                 !double.TryParse(
-                    numeral,
+                    span,
                     NumberStyles.Float,
                     CultureInfo.InvariantCulture,
                     out double doubleValue
@@ -317,6 +327,31 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
 
             value = FromFloat(doubleValue);
             return true;
+        }
+
+        /// <summary>
+        /// Trims only the ASCII whitespace characters that Lua's C-locale scanners treat as space.
+        /// </summary>
+        internal static ReadOnlySpan<char> TrimNumeralWhitespace(ReadOnlySpan<char> span)
+        {
+            int start = 0;
+            int end = span.Length - 1;
+            while (start <= end && IsAsciiWhitespace(span[start]))
+            {
+                start++;
+            }
+
+            while (end >= start && IsAsciiWhitespace(span[end]))
+            {
+                end--;
+            }
+
+            return start > end ? ReadOnlySpan<char>.Empty : span.Slice(start, end - start + 1);
+        }
+
+        private static bool IsAsciiWhitespace(char value)
+        {
+            return value is ' ' or '\t' or '\n' or '\v' or '\f' or '\r';
         }
 
         /// <summary>
