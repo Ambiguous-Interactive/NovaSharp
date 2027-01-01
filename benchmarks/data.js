@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798745138793,
+  "lastUpdate": 1798797735140,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -19804,6 +19804,48 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarks.ExecuteScenario(ScenarioName: \"TableMutation\")",
             "value": 3.432,
+            "unit": "μs",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "53a919b8ca3c83fe5094e399443f48f6addb9aa2",
+          "message": "Fix weak-table collection semantics across Lua 5.1-5.5 (#536)\n\n## Summary\n\n- Implement Lua 5.1–5.5 weak-table collection semantics for `__mode`\n`k`, `v`, and `kv`: weak keys and values drop collected tables, Lua\nclosures, userdata, and threads after `collectgarbage`, while strings,\nnumbers, booleans, and CLR callbacks remain non-weak like reference Lua.\n- Lua 5.2+ weak-key tables with strong values use `ConditionalWeakTable`\nephemeron retention, while Lua 5.1 keeps the reference interpreter's\nstrong-value cycle behavior.\n- Add per-script weak-table registration so `collectgarbage` refreshes\nmodes for the collecting script before host GC, sweeps collected entries\nafterward, and keeps mode changes propagating immediately from every\nmetatable write path (including cached node writes). Reads, iteration,\nand `Table.Count` also drop dead entries lazily.\n- Preserve the compact 64-byte `TableStorage` header by storing the weak\nbacking store in the existing array reference slot with a mode flag,\nkeeping the accepted allocation baselines unchanged.\n- Add `WeakTableTUnitTests` C# coverage, host `WeakReference` collection\nand enumerator coverage, and seventeen comparable Lua differential\nfixtures; update `LuaCompatibility.md`, the runtime research gate, and\n`PLAN.md`.\n\nFixes #415.\n\nReview feedback addressed: cross-script/host-wide sweep synchronization\nand immediate metatable `__mode` propagation, periodic O(n) registry\npruning, ephemeron retention for all strong weak-key values including\nCLR callbacks, original-key preservation on equal-wrapper overwrite,\ntombstone-preserved `next` cursors after weak-value collection,\nweak-keyed tombstones releasing collectible keys, write-time nil-valued\nweak-entry tombstoning before host GC, bounded rebuild sizing, deferred\nsweep compaction preserving active host enumerator cursors, cached-node\nversion validation with atomic weak-read locking, migration-preserved\ncursor tombstones, Lua 5.3 logical array cursor validation,\nexistence-before-ownership cached weak writes, allocation-safe\nweak-to-strong migration, monotonic structure tokens across storage\nswaps, owner-sweep memory reconciliation, NUL-truncated mode parsing,\nand deterministic mode-change test pinning.\n\n## Testing\n\n- `./scripts/build/quick.sh` — passed, 0 warnings, 0 errors.\n- `./scripts/test/quick.sh` — 16,750 passed, 0 failed, 0 skipped.\n- `./scripts/test/quick.sh -c WeakTable` — 181 passed, 0 failed.\n- All seventeen comparable `WeakTableTUnitTests` Lua fixtures matched\nreference `lua5.1`–`lua5.5` byte-for-byte (four host-only cross-script\nsnippets are marked `novasharp-only`), including NUL mode parsing,\nephemeron cycles, `next` cursor survival, named-field cache migration,\ncombined weak modes, closures, coroutines, shared weak-key release,\nnil-valued weak entries, cross-script collection, cached weak-field\nhandler delegation, weak mode cursor migration, and Lua 5.3 array/hash\ncursor validation.\n- Local `scripts/benchmarks/check-allocation-budget.py` against the\naccepted budget reported no allocation regression (provenance differs\nlocally: `.NET 9` vs budget `.NET 10`; hosted CI remains authoritative).\n- `bash ./scripts/dev/pre-commit.sh` — passed, including CSharpier,\nMarkdown, naming audit, PLAN hygiene, and VM hot-path allocation lint.\n- `dotnet build src/NovaSharp.sln -c Release -nologo` — passed, 0\nwarnings, 0 errors.\n- Kept the 64-byte `TableStorage` header unchanged after an initial\nhosted allocation ratchet check flagged the 8-byte struct growth; local\nscenario allocations now match the accepted baseline.\n\n## Analyzer Coverage\n\n- [x] Ran `dotnet build src/NovaSharp.sln -c Release -nologo`\n- Local verification commands:\n  - `./scripts/build/quick.sh`\n  - `./scripts/test/quick.sh --full`\n  - `./scripts/test/quick.sh -c WeakTable`\n  - `bash ./scripts/dev/pre-commit.sh`\n  - `python3 tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py`\n\n## Checklist\n\n- [x] Updated relevant docs (`docs/LuaCompatibility.md`,\n`docs/proposals/runtime-research-gates.md`) and `PLAN.md`.\n- [x] Updated the Lua corpus manifest and fixtures for the new tests.\n- [x] Listed exact local verification commands and results.\n- [ ] PR CI is green on the latest commit.\n- [ ] Benchmark comparison/Lua comparison PR comments reviewed on the\nlatest commit.",
+          "timestamp": "2027-01-01T01:56:57-08:00",
+          "tree_id": "a075e79a8e3a54891be074754d68897013aa803a",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/53a919b8ca3c83fe5094e399443f48f6addb9aa2"
+        },
+        "date": 1798797734688,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarks.ExecuteScenario(ScenarioName: \"CoroutinePipeline\")",
+            "value": 285.369,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarks.ExecuteScenario(ScenarioName: \"NumericLoops\")",
+            "value": 190.322,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarks.ExecuteScenario(ScenarioName: \"TableMutation\")",
+            "value": 3.431,
             "unit": "μs",
             "extra": ""
           }
