@@ -24,10 +24,15 @@ DEFAULT_NLUA_RATIO_THRESHOLD = 1.00
 PHASE_ALLOCATION_EXACT_LIMIT_BYTES = 1024.0
 PHASE_ALLOCATION_ABSOLUTE_TOLERANCE_BYTES = 512.0
 PHASE_ALLOCATION_RELATIVE_TOLERANCE = 0.0002
-# Operations whose baseline mean reaches one second are attributed background
-# allocations well above the short-op noise floor (observed: +24.6 KB on a
-# 2.3 s fib(25) Execute op), so they get a small absolute allowance instead of
-# a byte-exact gate.
+# BenchmarkDotNet measures allocations once per iteration window whose target
+# duration is 500 ms and reports total bytes divided by that window's
+# `Memory.TotalOperations`. A single background allocation in the window
+# (observed: 24.6 KB on CI, e.g. a 235 ms fib(30) Execute sample with 3
+# operations) becomes several KiB per operation for slow benchmarks. Allow a
+# bounded background-noise budget per sample window, divided by the sample's
+# operation count, alongside the short-op tolerance. Reports without operation
+# counts fall back to the previous one-second long-operation allowance.
+PHASE_SAMPLE_BACKGROUND_ALLOCATION_NOISE_BYTES = 32768.0
 PHASE_LONG_OP_MEAN_NS = 1_000_000_000.0
 PHASE_LONG_OP_ALLOCATION_TOLERANCE_BYTES = 32768.0
 # Sub-millisecond compile/cached-compile P95 samples are scheduler jitter on
@@ -63,6 +68,7 @@ class Metrics:
     gen1_per_1k: float
     gen2_per_1k: float
     allocated_bytes: float
+    total_operations: float = math.nan
 
 
 @dataclass(frozen=True)
@@ -597,6 +603,7 @@ def metrics_from_json(benchmark: dict) -> Metrics | None:
         allocated = to_float(memory.get("BytesAllocatedPerOperation"))
     if not math.isfinite(allocated):
         allocated = math.nan
+    total_operations = to_float(memory.get("TotalOperations"))
 
     if has_memory_payload:
         gen0 = gc_metric_value(benchmark, memory, "Gen0Collects", "Gen0Collections", "Gen0")
@@ -613,7 +620,7 @@ def metrics_from_json(benchmark: dict) -> Metrics | None:
     if not math.isfinite(mean):
         return None
 
-    return Metrics(mean, p95, gen0, gen1, gen2, allocated)
+    return Metrics(mean, p95, gen0, gen1, gen2, allocated, total_operations)
 
 
 def metric_value(benchmark: dict, metric_id: str, display_name: str) -> float:
@@ -794,6 +801,7 @@ def build_phase_gate_failures(
             current_nova.metrics.allocated_bytes,
             baseline_nova.metrics.allocated_bytes,
             baseline_nova.metrics.mean_ns,
+            current_nova.metrics.total_operations,
         )
         if allocation_failure:
             failures.append(PhaseGateFailure(key, "NovaSharp B/op", allocation_failure))
@@ -876,7 +884,12 @@ def build_phase_timing_signals(
     return signals
 
 
-def allocation_gate_failure(current: float, baseline: float, baseline_mean_ns: float) -> str:
+def allocation_gate_failure(
+    current: float,
+    baseline: float,
+    baseline_mean_ns: float,
+    current_total_operations: float,
+) -> str:
     if not math.isfinite(current):
         return "Current NovaSharp allocation measurement is missing."
     if not math.isfinite(baseline):
@@ -885,7 +898,11 @@ def allocation_gate_failure(current: float, baseline: float, baseline_mean_ns: f
         return ""
 
     delta = current - baseline
-    tolerance = phase_allocation_tolerance(baseline, baseline_mean_ns)
+    tolerance = phase_allocation_tolerance(
+        baseline,
+        baseline_mean_ns,
+        current_total_operations,
+    )
     if delta <= tolerance:
         return ""
 
@@ -896,19 +913,20 @@ def allocation_gate_failure(current: float, baseline: float, baseline_mean_ns: f
     )
 
 
-def phase_allocation_tolerance(baseline: float, baseline_mean_ns: float) -> float:
-    if baseline_mean_ns >= PHASE_LONG_OP_MEAN_NS:
-        # Multi-second benchmark invocations attribute background activity (tiered
-        # JIT, GC bookkeeping) to the measured window: a fib(25) Execute op that
-        # allocates 168 B at baseline reported +24.6 KB from this noise on CI, so
-        # byte-exact gating is meaningless there. Short operations keep the exact
-        # gate that catches per-call allocation regressions.
-        return max(
-            phase_allocation_tolerance_for_short_ops(baseline),
-            PHASE_LONG_OP_ALLOCATION_TOLERANCE_BYTES,
+def phase_allocation_tolerance(
+    baseline: float,
+    baseline_mean_ns: float,
+    total_operations: float,
+) -> float:
+    tolerance = phase_allocation_tolerance_for_short_ops(baseline)
+    if math.isfinite(total_operations) and total_operations > 0:
+        tolerance = max(
+            tolerance,
+            PHASE_SAMPLE_BACKGROUND_ALLOCATION_NOISE_BYTES / total_operations,
         )
-
-    return phase_allocation_tolerance_for_short_ops(baseline)
+    elif baseline_mean_ns >= PHASE_LONG_OP_MEAN_NS:
+        tolerance = max(tolerance, PHASE_LONG_OP_ALLOCATION_TOLERANCE_BYTES)
+    return tolerance
 
 
 def phase_allocation_tolerance_for_short_ops(baseline: float) -> float:
