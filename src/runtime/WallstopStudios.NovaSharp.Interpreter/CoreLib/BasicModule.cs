@@ -429,6 +429,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
             LuaValue vNum = args.AsType(0, "select", DataType.Number, false);
 
+            LuaCompatibilityVersion resolved = LuaVersionDefaults.Resolve(
+                executionContext.Script.CompatibilityVersion
+            );
+
             // Lua 5.3+: index must have integer representation
             LuaNumberHelpers.ValidateIntegerArgument(
                 executionContext.Script.CompatibilityVersion,
@@ -439,6 +443,12 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
             LuaNumber luaNum = vNum.LuaNumber;
             long index = luaNum.IsInteger ? luaNum.AsInteger : unchecked((long)luaNum.AsFloat);
+            if (resolved < LuaCompatibilityVersion.Lua53)
+            {
+                // Lua 5.1/5.2 read the index through luaL_checkint, narrowing to 32-bit int.
+                index = unchecked((int)index);
+            }
+
             if (index < 0)
             {
                 index += args.Count;

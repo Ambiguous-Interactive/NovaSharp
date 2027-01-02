@@ -39,7 +39,8 @@ the same gap.
     out-of-bound integers before narrowing to `int` on Lua 5.3+, and
     `os.difftime` returns a float on Lua 5.3+ with the legacy time_t truncation
     on 5.1/5.2;
-  - `select` handles full-width integer indices, and string arithmetic
+  - `select` handles full-width integer indices and narrows the index to
+    32-bit `int` on Lua 5.1/5.2 like `luaL_checkint`, and string arithmetic
     metamethods use the version-aware parser;
   - `debug.traceback` validates its numeric level as a number and, from Lua 5.3,
     requires an integer representation while preserving the Lua 5.1 fallback;
@@ -97,3 +98,11 @@ the same gap.
   `string.rep` counts now narrow through the 64-bit integer then `int` as
   reference does (for example `4294967297` becomes `1`). The new test class and
   `StringModuleTUnitTests` (1059) were re-run after the fixes.
+- Final review feedback: Lua 5.1/5.2 `select` now narrows its index through the
+  64-bit conversion to 32-bit `int` before range handling, matching reference
+  `luaL_checkint` (for example `select('4294967297', 'a', 'b')` returns both
+  values and `select('4294967296', 'a', 'b')` reports out of range). Regression
+  coverage was added to `SharedNumberCoercionReachesOtherLibraryFunctions`;
+  `LibraryNumberArgumentTUnitTests` (28/28), `BasicModuleTUnitTests` (298/298),
+  and targeted Lua fixture comparison (5.1 4/4, 5.2 5/5, 5.3 6/6, 5.4 6/6,
+  5.5 6/6) pass.

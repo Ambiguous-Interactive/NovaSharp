@@ -15,6 +15,11 @@ local function outOfRangeOutcome()
   if ok then return 'accepted' end
   return tostring(err):find('out-of-bound', 1, true) and 'out-of-bound' or 'error'
 end
+local function selectOutcome(index, first, second)
+  local ok, result = pcall(function() return table.concat({select(index, first, second)}) end)
+  if not ok then return 'error' end
+  return result == '' and 'empty' or result
+end
 local summary = table.concat({
   tostring(string.byte('abc', '0x2')),
   string.sub('abcdef', '0x2', '0x4'),
@@ -27,6 +32,9 @@ local summary = table.concat({
   tostring(negativeZeroTime == numericTime),
   tostring(negativeZeroStringTime == numericTime),
   outOfRangeOutcome(),
+  selectOutcome('4294967297', 'a', 'b'),
+  selectOutcome('4294967296', 'a', 'b'),
+  selectOutcome('-4294967295', 'a', 'b'),
 }, '|')
 print(summary)
 return summary
