@@ -1,7 +1,7 @@
 -- @lua-versions: 5.1-5.3
 -- @novasharp-only: false
 -- @expects-error: false
--- @source: src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/StringFormatConversionTUnitTests.cs:352
+-- @source: src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/StringFormatConversionTUnitTests.cs:424
 -- @test: StringFormatConversionTUnitTests.FormatPointerConversionStaysInvalidBeforeLua54
 local cases = { '%p', '%5p', '%-5p', '%.3p', '%010p', '%p%p' }
 local out = {}

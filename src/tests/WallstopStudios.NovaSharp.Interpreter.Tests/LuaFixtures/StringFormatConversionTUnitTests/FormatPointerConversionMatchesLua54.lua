@@ -36,6 +36,7 @@ local drop = string.sub('abcdef', 1, 3)
 local keepPointer = pointer(keep)
 local dropPointer = pointer(drop)
 drop = nil
+assert(drop == nil)
 collectgarbage()
 local unobservedKeep = string.sub('abcdef', 1, 3)
 local observedTemp = pointer(string.sub('abcdef', 1, 3))
@@ -92,6 +93,7 @@ local identityRules = pointer(shortA) == pointer(shortB)
   and pointer(shortMbA) == pointer(shortMbB)
   and pointer(longMbA) ~= pointer(longMbB)
   and weakStability
+  and #string.format('%20p', string.rep('x', 40)) == 20
 local stable = pointer(t) == rawT and pointer(f) == pointer(f)
   and pointer(co) == pointer(co) and pointer(s) == pointer(s)
   and pointer(u) == pointer(u)

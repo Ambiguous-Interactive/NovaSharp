@@ -25,12 +25,11 @@ L_FMTFLAGSC, 0)` (the `-` flag and width only).
     `RefIdObject.ReferenceId`, the same identity printed by `tostring` after
     `<type>: `.
   - Strings mirror Lua's short-string interning: strings up to 40 UTF-8 bytes
-    encode injectively as lowercase hex after `0x0` (the leading zero keeps the
-    identity disjoint from `RefIdObject` ids and makes empty distinct from
-    non-empty content), so equal short strings always match, distinct short
-    strings cannot collide, and no string is retained. Longer strings get a
-    unique per-object identity from a `ConditionalWeakTable` backed by
-    `RefIdObject` identities.
+    derive a deterministic opaque 64-bit content identity with the top bit set,
+    so equal short strings always match, tokens stay pointer-sized (16 hex
+    digits) and disjoint from sequential `RefIdObject` ids, and no string is
+    retained. Longer strings get a unique per-object identity from a
+    `ConditionalWeakTable` backed by `RefIdObject` identities.
   - String-library operations that create a new Lua string value now keep
     long-string identities distinct: `StringRange.ApplyToString` creates a new
     long string for a whole-string slice, `string.lower`/`string.upper` create a
@@ -52,9 +51,9 @@ L_FMTFLAGSC, 0)` (the `-` flag and width only).
     and unobserved instances, whole-slice `string.sub`, no-op
     `string.lower`/`string.upper`, changed/unchanged/function/table
     `string.gsub` identity, whole-subject `string.match` captures for short and
-    long strings, `tostring` suffix agreement for table/function/thread,
-    ignored `__tostring`, width overflow and tight width, invalid modern specs,
-    and the raw `0x` lowercase hex prefix.
+    long strings, pointer-sized `%20p` padding, `tostring` suffix agreement for
+    table/function/thread, ignored `__tostring`, width overflow and tight
+    width, invalid modern specs, and the raw `0x` lowercase hex prefix.
   - The legacy test pins the version-specific invalid option messages.
 - Updated `docs/LuaCompatibility.md` and advanced `PLAN.md`.
 
@@ -75,14 +74,12 @@ L_FMTFLAGSC, 0)` (the `-` flag and width only).
   `python3 scripts/ci/check_markdown_links.py --files PLAN.md docs/LuaCompatibility.md`
   — passed.
 - Full local Lua fixture comparison (`run-lua-fixtures-fast.sh` +
-  `compare-lua-outputs.py --enforce`) over 2692 files:
-  - Lua 5.1: 1205 match, 0 mismatch, 171 both-error ratcheted.
-  - Lua 5.2: 1005 match, 0 mismatch, 132 both-error ratcheted.
-  - Lua 5.3: 1197 match, 0 mismatch, 246 both-error ratcheted.
-  - Lua 5.4: 1328 match; only the two documented local 5.4.4 devcontainer
-    reference artifacts (`OperationsUseVersionedIndexingAndLength` and
-    `GenericForClosingValueFollowsLexicalExitOrder`) mismatched.
-  - Lua 5.5: 1382 match, 0 mismatch, 268 both-error ratcheted.
+  `compare-lua-outputs.py --enforce`) over 2692 files: 5.1 1205 match, 5.2
+  1005 match, 5.3 1197 match, and 5.5 1382 match, all 0 mismatch and 0 new
+  ratchet entries. Lua 5.4 scored 1328 match plus only the two documented local
+  5.4.4 devcontainer reference artifacts
+  (`OperationsUseVersionedIndexingAndLength`,
+  `GenericForClosingValueFollowsLexicalExitOrder`).
 - `./scripts/test/quick.sh --full` — 16,793 passed, 0 failed, 0 skipped.
 - `./scripts/build/quick.sh --all` — build succeeded, 0 warnings, 0 errors.
 - `bash ./scripts/dev/pre-commit.sh` — passed, including CSharpier, Markdown,

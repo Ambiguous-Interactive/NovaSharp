@@ -1214,7 +1214,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
                 {
                     if (Encoding.UTF8.GetByteCount(stringValue) <= ShortStringLimit)
                     {
-                        AppendShortStringPointer(ref output, stringValue, in spec);
+                        AppendNumericPointer(
+                            ref output,
+                            GetShortStringPointer(stringValue),
+                            in spec
+                        );
                     }
                     else
                     {
@@ -1254,81 +1258,34 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
         }
 
         /// <summary>
-        /// Encodes short strings injectively as lowercase hex after <c>0x0</c>, mirroring
-        /// Lua's interned short-string identity without retaining the strings.
+        /// Gives equal short strings one opaque, pointer-sized identity without retaining
+        /// them, mirroring Lua's interned short-string equality.
         /// </summary>
-        private static void AppendShortStringPointer(
-            ref Utf16ValueStringBuilder output,
-            string text,
-            in FormatSpec spec
-        )
+        private static ulong GetShortStringPointer(string text)
         {
-            Span<byte> encoded = stackalloc byte[ShortStringLimit];
-            int encodedLength = EncodeShortString(text, encoded);
-            Span<char> pointerText = stackalloc char[3 + (ShortStringLimit * 2)];
-            pointerText[0] = '0';
-            pointerText[1] = 'x';
-            pointerText[2] = '0';
-            int length;
-            if (encodedLength == 0)
-            {
-                // RefIdObject ids never start with '0', so the leading zero keeps
-                // short-string identities disjoint from them.
-                pointerText[3] = '1';
-                length = 4;
-            }
-            else
-            {
-                const string HexDigits = "0123456789abcdef";
-                length = 3;
-                for (int i = 0; i < encodedLength; i++)
-                {
-                    byte value = encoded[i];
-                    pointerText[length++] = HexDigits[value >> 4];
-                    pointerText[length++] = HexDigits[value & 0xF];
-                }
-            }
-
-            AppendPointerField(ref output, pointerText.Slice(0, length), in spec);
-        }
-
-        private static int EncodeShortString(string text, Span<byte> destination)
-        {
-            int position = 0;
+            const ulong FnvOffsetBasis = 14695981039346656037UL;
+            const ulong FnvPrime = 1099511628211UL;
+            const ulong Mix1 = 0xBF58476D1CE4E5B9UL;
+            const ulong Mix2 = 0x94D049BB133111EBUL;
+            ulong hash = FnvOffsetBasis;
             for (int i = 0; i < text.Length; i++)
             {
                 char c = text[i];
-                if (c < 0x80)
-                {
-                    destination[position++] = (byte)c;
-                }
-                else if (c < 0x800)
-                {
-                    destination[position++] = (byte)(0xC0 | (c >> 6));
-                    destination[position++] = (byte)(0x80 | (c & 0x3F));
-                }
-                else if (
-                    char.IsHighSurrogate(c)
-                    && i + 1 < text.Length
-                    && char.IsLowSurrogate(text[i + 1])
-                )
-                {
-                    int codePoint = char.ConvertToUtf32(c, text[++i]);
-                    destination[position++] = (byte)(0xF0 | (codePoint >> 18));
-                    destination[position++] = (byte)(0x80 | ((codePoint >> 12) & 0x3F));
-                    destination[position++] = (byte)(0x80 | ((codePoint >> 6) & 0x3F));
-                    destination[position++] = (byte)(0x80 | (codePoint & 0x3F));
-                }
-                else
-                {
-                    // BMP scalar or lone surrogate (WTF-8), which keeps the encoding injective.
-                    destination[position++] = (byte)(0xE0 | (c >> 12));
-                    destination[position++] = (byte)(0x80 | ((c >> 6) & 0x3F));
-                    destination[position++] = (byte)(0x80 | (c & 0x3F));
-                }
+                hash ^= (byte)c;
+                hash *= FnvPrime;
+                hash ^= (byte)(c >> 8);
+                hash *= FnvPrime;
             }
 
-            return position;
+            hash ^= hash >> 30;
+            hash *= Mix1;
+            hash ^= hash >> 27;
+            hash *= Mix2;
+            hash ^= hash >> 31;
+
+            // The top bit keeps the 16-digit identity disjoint from sequential
+            // RefIdObject ids for the lifetime of any process.
+            return hash | 0x8000000000000000UL;
         }
 
         private static void AppendPointerField(
