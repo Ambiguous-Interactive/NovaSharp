@@ -8,18 +8,14 @@ finish it, and replace it rather than accumulating status here.
 
 ## Now
 
-1. Support the Lua 5.4 `%p` conversion in `string.format`
-   ([#391](https://github.com/Ambiguous-Interactive/NovaSharp/issues/391)).
-   Exit: `%p` formatting matches reference Lua 5.4–5.5 and has differential
-   coverage.
-
-## Next
-
 1. Settle the generated-interop async suspension boundary: define and implement
    the facade-owned async contract for generated `Task`/`ValueTask` methods in
    [the generated-interop proposal](docs/proposals/roslyn-hardwire-generator.md).
    Exit: generated async bindings pass success, failure, and cancellation tests;
    unsupported shapes still report `NS0005`.
+
+## Next
+
 1. Generate deterministic LuaLS/EmmyLua stubs from the facade `PublicAPI` baseline.
    Exit: golden stubs cover ordering, escaping, enums, overloads, and async-facing
    types, with the proposal updated to remove the private manifest authority.

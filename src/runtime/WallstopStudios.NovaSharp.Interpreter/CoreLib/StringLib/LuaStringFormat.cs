@@ -3,6 +3,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
     using System;
     using System.Globalization;
     using System.Runtime.CompilerServices;
+    using System.Text;
     using global::NovaSharp;
     using Cysharp.Text;
     using WallstopStudios.NovaSharp.Interpreter.Compatibility;
@@ -42,8 +43,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
         private const string FloatFlags = "-+#0 ";
         private const string CharacterFlags = "-";
 
+        // Lua interns strings up to LUAI_MAXSHORTLEN (40) bytes.
+        internal const int ShortStringLimit = 40;
+
         // Holds '%99.99f' of -1e308, the longest finite conversion.
         private const int MaxNumberLength = 512;
+
+        private static readonly ConditionalWeakTable<
+            string,
+            StringPointerIdentity
+        > LongStringIdentities = new();
 
         /// <summary>
         /// Significant digits that settle a double's decimal exponent: a double's distance from a
@@ -293,6 +302,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
                     }
 
                     AppendLiteral(executionContext, args, argIndex, version, ref output);
+                    return;
+                }
+                case 'p':
+                {
+                    if (version < LuaCompatibilityVersion.Lua54)
+                    {
+                        throw InvalidConversion(format, start, conversionIndex, version);
+                    }
+
+                    CheckModernSpec(modern, format, start, conversionIndex, CharacterFlags, false);
+                    AppendPointer(ref output, args[argIndex], in spec);
                     return;
                 }
                 default:
@@ -1179,6 +1199,141 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
             exponentDigits.Slice(first).CopyTo(body.Slice(length));
             return length + exponentDigits.Length - first;
         }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void AppendPointer(
+            ref Utf16ValueStringBuilder output,
+            LuaValue value,
+            in FormatSpec spec
+        )
+        {
+            if (value.Type == DataType.String)
+            {
+                string stringValue = value.String;
+                if (stringValue != null)
+                {
+                    if (Encoding.UTF8.GetByteCount(stringValue) <= ShortStringLimit)
+                    {
+                        AppendNumericPointer(
+                            ref output,
+                            GetShortStringPointer(stringValue),
+                            in spec
+                        );
+                    }
+                    else
+                    {
+                        ulong stringId = (ulong)
+                            LongStringIdentities
+                                .GetValue(stringValue, static key => new StringPointerIdentity())
+                                .ReferenceId;
+                        AppendNumericPointer(ref output, stringId, in spec);
+                    }
+
+                    return;
+                }
+            }
+
+            if (!TryGetPointerValue(value, out ulong pointer))
+            {
+                AppendPointerField(ref output, "(null)".AsSpan(), in spec);
+                return;
+            }
+
+            AppendNumericPointer(ref output, pointer, in spec);
+        }
+
+        private static void AppendNumericPointer(
+            ref Utf16ValueStringBuilder output,
+            ulong pointer,
+            in FormatSpec spec
+        )
+        {
+            Span<char> digits = stackalloc char[16];
+            int digitStart = WriteDigits(pointer, 16, false, digits);
+            Span<char> text = stackalloc char[18];
+            text[0] = '0';
+            text[1] = 'x';
+            digits.Slice(digitStart).CopyTo(text.Slice(2));
+            AppendPointerField(ref output, text.Slice(0, digits.Length - digitStart + 2), in spec);
+        }
+
+        /// <summary>
+        /// Gives equal short strings one opaque, pointer-sized identity without retaining
+        /// them, mirroring Lua's interned short-string equality.
+        /// </summary>
+        private static ulong GetShortStringPointer(string text)
+        {
+            const ulong FnvOffsetBasis = 14695981039346656037UL;
+            const ulong FnvPrime = 1099511628211UL;
+            const ulong Mix1 = 0xBF58476D1CE4E5B9UL;
+            const ulong Mix2 = 0x94D049BB133111EBUL;
+            ulong hash = FnvOffsetBasis;
+            for (int i = 0; i < text.Length; i++)
+            {
+                char c = text[i];
+                hash ^= (byte)c;
+                hash *= FnvPrime;
+                hash ^= (byte)(c >> 8);
+                hash *= FnvPrime;
+            }
+
+            hash ^= hash >> 30;
+            hash *= Mix1;
+            hash ^= hash >> 27;
+            hash *= Mix2;
+            hash ^= hash >> 31;
+
+            // The top bit keeps the 16-digit identity disjoint from sequential
+            // RefIdObject ids for the lifetime of any process.
+            return hash | 0x8000000000000000UL;
+        }
+
+        private static void AppendPointerField(
+            ref Utf16ValueStringBuilder output,
+            ReadOnlySpan<char> text,
+            in FormatSpec spec
+        )
+        {
+            AppendField(
+                ref output,
+                ReadOnlySpan<char>.Empty,
+                0,
+                text,
+                spec.width,
+                spec.leftAlign,
+                false
+            );
+        }
+
+        /// <summary>
+        /// Mirrors Lua 5.4 <c>lua_topointer</c>: only collectable values have an identity,
+        /// while nil, booleans, and numbers use the null pointer path.
+        /// </summary>
+        private static bool TryGetPointerValue(LuaValue value, out ulong pointer)
+        {
+            switch (value.Type)
+            {
+                case DataType.Function:
+                case DataType.ClrFunction:
+                case DataType.Table:
+                case DataType.UserData:
+                case DataType.Thread:
+                {
+                    if (value.ReferencePayload is RefIdObject refId)
+                    {
+                        pointer = (ulong)refId.ReferenceId;
+                        return true;
+                    }
+
+                    break;
+                }
+            }
+
+            pointer = 0;
+            return false;
+        }
+
+        private sealed class StringPointerIdentity : RefIdObject { }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void AppendStringConversion(

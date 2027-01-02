@@ -54,6 +54,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort.LuaStateInterop
     using System.Diagnostics;
     using System.Runtime.CompilerServices;
     using System.Text;
+    using WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib;
     using WallstopStudios.NovaSharp.Interpreter.DataStructs;
 
     /// <summary>
@@ -395,7 +396,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort.LuaStateInterop
                 return string.Empty;
             }
 
-            return text.Substring(start, Math.Min(length, available));
+            int count = Math.Min(length, available);
+            if (
+                start == 0
+                && count == text.Length
+                && Encoding.UTF8.GetByteCount(text) > LuaStringFormat.ShortStringLimit
+            )
+            {
+                // Reference Lua's captures are fresh strings; long strings therefore get a
+                // distinct identity even when a capture covers the whole subject.
+                return new string(text.AsSpan());
+            }
+
+            return text.Substring(start, count);
         }
     }
 }

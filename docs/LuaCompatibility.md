@@ -83,8 +83,12 @@ by the sign bit and padded with spaces. `%c` writes the low byte of its code.
 Lua 5.1 drops an item's bytes from its first NUL, and Lua 5.1 and 5.2 convert
 floats for `%d` and `%x` as x86-64 C casts do, which Lua 5.2 rejects when the
 cast changes the value. From Lua 5.3, `%q` also writes number, nil, and boolean
-literals. The Lua 5.4 `%p` conversion is not supported
-([#391](https://github.com/Ambiguous-Interactive/NovaSharp/issues/391)).
+literals. From Lua 5.4, `%p` writes `(null)` for values without an identity and
+`0x` plus the value's identity for strings, tables, functions, userdata, and
+threads, accepting only the `-` flag and a width; earlier profiles reject it as
+an invalid option. Because NovaSharp strings are UTF-16, the short-string
+boundary uses UTF-8 byte length, so binary strings created with `string.char`
+in the 21–40 byte range may not share reference Lua's interned `%p` identity.
 Library number arguments, numeric-string arithmetic, numeric loop controls, and
 `tonumber` use the version-aware Lua numeral grammar, including decimal and hex
 integers, hex floats, exponents, and ASCII whitespace. Lua 5.1 keeps `strtod`

@@ -2,6 +2,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
 {
     using System;
     using System.Runtime.CompilerServices;
+    using System.Text;
     using global::NovaSharp;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
 
@@ -94,7 +95,20 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.StringLib
                 return string.Empty;
             }
 
-            return value.Substring(i - 1, j - i + 1);
+            int start = i - 1;
+            int length = j - i + 1;
+            if (
+                start == 0
+                && length == value.Length
+                && Encoding.UTF8.GetByteCount(value) > LuaStringFormat.ShortStringLimit
+            )
+            {
+                // Reference Lua creates a new long string value; that gives a distinct
+                // identity even when the range covers the whole string.
+                return new string(value.AsSpan());
+            }
+
+            return value.Substring(start, length);
         }
 
         /// <summary>
