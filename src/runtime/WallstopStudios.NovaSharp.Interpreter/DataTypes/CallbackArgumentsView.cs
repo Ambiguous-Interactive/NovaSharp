@@ -4,6 +4,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
     using System.Collections.Generic;
     using System.Runtime.CompilerServices;
     using global::NovaSharp;
+    using WallstopStudios.NovaSharp.Interpreter.Compatibility;
     using WallstopStudios.NovaSharp.Interpreter.DataStructs;
     using WallstopStudios.NovaSharp.Interpreter.Execution;
 
@@ -24,8 +25,20 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         private readonly byte _source;
         private readonly bool _lastIsTuple;
         private readonly bool _isMethodCall;
+        private readonly byte _numberGrammarVersion;
 
-        internal CallbackArgumentsView(bool isMethodCall)
+        /// <summary>
+        /// Gets the Lua numeral grammar version used to coerce string arguments to numbers.
+        /// </summary>
+        internal LuaCompatibilityVersion NumberGrammarVersion =>
+            _numberGrammarVersion == 0
+                ? LuaVersionDefaults.CurrentDefault
+                : (LuaCompatibilityVersion)_numberGrammarVersion;
+
+        internal CallbackArgumentsView(
+            bool isMethodCall,
+            LuaCompatibilityVersion numberGrammarVersion = LuaVersionDefaults.CurrentDefault
+        )
         {
             _span = default;
             _backing = null;
@@ -35,13 +48,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             _source = SourceSpan;
             _lastIsTuple = false;
             _isMethodCall = isMethodCall;
+            _numberGrammarVersion = (byte)LuaVersionDefaults.Resolve(numberGrammarVersion);
         }
 
         /// <summary>
         /// Initializes a new argument view from contiguous backing storage.
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public CallbackArgumentsView(ReadOnlySpan<LuaValue> args, bool isMethodCall)
+        public CallbackArgumentsView(
+            ReadOnlySpan<LuaValue> args,
+            bool isMethodCall,
+            LuaCompatibilityVersion numberGrammarVersion = LuaVersionDefaults.CurrentDefault
+        )
         {
             _span = args;
             _backing = null;
@@ -49,6 +67,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             _storedCount = args.Length;
             _source = SourceSpan;
             _isMethodCall = isMethodCall;
+            _numberGrammarVersion = (byte)LuaVersionDefaults.Resolve(numberGrammarVersion);
 
             if (args.Length <= 0)
             {
@@ -73,8 +92,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// <summary>
         /// Initializes a new argument view from list backing storage.
         /// </summary>
-        public CallbackArgumentsView(IList<LuaValue> args, bool isMethodCall)
-            : this(args, 0, GetCountOrThrow(args), isMethodCall) { }
+        public CallbackArgumentsView(
+            IList<LuaValue> args,
+            bool isMethodCall,
+            LuaCompatibilityVersion numberGrammarVersion = LuaVersionDefaults.CurrentDefault
+        )
+            : this(
+                args,
+                0,
+                GetCountOrThrow(args),
+                isMethodCall,
+                skipValidation: false,
+                numberGrammarVersion: numberGrammarVersion
+            ) { }
 
         /// <summary>
         /// Initializes a new argument view from a subrange of list backing storage.
@@ -83,9 +113,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             IList<LuaValue> args,
             int offset,
             int count,
-            bool isMethodCall
+            bool isMethodCall,
+            LuaCompatibilityVersion numberGrammarVersion = LuaVersionDefaults.CurrentDefault
         )
-            : this(args, offset, count, isMethodCall, skipValidation: false) { }
+            : this(
+                args,
+                offset,
+                count,
+                isMethodCall,
+                skipValidation: false,
+                numberGrammarVersion: numberGrammarVersion
+            ) { }
 
         /// <summary>
         /// Initializes a new argument view from list backing storage, optionally skipping the
@@ -96,9 +134,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             int offset,
             int count,
             bool isMethodCall,
-            bool skipValidation
+            bool skipValidation,
+            LuaCompatibilityVersion numberGrammarVersion = LuaVersionDefaults.CurrentDefault
         )
         {
+            _numberGrammarVersion = (byte)LuaVersionDefaults.Resolve(numberGrammarVersion);
             if (!skipValidation)
             {
                 if (args == null)
@@ -184,6 +224,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             _source = SourceCallbackArguments;
             _lastIsTuple = false;
             _isMethodCall = args.IsMethodCall;
+            _numberGrammarVersion = (byte)LuaVersionDefaults.Resolve(args.NumberGrammarVersion);
         }
 
         private CallbackArgumentsView(
@@ -192,7 +233,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             byte source,
             int offset,
             int storedCount,
-            bool isMethodCall
+            bool isMethodCall,
+            LuaCompatibilityVersion numberGrammarVersion
         )
         {
             _span = span;
@@ -201,6 +243,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             _storedCount = storedCount;
             _source = source;
             _isMethodCall = isMethodCall;
+            _numberGrammarVersion = (byte)LuaVersionDefaults.Resolve(numberGrammarVersion);
 
             int visibleStoredCount = storedCount - offset;
             if (visibleStoredCount <= 0)
@@ -364,7 +407,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                     argNum,
                     allowNil
                         ? TypeValidationOptions.AllowNil | TypeValidationOptions.AutoConvert
-                        : TypeValidationOptions.AutoConvert
+                        : TypeValidationOptions.AutoConvert,
+                    NumberGrammarVersion
                 );
         }
 
@@ -443,7 +487,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 allowNil
                     ? TypeValidationOptions.AllowNil | TypeValidationOptions.AutoConvert
                     : TypeValidationOptions.AutoConvert,
-                executionContext.HasProcessor ? executionContext.Script : null
+                executionContext.HasProcessor ? executionContext.Script : null,
+                NumberGrammarVersion
             );
         }
 
@@ -514,7 +559,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 _source,
                 Math.Min(_offset + 1, _storedCount),
                 _storedCount,
-                isMethodCall: false
+                isMethodCall: false,
+                numberGrammarVersion: NumberGrammarVersion
             );
         }
 

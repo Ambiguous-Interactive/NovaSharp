@@ -1974,26 +1974,8 @@ namespace NovaSharp
         /// <returns>The string representation, or null if not number, not string or non-convertible-string.</returns>
         internal double? CastToNumber()
         {
-            LuaValue rv = ToScalar();
-            if (rv.Type == DataType.Number)
-            {
-                return rv.Number;
-            }
-            else if (rv.Type == DataType.String)
-            {
-                if (
-                    double.TryParse(
-                        rv.String,
-                        NumberStyles.Any,
-                        CultureInfo.InvariantCulture,
-                        out double num
-                    )
-                )
-                {
-                    return num;
-                }
-            }
-            return null;
+            LuaNumber? number = CastToLuaNumber(LuaVersionDefaults.CurrentDefault);
+            return number.HasValue ? number.Value.ToDouble : (double?)null;
         }
 
         /// <summary>
@@ -2455,7 +2437,8 @@ namespace NovaSharp
             string funcName,
             DataType desiredType,
             int argNum = -1,
-            TypeValidationOptions flags = TypeValidationOptions.None
+            TypeValidationOptions flags = TypeValidationOptions.None,
+            LuaCompatibilityVersion version = LuaVersionDefaults.CurrentDefault
         )
         {
             if (Type == desiredType)
@@ -2481,7 +2464,7 @@ namespace NovaSharp
 
                 if (desiredType == DataType.Number)
                 {
-                    double? v = CastToNumber();
+                    LuaNumber? v = CastToLuaNumber(version);
                     if (v.HasValue)
                     {
                         return NewNumber(v.Value);
@@ -2490,7 +2473,7 @@ namespace NovaSharp
 
                 if (desiredType == DataType.String)
                 {
-                    string v = CastToString();
+                    string v = CastToString(version);
                     if (v != null)
                     {
                         return NewString(v);

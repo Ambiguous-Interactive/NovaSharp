@@ -160,6 +160,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         private FixedArgumentStorage _fixedArgs;
         private readonly int _count;
         private readonly int _fixedCount;
+        private readonly LuaCompatibilityVersion _numberGrammarVersion;
         private bool _lastIsTuple;
 
         /// <summary>
@@ -167,11 +168,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
         /// </summary>
         /// <param name="args">The arguments.</param>
         /// <param name="isMethodCall">if set to <c>true</c> [is method call].</param>
-        public CallbackArguments(IList<LuaValue> args, bool isMethodCall)
+        public CallbackArguments(
+            IList<LuaValue> args,
+            bool isMethodCall,
+            LuaCompatibilityVersion numberGrammarVersion = LuaVersionDefaults.CurrentDefault
+        )
         {
             _args = args;
             _fixedArgs = default;
             _fixedCount = 0;
+            _numberGrammarVersion = LuaVersionDefaults.Resolve(numberGrammarVersion);
 
             if (_args.Count > 0)
             {
@@ -187,39 +193,61 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             IsMethodCall = isMethodCall;
         }
 
-        internal CallbackArguments(bool isMethodCall)
+        internal CallbackArguments(
+            bool isMethodCall,
+            LuaCompatibilityVersion numberGrammarVersion = LuaVersionDefaults.CurrentDefault
+        )
         {
             _args = null;
             _fixedArgs = default;
             _fixedCount = 0;
             _count = 0;
+            _numberGrammarVersion = LuaVersionDefaults.Resolve(numberGrammarVersion);
             _lastIsTuple = false;
             IsMethodCall = isMethodCall;
         }
 
-        internal CallbackArguments(LuaValue arg, bool isMethodCall)
+        internal CallbackArguments(
+            LuaValue arg,
+            bool isMethodCall,
+            LuaCompatibilityVersion numberGrammarVersion = LuaVersionDefaults.CurrentDefault
+        )
         {
             _args = null;
             _fixedArgs = new FixedArgumentStorage(arg);
             _fixedCount = 1;
+            _numberGrammarVersion = LuaVersionDefaults.Resolve(numberGrammarVersion);
             _count = CalculateExpandedCount(_fixedCount, _fixedArgs._arg0, out _lastIsTuple);
             IsMethodCall = isMethodCall;
         }
 
-        internal CallbackArguments(LuaValue arg1, LuaValue arg2, bool isMethodCall)
+        internal CallbackArguments(
+            LuaValue arg1,
+            LuaValue arg2,
+            bool isMethodCall,
+            LuaCompatibilityVersion numberGrammarVersion = LuaVersionDefaults.CurrentDefault
+        )
         {
             _args = null;
             _fixedArgs = new FixedArgumentStorage(arg1, arg2);
             _fixedCount = 2;
+            _numberGrammarVersion = LuaVersionDefaults.Resolve(numberGrammarVersion);
             _count = CalculateExpandedCount(_fixedCount, _fixedArgs._arg1, out _lastIsTuple);
             IsMethodCall = isMethodCall;
         }
 
-        internal CallbackArguments(LuaValue arg1, LuaValue arg2, LuaValue arg3, bool isMethodCall)
+        internal CallbackArguments(
+            LuaValue arg1,
+            LuaValue arg2,
+            LuaValue arg3,
+            bool isMethodCall,
+            LuaCompatibilityVersion numberGrammarVersion = LuaVersionDefaults.CurrentDefault
+        )
         {
             _args = null;
             _fixedArgs = new FixedArgumentStorage(arg1, arg2, arg3);
             _fixedCount = 3;
+            _numberGrammarVersion = LuaVersionDefaults.Resolve(numberGrammarVersion);
             _count = CalculateExpandedCount(_fixedCount, _fixedArgs._arg2, out _lastIsTuple);
             IsMethodCall = isMethodCall;
         }
@@ -229,12 +257,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             LuaValue arg2,
             LuaValue arg3,
             LuaValue arg4,
-            bool isMethodCall
+            bool isMethodCall,
+            LuaCompatibilityVersion numberGrammarVersion = LuaVersionDefaults.CurrentDefault
         )
         {
             _args = null;
             _fixedArgs = new FixedArgumentStorage(arg1, arg2, arg3, arg4);
             _fixedCount = 4;
+            _numberGrammarVersion = LuaVersionDefaults.Resolve(numberGrammarVersion);
             _count = CalculateExpandedCount(_fixedCount, _fixedArgs._arg3, out _lastIsTuple);
             IsMethodCall = isMethodCall;
         }
@@ -245,12 +275,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             LuaValue arg3,
             LuaValue arg4,
             LuaValue arg5,
-            bool isMethodCall
+            bool isMethodCall,
+            LuaCompatibilityVersion numberGrammarVersion = LuaVersionDefaults.CurrentDefault
         )
         {
             _args = null;
             _fixedArgs = new FixedArgumentStorage(arg1, arg2, arg3, arg4, arg5);
             _fixedCount = 5;
+            _numberGrammarVersion = LuaVersionDefaults.Resolve(numberGrammarVersion);
             _count = CalculateExpandedCount(_fixedCount, _fixedArgs._arg4, out _lastIsTuple);
             IsMethodCall = isMethodCall;
         }
@@ -263,12 +295,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             LuaValue arg5,
             LuaValue arg6,
             LuaValue arg7,
-            bool isMethodCall
+            bool isMethodCall,
+            LuaCompatibilityVersion numberGrammarVersion = LuaVersionDefaults.CurrentDefault
         )
         {
             _args = null;
             _fixedArgs = new FixedArgumentStorage(arg1, arg2, arg3, arg4, arg5, arg6, arg7);
             _fixedCount = 7;
+            _numberGrammarVersion = LuaVersionDefaults.Resolve(numberGrammarVersion);
             _count = CalculateExpandedCount(_fixedCount, _fixedArgs._arg6, out _lastIsTuple);
             IsMethodCall = isMethodCall;
         }
@@ -280,15 +314,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             LuaValue arg4,
             LuaValue arg5,
             LuaValue arg6,
-            bool isMethodCall
+            bool isMethodCall,
+            LuaCompatibilityVersion numberGrammarVersion = LuaVersionDefaults.CurrentDefault
         )
         {
             _args = null;
             _fixedArgs = new FixedArgumentStorage(arg1, arg2, arg3, arg4, arg5, arg6);
             _fixedCount = 6;
+            _numberGrammarVersion = LuaVersionDefaults.Resolve(numberGrammarVersion);
             _count = CalculateExpandedCount(_fixedCount, _fixedArgs._arg5, out _lastIsTuple);
             IsMethodCall = isMethodCall;
         }
+
+        /// <summary>
+        /// Gets the Lua numeral grammar version used to coerce string arguments to numbers.
+        /// </summary>
+        internal LuaCompatibilityVersion NumberGrammarVersion => _numberGrammarVersion;
 
         /// <summary>
         /// Gets the count of arguments
@@ -458,7 +499,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                     argNum,
                     allowNil
                         ? TypeValidationOptions.AllowNil | TypeValidationOptions.AutoConvert
-                        : TypeValidationOptions.AutoConvert
+                        : TypeValidationOptions.AutoConvert,
+                    _numberGrammarVersion
                 );
         }
 
@@ -490,7 +532,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 allowNil
                     ? TypeValidationOptions.AllowNil | TypeValidationOptions.AutoConvert
                     : TypeValidationOptions.AutoConvert,
-                executionContext.HasProcessor ? executionContext.Script : null
+                executionContext.HasProcessor ? executionContext.Script : null,
+                _numberGrammarVersion
             );
         }
 
@@ -505,15 +548,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
             DataType type,
             int argNum,
             TypeValidationOptions flags,
-            Script ownerScript
+            Script ownerScript,
+            LuaCompatibilityVersion numberGrammarVersion = LuaVersionDefaults.CurrentDefault
         )
         {
+            LuaCompatibilityVersion version =
+                ownerScript != null ? ownerScript.CompatibilityVersion : numberGrammarVersion;
             if (type == DataType.String && ownerScript != null && value.Type == DataType.Number)
             {
-                return LuaValue.NewString(value.CastToString(ownerScript.CompatibilityVersion));
+                return LuaValue.NewString(value.CastToString(version));
             }
 
-            return value.CheckType(funcName, type, argNum, flags);
+            return value.CheckType(funcName, type, argNum, flags, version);
         }
 
         /// <summary>
@@ -785,24 +831,34 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                 if (_args != null)
                 {
                     Slice<LuaValue> slice = new(_args, 1, _args.Count - 1, false);
-                    return new CallbackArguments(slice, false);
+                    return new CallbackArguments(slice, false, _numberGrammarVersion);
                 }
 
                 switch (_fixedCount)
                 {
                     case 0:
                     case 1:
-                        return new CallbackArguments(false);
+                        return new CallbackArguments(false, _numberGrammarVersion);
                     case 2:
-                        return new CallbackArguments(_fixedArgs._arg1, false);
+                        return new CallbackArguments(
+                            _fixedArgs._arg1,
+                            false,
+                            _numberGrammarVersion
+                        );
                     case 3:
-                        return new CallbackArguments(_fixedArgs._arg1, _fixedArgs._arg2, false);
+                        return new CallbackArguments(
+                            _fixedArgs._arg1,
+                            _fixedArgs._arg2,
+                            false,
+                            _numberGrammarVersion
+                        );
                     case 4:
                         return new CallbackArguments(
                             _fixedArgs._arg1,
                             _fixedArgs._arg2,
                             _fixedArgs._arg3,
-                            false
+                            false,
+                            _numberGrammarVersion
                         );
                     case 5:
                         return new CallbackArguments(
@@ -810,7 +866,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                             _fixedArgs._arg2,
                             _fixedArgs._arg3,
                             _fixedArgs._arg4,
-                            false
+                            false,
+                            _numberGrammarVersion
                         );
                     case 6:
                         return new CallbackArguments(
@@ -819,7 +876,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                             _fixedArgs._arg3,
                             _fixedArgs._arg4,
                             _fixedArgs._arg5,
-                            false
+                            false,
+                            _numberGrammarVersion
                         );
                     case 7:
                         return new CallbackArguments(
@@ -829,7 +887,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.DataTypes
                             _fixedArgs._arg4,
                             _fixedArgs._arg5,
                             _fixedArgs._arg6,
-                            false
+                            false,
+                            _numberGrammarVersion
                         );
                     default:
                         throw new InvalidOperationException("Invalid fixed argument count.");

@@ -120,7 +120,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib.IO
             // errors report the first format as argument #2.
             LuaValue result = _file.ReadFormats(
                 executionContext.Script,
-                new CallbackArgumentsView(new ReadOnlySpan<LuaValue>(_formats), false),
+                new CallbackArgumentsView(
+                    new ReadOnlySpan<LuaValue>(_formats),
+                    false,
+                    executionContext.Script.CompatibilityVersion
+                ),
                 0,
                 1,
                 FunctionName

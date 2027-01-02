@@ -256,7 +256,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 return LuaValue.Nil;
             }
 
-            if (TryGetIntegerFromDynValue(value, out long integer))
+            if (LuaIntegerHelper.TryGetInteger(value, args.NumberGrammarVersion, out long integer))
             {
                 return LuaValue.NewInteger(integer);
             }
@@ -297,12 +297,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         [NovaSharpModuleMethod(Name = "abs")]
         private static LuaValue Abs(in CallbackArgumentsView args)
         {
+            LuaValue original = args[0];
             LuaValue arg = args.AsType(0, "abs", DataType.Number, false);
 
-            // For integer subtypes, preserve integer semantics per Lua 5.3+ spec
+            // Reference Lua checks lua_isinteger on the argument before coercion. A numeric
+            // string is converted through luaL_checknumber and therefore produces a float.
             // Use unsigned arithmetic to handle mininteger overflow correctly:
             // 0u - (ulong)mininteger wraps back to mininteger (two's complement behavior)
-            if (arg.IsInteger)
+            if (original.Type == DataType.Number && original.IsInteger)
             {
                 long n = arg.LuaNumber.AsInteger;
                 if (n < 0)
@@ -387,6 +389,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 in executionContext,
                 nameof(executionContext)
             );
+            LuaValue original = args[0];
             LuaValue arg = args.AsType(0, "ceil", DataType.Number, false);
 
             // Check version for integer promotion behavior
@@ -398,11 +401,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             // Lua 5.1/5.2: always return float
             if (!supportsIntegerSubtype)
             {
-                return LuaValue.NewNumber(Math.Ceiling(arg.Number));
+                return LuaValue.NewFloat(Math.Ceiling(arg.Number));
             }
 
-            // Lua 5.3+: If input is already an integer, return it unchanged
-            if (arg.IsInteger)
+            // Lua 5.3+: If the argument is already an integer value, return it unchanged.
+            // A numeric string is converted through luaL_checknumber and stays a float
+            // until the result is narrowed, matching reference Lua.
+            if (original.Type == DataType.Number && original.IsInteger)
             {
                 return arg;
             }
@@ -491,6 +496,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 in executionContext,
                 nameof(executionContext)
             );
+            LuaValue original = args[0];
             LuaValue arg = args.AsType(0, "floor", DataType.Number, false);
 
             // Check version for integer promotion behavior
@@ -502,11 +508,13 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             // Lua 5.1/5.2: always return float
             if (!supportsIntegerSubtype)
             {
-                return LuaValue.NewNumber(Math.Floor(arg.Number));
+                return LuaValue.NewFloat(Math.Floor(arg.Number));
             }
 
-            // Lua 5.3+: If input is already an integer, return it unchanged
-            if (arg.IsInteger)
+            // Lua 5.3+: If the argument is already an integer value, return it unchanged.
+            // A numeric string is converted through luaL_checknumber and stays a float
+            // until the result is narrowed, matching reference Lua.
+            if (original.Type == DataType.Number && original.IsInteger)
             {
                 return arg;
             }
@@ -810,16 +818,22 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 in executionContext,
                 nameof(executionContext)
             );
+            LuaValue original = args[0];
             LuaValue arg = args.AsType(0, "modf", DataType.Number, false);
-
-            double value = arg.Number;
-            double integerPart = Math.Truncate(value);
 
             // Check version for integer promotion and negative zero behavior
             LuaCompatibilityVersion version = LuaVersionDefaults.Resolve(
                 executionContext.Script.CompatibilityVersion
             );
             bool supportsIntegerSubtype = version >= LuaCompatibilityVersion.Lua53;
+
+            if (supportsIntegerSubtype && original.Type == DataType.Number && original.IsInteger)
+            {
+                return LuaValue.NewTuple(arg, LuaValue.NewFloat(0.0));
+            }
+
+            double value = arg.Number;
+            double integerPart = Math.Truncate(value);
 
             double fractionalPart;
 
@@ -849,8 +863,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             if (!supportsIntegerSubtype)
             {
                 return LuaValue.NewTuple(
-                    LuaValue.NewNumber(integerPart),
-                    LuaValue.NewNumber(fractionalPart)
+                    LuaValue.NewFloat(integerPart),
+                    LuaValue.NewFloat(fractionalPart)
                 );
             }
 

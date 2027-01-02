@@ -146,7 +146,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                     ownerScript,
                     static (in ScriptExecutionContext ctx, in CallbackArgumentsView args) =>
                     {
-                        LuaNumber? a = CoerceToLuaNumber(args[0]);
+                        LuaNumber? a = CoerceToLuaNumber(args[0], ctx.Script.CompatibilityVersion);
                         if (!a.HasValue)
                         {
                             throw ScriptRuntimeException.ArithmeticOnNonNumber(args[0]);
@@ -170,9 +170,10 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         {
             LuaValue left = args[0];
             LuaValue right = args[1];
+            LuaCompatibilityVersion version = ctx.Script.CompatibilityVersion;
 
-            LuaNumber? a = CoerceToLuaNumber(left);
-            LuaNumber? b = CoerceToLuaNumber(right);
+            LuaNumber? a = CoerceToLuaNumber(left, version);
+            LuaNumber? b = CoerceToLuaNumber(right, version);
 
             // If both can be coerced to numbers, perform the operation
             if (a.HasValue && b.HasValue)
@@ -205,7 +206,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             }
 
             // No fallback available - throw the appropriate error
-            throw ArithmeticCoercionError(left, right);
+            throw ArithmeticCoercionError(left, right, version);
         }
 
         /// <summary>
@@ -213,7 +214,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// Returns null if the value cannot be coerced.
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static LuaNumber? CoerceToLuaNumber(LuaValue value)
+        private static LuaNumber? CoerceToLuaNumber(LuaValue value, LuaCompatibilityVersion version)
         {
             if (value.Type == DataType.Number)
             {
@@ -222,7 +223,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
             if (value.Type == DataType.String)
             {
-                if (LuaNumber.TryParse(value.String, out LuaNumber result))
+                if (LuaNumber.TryParse(value.String, version, out LuaNumber result))
                 {
                     return result;
                 }
@@ -234,12 +235,16 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         /// <summary>
         /// Creates an appropriate arithmetic error for string coercion failure.
         /// </summary>
-        private static ScriptRuntimeException ArithmeticCoercionError(LuaValue a, LuaValue b)
+        private static ScriptRuntimeException ArithmeticCoercionError(
+            LuaValue a,
+            LuaValue b,
+            LuaCompatibilityVersion version
+        )
         {
             // Report the first non-number operand
             if (
                 a.Type != DataType.Number
-                && (a.Type != DataType.String || !LuaNumber.TryParse(a.String, out _))
+                && (a.Type != DataType.String || !LuaNumber.TryParse(a.String, version, out _))
             )
             {
                 return ScriptRuntimeException.ArithmeticOnNonNumber(a);
@@ -307,54 +312,17 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
             for (int i = 0; i < args.Count; i++)
             {
-                LuaValue v = args[i];
-                double d = 0d;
-
-                if (v.Type == DataType.String)
-                {
-                    double? nullableNumber = v.CastToNumber();
-                    if (nullableNumber == null)
-                    {
-                        args.AsType(i, "char", DataType.Number, false);
-                    }
-                    else
-                    {
-                        d = nullableNumber.Value;
-                    }
-                }
-                else
-                {
-                    args.AsType(i, "char", DataType.Number, false);
-                    d = v.Number;
-                }
-
+                LuaValue converted = args.AsType(i, "char", DataType.Number, false);
                 int charValue;
 
                 if (requiresIntegerRepresentation)
                 {
-                    // Lua 5.3+ behavior: Require exact integer representation
-                    // NaN, Infinity, and non-integer floats all error
-                    if (double.IsNaN(d) || double.IsInfinity(d))
-                    {
-                        using Utf16ValueStringBuilder errSb = ZStringBuilder.Create();
-                        errSb.Append("bad argument #");
-                        errSb.Append(i + 1);
-                        errSb.Append(" to 'char' (number has no integer representation)");
-                        throw new ScriptRuntimeException(errSb.ToString());
-                    }
-
-                    double floored = Math.Floor(d);
-                    if (floored != d)
-                    {
-                        // Non-integer float (e.g., 65.5)
-                        using Utf16ValueStringBuilder errSb = ZStringBuilder.Create();
-                        errSb.Append("bad argument #");
-                        errSb.Append(i + 1);
-                        errSb.Append(" to 'char' (number has no integer representation)");
-                        throw new ScriptRuntimeException(errSb.ToString());
-                    }
-
-                    if (floored < 0 || floored > 255)
+                    // Lua 5.3+ behavior uses luaL_checkinteger: NaN, infinity, and
+                    // non-integer floats all error before the byte range check.
+                    LuaNumber number = converted.LuaNumber;
+                    LuaNumberHelpers.RequireIntegerRepresentation(number, "char", i + 1);
+                    long code = number.IsInteger ? number.AsInteger : (long)number.ToDouble;
+                    if (code < 0 || code > 255)
                     {
                         using Utf16ValueStringBuilder errSb = ZStringBuilder.Create();
                         errSb.Append("bad argument #");
@@ -363,10 +331,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                         throw new ScriptRuntimeException(errSb.ToString());
                     }
 
-                    charValue = (int)floored;
+                    charValue = (int)code;
                 }
                 else
                 {
+                    double d = converted.Number;
                     // Lua 5.1/5.2 behavior:
                     // - NaN → 0 (silent)
                     // - Negative infinity → 0 (silent)
@@ -666,6 +635,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             LuaValue argSep = args.AsType(executionContext, 2, "rep", DataType.String, true);
 
             // Validate count for Lua 5.3+ integer representation requirements
+            LuaCompatibilityVersion version = LuaVersionDefaults.Resolve(
+                executionContext.Script.CompatibilityVersion
+            );
             LuaNumberHelpers.ValidateIntegerArgument(
                 executionContext.Script.CompatibilityVersion,
                 argN,
@@ -679,18 +651,53 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             }
 
             // Separator was added in Lua 5.2 - ignore it in Lua 5.1 mode
-            LuaCompatibilityVersion version = LuaVersionDefaults.Resolve(
-                executionContext.Script.CompatibilityVersion
-            );
             string sep =
                 (argSep.IsNotNil() && version >= LuaCompatibilityVersion.Lua52)
                     ? argSep.String
                     : null;
 
-            int count = (int)Math.Floor(argN.Number);
+            long count;
+            if (version >= LuaCompatibilityVersion.Lua53)
+            {
+                count = LuaNumberHelpers.ToLongWithValidation(
+                    executionContext.Script.CompatibilityVersion,
+                    argN,
+                    "rep",
+                    2
+                );
+                long separatorLength = sep != null ? sep.Length : 0;
+                long unitLength = (long)argS.String.Length + separatorLength;
+                long maxCount = (int.MaxValue + separatorLength) / unitLength;
+                if (count > maxCount)
+                {
+                    throw new ScriptRuntimeException("resulting string too large");
+                }
+            }
+            else
+            {
+                double rawCount = argN.Number;
+                const double TwoPow63 = 9223372036854775808.0;
+                if (
+                    double.IsNaN(rawCount)
+                    || double.IsInfinity(rawCount)
+                    || rawCount >= TwoPow63
+                    || rawCount < -TwoPow63
+                )
+                {
+                    return LuaValue.EmptyString;
+                }
+
+                long truncated = unchecked((long)Math.Truncate(rawCount));
+                count = unchecked((int)truncated);
+                if (count < 1)
+                {
+                    return LuaValue.EmptyString;
+                }
+            }
+
             using Utf16ValueStringBuilder result = ZStringBuilder.Create();
 
-            for (int i = 0; i < count; ++i)
+            for (long i = 0; i < count; ++i)
             {
                 if (i != 0 && sep != null)
                 {

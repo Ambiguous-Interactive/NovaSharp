@@ -1,9 +1,9 @@
 namespace WallstopStudios.NovaSharp.Interpreter.Execution
 {
     using System;
-    using System.Globalization;
     using System.Runtime.CompilerServices;
     using global::NovaSharp;
+    using WallstopStudios.NovaSharp.Interpreter.Compatibility;
     using WallstopStudios.NovaSharp.Interpreter.DataTypes;
 
     /// <summary>
@@ -59,6 +59,18 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
         /// </summary>
         public static bool TryGetInteger(LuaValue value, out long integer)
         {
+            return TryGetInteger(value, LuaVersionDefaults.CurrentDefault, out integer);
+        }
+
+        /// <summary>
+        /// Coerces a LuaValue to an integer using the supplied Lua numeral grammar for strings.
+        /// </summary>
+        public static bool TryGetInteger(
+            LuaValue value,
+            LuaCompatibilityVersion version,
+            out long integer
+        )
+        {
             LuaValue scalar = value.ToScalar();
 
             if (scalar.Type == DataType.Number)
@@ -68,13 +80,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.Execution
 
             if (
                 scalar.Type == DataType.String
-                && scalar.String.AsSpan().IndexOf('\0') < 0
-                && double.TryParse(
-                    scalar.String,
-                    NumberStyles.Float,
-                    CultureInfo.InvariantCulture,
-                    out double parsed
-                )
+                && LuaNumber.TryParse(scalar.String, version, out LuaNumber parsed)
                 && TryGetInteger(parsed, out integer)
             )
             {

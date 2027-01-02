@@ -644,6 +644,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
             LuaValue vmessage = args[0];
             LuaValue vlevel = args[1];
+            int levelIndex = 1;
 
             double defaultSkip = 1.0;
 
@@ -654,6 +655,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                 cor = vmessage.Coroutine;
                 vmessage = args[1];
                 vlevel = args[2];
+                levelIndex = 2;
                 defaultSkip = 0.0;
             }
 
@@ -668,7 +670,39 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
 
             string message = vmessage.CastToString();
 
-            int skip = (int)((vlevel.CastToNumber()) ?? defaultSkip);
+            LuaCompatibilityVersion version = LuaVersionDefaults.Resolve(
+                executionContext.Script.CompatibilityVersion
+            );
+            int skip;
+            if (version >= LuaCompatibilityVersion.Lua52)
+            {
+                LuaValue level = args.AsType(
+                    levelIndex,
+                    "traceback",
+                    DataType.Number,
+                    allowNil: true
+                );
+                if (level.IsNil)
+                {
+                    skip = (int)defaultSkip;
+                }
+                else
+                {
+                    LuaNumberHelpers.ValidateIntegerArgument(
+                        executionContext.Script.CompatibilityVersion,
+                        level,
+                        "traceback",
+                        levelIndex + 1
+                    );
+                    LuaNumber luaNum = level.LuaNumber;
+                    skip = luaNum.IsInteger ? (int)luaNum.AsInteger : (int)luaNum.AsFloat;
+                }
+            }
+            else
+            {
+                LuaNumber? parsedLevel = vlevel.CastToLuaNumber(version);
+                skip = (int)(parsedLevel.HasValue ? parsedLevel.Value.ToDouble : defaultSkip);
+            }
 
             WatchItem[] stacktrace = cor.GetStackTrace(Math.Max(0, skip));
 
