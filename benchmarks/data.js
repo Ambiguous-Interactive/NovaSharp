@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798852756260,
+  "lastUpdate": 1798873183435,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -19930,6 +19930,48 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarks.ExecuteScenario(ScenarioName: \"TableMutation\")",
             "value": 3.548,
+            "unit": "μs",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "083d2447e289b7161f05b79c4c7a3d8a5588290d",
+          "message": "fix: support Lua 5.4 %p in string.format (#540)\n\n## Summary\n\n- Add the Lua 5.4+ `%p` conversion to `string.format`: values without an\nidentity (nil, booleans, numbers) format as `(null)`; short strings use\nan injective deterministic hex identity matching Lua's interned short\nstrings; long strings, tables, functions, userdata, and threads use\nunique identities; only the `-` flag and width are accepted and Lua\n5.1–5.3 keep their legacy invalid-option error.\n- Keep string-library results aligned with reference identity semantics\n(whole-slice `string.sub`, no-op `string.lower`/`string.upper`,\n`string.gsub` unchanged return, whole-subject `string.match` captures).\n- Add `FormatPointerConversionMatchesLua54` and\n`FormatPointerConversionStaysInvalidBeforeLua54` TUnit tests plus two\nextracted Lua fixtures, update `docs/LuaCompatibility.md`, advance\n`PLAN.md`, and record evidence in\n`progress/session-363-string-format-pointer.md`.\n\nFixes #391.\n\n## Testing\n\n- `./scripts/test/quick.sh --full -c StringFormatConversionTUnitTests` —\n44 passed, 0 failed.\n- `./scripts/test/quick.sh --no-build -c StringModuleTUnitTests` — 1,059\npassed, 0 failed.\n- `./scripts/test/quick.sh --full` — 16,793 passed, 0 failed, 0 skipped\n(final head 767f8d90).\n- `./scripts/build/quick.sh --all` — build succeeded, 0 warnings, 0\nerrors.\n- `python3 tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py` —\nmanifest regenerated (2,114 snippets / 1,672 comparable); `python3\ntools/test_lua_fixture_metadata.py` — 3 passed.\n- Targeted fixture comparison against `lua5.1`–`lua5.5`: 1 match per\napplicable version, 0 mismatches.\n- Full local Lua fixture comparison (`run-lua-fixtures-fast.sh` +\n`compare-lua-outputs.py --enforce`, Linux): Lua 5.1 1,205 match, 5.2\n1,005 match, 5.3 1,197 match, 5.5 1,382 match, all 0 mismatches; Lua 5.4\n1,328 match plus the two documented local 5.4.4 devcontainer reference\nartifacts (`OperationsUseVersionedIndexingAndLength`,\n`GenericForClosingValueFollowsLexicalExitOrder`). Windows/macOS coverage\ncomes from PR CI.\n- `bash ./scripts/dev/pre-commit.sh` and the pre-push hook — passed.\n- Independent adversarial review — approved; bot review findings\naddressed (opaque pointer-sized short-string identities, fixture source\nline, documented UTF-16 binary-string limitation) and review threads\nresolved.\n\n## Analyzer Coverage\n\n- [x] Ran `dotnet build src/NovaSharp.sln -c Release -nologo` (via\n`./scripts/build/quick.sh --all`)\n- Additional analyzer/build/test commands:\n  - `./scripts/test/quick.sh --full`\n  - `./scripts/test/quick.sh --full -c StringFormatConversionTUnitTests`\n  - `python3 tools/test_lua_fixture_metadata.py`\n\n## Checklist\n\n- [x] Updated relevant docs (`docs/README.md`, feature-specific\nMarkdown) when adding or changing functionality.\n- [ ] Updated `scripts/README.md` and the subfolder README when\nadding/modifying helper scripts. (N/A: no scripts changed)\n- [x] Listed exact local verification commands and results, or marked\nunrun checks as `not run`.\n- [x] PR CI is green (47 passed, 1 skipped `lint-autofix`; head\n`767f8d90`).\n- [x] Benchmark comparison/Lua comparison PR comments reviewed when\nthose workflows ran (0 enforced gate failures; all Lua comparison matrix\ncells passed).",
+          "timestamp": "2027-01-01T22:54:12-08:00",
+          "tree_id": "1375f4b569fa3f7027aa3ca22d86bc8da239d04f",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/083d2447e289b7161f05b79c4c7a3d8a5588290d"
+        },
+        "date": 1798873183046,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarks.ExecuteScenario(ScenarioName: \"CoroutinePipeline\")",
+            "value": 665.578,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarks.ExecuteScenario(ScenarioName: \"NumericLoops\")",
+            "value": 323.656,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarks.ExecuteScenario(ScenarioName: \"TableMutation\")",
+            "value": 7.145,
             "unit": "μs",
             "extra": ""
           }
