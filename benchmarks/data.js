@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798838776644,
+  "lastUpdate": 1798852756260,
   "repoUrl": "https://github.com/Ambiguous-Interactive/NovaSharp",
   "entries": {
     "NovaSharp Benchmarks": [
@@ -19888,6 +19888,48 @@ window.BENCHMARK_DATA = {
           {
             "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarks.ExecuteScenario(ScenarioName: \"TableMutation\")",
             "value": 7.028,
+            "unit": "μs",
+            "extra": ""
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wallstop@wallstopstudios.com",
+            "name": "Eli Pinkerton",
+            "username": "wallstop"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "2a18a6d27f46192cb43950b27c1b3d081f350289",
+          "message": "fix: parse library number arguments with Lua numeral grammar (#539)\n\n## Summary\n\nLibrary number arguments now use the version-aware Lua numeral grammar\ninstead of `double.TryParse`.\n\n- `CallbackArguments`/`CallbackArgumentsView` carry the script's numeral\ngrammar version through all callback dispatch paths;\n`LuaValue.CheckType` preserves Lua 5.3+ integer subtypes and keeps the\nalready-number fast path.\n- Direct CoreLib numeric-string callers follow reference semantics\n(`math.floor`/`ceil`/`abs`/`modf`/`tointeger`,\n`string.format`/`rep`/`char`, `os.time`/`difftime`, `select`,\n`debug.traceback`, and table parser delegation).\n- `LuaNumber.TryParse` restricts whitespace/digits to ASCII as Lua's\nC-locale scanner does.\n- Added `LibraryNumberArgumentTUnitTests` and six extracted Lua fixtures\ncovering hex, hex-float, exponent, long-integer, whitespace,\nnon-numeral, NaN, negative-zero, and traceback-level cases across Lua\n5.1–5.5.\n\nFixes #395.\n\n## Testing\n\n- `./scripts/test/quick.sh --full -c LibraryNumberArgumentTUnitTests` —\n28 passed, 0 failed.\n- Focused suites: `DebugModuleTUnitTests` (612),\n`OsTimeModuleTUnitTests` (153), `TableModuleTUnitTests` (250),\n`StringModuleTUnitTests` (1059), `MathModuleTUnitTests` (694),\n`BasicModuleTUnitTests` (298), `AllocationBaselineTUnitTests` (8) — all\npassed.\n- Targeted Lua fixture comparison over the six new fixtures matched\nreference on Lua 5.1–5.5 (4/4, 5/5, 6/6, 6/6, 6/6).\n- Full local Lua comparison: 5.1/5.2/5.3/5.5 matched with 0 mismatches;\n5.4 only the two documented local 5.4.4 devcontainer reference\nartifacts.\n- `python3 tools/test_lua_fixture_metadata.py` — 3 passed;\n`./scripts/build/quick.sh --all` — 0 warnings/errors; pre-commit and\npre-push hooks passed.\n\n## Analyzer Coverage\n\n- [x] Ran `dotnet build src/NovaSharp.sln -c Release -nologo` (via\n`./scripts/build/quick.sh --all`)\n\n## Checklist\n\n- [x] Updated relevant docs (`docs/LuaCompatibility.md`, `PLAN.md`,\nprogress report).\n- [ ] Updated `scripts/README.md` — no scripts changed.\n- [x] Listed exact local verification commands and results above.\n- [ ] PR CI is green (running).\n- [ ] Benchmark comparison/Lua comparison PR comments reviewed when\nthose workflows ran.",
+          "timestamp": "2027-01-01T17:13:44-08:00",
+          "tree_id": "29c925e4d6c3ca3a56b8bc9ae556382bdf316060",
+          "url": "https://github.com/Ambiguous-Interactive/NovaSharp/commit/2a18a6d27f46192cb43950b27c1b3d081f350289"
+        },
+        "date": 1798852755906,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarks.ExecuteScenario(ScenarioName: \"CoroutinePipeline\")",
+            "value": 278.458,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarks.ExecuteScenario(ScenarioName: \"NumericLoops\")",
+            "value": 180.967,
+            "unit": "ns",
+            "extra": ""
+          },
+          {
+            "name": "WallstopStudios.NovaSharp.Benchmarks.RuntimeBenchmarks.ExecuteScenario(ScenarioName: \"TableMutation\")",
+            "value": 3.548,
             "unit": "μs",
             "extra": ""
           }
