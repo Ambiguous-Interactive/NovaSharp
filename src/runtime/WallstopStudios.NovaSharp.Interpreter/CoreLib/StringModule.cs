@@ -676,16 +676,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             else
             {
                 double rawCount = argN.Number;
+                const double TwoPow63 = 9223372036854775808.0;
                 if (
                     double.IsNaN(rawCount)
                     || double.IsInfinity(rawCount)
-                    || rawCount > int.MaxValue
+                    || rawCount >= TwoPow63
+                    || rawCount < -TwoPow63
                 )
                 {
                     return LuaValue.EmptyString;
                 }
 
-                count = (int)Math.Floor(rawCount);
+                long truncated = unchecked((long)Math.Truncate(rawCount));
+                count = unchecked((int)truncated);
                 if (count < 1)
                 {
                     return LuaValue.EmptyString;

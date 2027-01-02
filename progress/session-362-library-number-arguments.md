@@ -93,5 +93,7 @@ the same gap.
   `int` narrowing (reference `field '<key>' is out-of-bound`), and regression
   coverage was added to `SharedNumberCoercionReachesOtherLibraryFunctions`.
   The `string.rep` empty-input guard already returns before computing
-  `maxCount`, so `string.rep('', 1)` does not divide by zero. The new test class
-  and `OsTimeModuleTUnitTests` (153) were re-run after the fix.
+  `maxCount`, so `string.rep('', 1)` does not divide by zero. Lua 5.1/5.2
+  `string.rep` counts now narrow through the 64-bit integer then `int` as
+  reference does (for example `4294967297` becomes `1`). The new test class and
+  `StringModuleTUnitTests` (1059) were re-run after the fixes.
