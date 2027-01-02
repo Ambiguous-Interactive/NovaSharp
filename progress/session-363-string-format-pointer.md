@@ -1,7 +1,7 @@
 # Session 363 — Lua 5.4 `%p` conversion in `string.format`
 
 Issue: [#391](https://github.com/Ambiguous-Interactive/NovaSharp/issues/391)
-Pull request: pending
+Pull request: [#540](https://github.com/Ambiguous-Interactive/NovaSharp/pull/540)
 
 Base revision: `2a18a6d2` on `github/main` (main CI green).
 
