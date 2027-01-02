@@ -1,7 +1,7 @@
 -- @lua-versions: all
 -- @novasharp-only: false
 -- @expects-error: false
--- @source: src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/LibraryNumberArgumentTUnitTests.cs:26
+-- @source: src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/LibraryNumberArgumentTUnitTests.cs:27
 -- @test: LibraryNumberArgumentTUnitTests.FormatParsesNumericStringsWithLuaNumeralGrammar
 -- Compatibility notes: Test targets Lua 5.1; Lua 5.3+: bitwise OR; Lua 5.2+: hex float with exponent (5.2+)
 local function classify(message)
@@ -13,12 +13,18 @@ local function classify(message)
 end
 local function describe(value)
   local ok, formatted = pcall(string.format, '%d', value)
-  if not ok then return classify(tostring(formatted)) end
+  local outOfRange = value == '9223372036854775807' or value == '0xffffffffffffffff'
+  if not ok then
+    local outcome = classify(tostring(formatted))
+    if _VERSION == 'Lua 5.2' and outOfRange and outcome == 'range' then
+      return 'out-of-range'
+    end
+    return outcome
+  end
   if value == 'nan' then return 'accepted' end
   -- Casts of out-of-range doubles are CPU-defined before Lua 5.3.
-  if _VERSION == 'Lua 5.1' and (value == '9223372036854775807' or value == '0xffffffffffffffff') then
-    return 'accepted'
-  end
+  if _VERSION == 'Lua 5.1' and outOfRange then return 'accepted' end
+  if _VERSION == 'Lua 5.2' and outOfRange then return 'out-of-range' end
   return formatted
 end
 local summary = table.concat({

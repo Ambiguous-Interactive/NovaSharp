@@ -23882,20 +23882,6 @@
       "expects_error": false
     },
     {
-      "path": "LibraryNumberArgumentTUnitTests/FormatParsesNumericStringsWithLuaNumeralGrammar.lua",
-      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/LibraryNumberArgumentTUnitTests.cs:26",
-      "test": "LibraryNumberArgumentTUnitTests.FormatParsesNumericStringsWithLuaNumeralGrammar",
-      "lua_versions": [
-        "5.1",
-        "5.2",
-        "5.3",
-        "5.4",
-        "5.5"
-      ],
-      "novasharp_only": false,
-      "expects_error": false
-    },
-    {
       "path": "LibraryNumberArgumentTUnitTests/TracebackValidatesNumericLevelLikeReference.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/LibraryNumberArgumentTUnitTests.cs:253",
       "test": "LibraryNumberArgumentTUnitTests.TracebackValidatesNumericLevelLikeReference",
@@ -23912,6 +23898,20 @@
       "path": "LibraryNumberArgumentTUnitTests/SharedNumberCoercionReachesOtherLibraryFunctions.lua",
       "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/LibraryNumberArgumentTUnitTests.cs:209",
       "test": "LibraryNumberArgumentTUnitTests.SharedNumberCoercionReachesOtherLibraryFunctions",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "LibraryNumberArgumentTUnitTests/FormatParsesNumericStringsWithLuaNumeralGrammar.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/LibraryNumberArgumentTUnitTests.cs:27",
+      "test": "LibraryNumberArgumentTUnitTests.FormatParsesNumericStringsWithLuaNumeralGrammar",
       "lua_versions": [
         "5.1",
         "5.2",

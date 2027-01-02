@@ -1,6 +1,7 @@
 # Session 362 — Library number arguments use Lua's numeral grammar
 
 Issue: [#395](https://github.com/Ambiguous-Interactive/NovaSharp/issues/395)
+Pull request: [#539](https://github.com/Ambiguous-Interactive/NovaSharp/pull/539)
 
 Base revision: `45d44ac5` on `github/main` (CSharpier, Benchmarks, Tests, and
 Pages green).
@@ -71,5 +72,18 @@ the same gap.
   - Lua 5.5: 1381 match, 0 mismatch, 0 new/changed ratchet entries.
 - `python3 tools/test_lua_fixture_metadata.py` — 3 tests passed.
 - `./scripts/build/quick.sh --all` — passed, 0 warnings, 0 errors.
-- Full test suite, formatting, pre-commit, and PR CI results are recorded in
-  the session report after completion.
+- `./scripts/test/quick.sh --no-build` — 16,788 passed, 0 failed, 0 skipped
+  (9m 50s). A prior concurrent run hit a 30s `CallbackReentry` thread timeout
+  while a stray reviewer `grep` process was scanning the repo's artifacts at
+  full I/O; the focused `CallbackReentryTUnitTests` class passed 48/48 and the
+  clean full run above passed.
+- `bash ./scripts/dev/pre-commit.sh` — passed, including CSharpier, Markdown
+  formatting/links, documentation/naming/spelling audits, PLAN hygiene, VM
+  hot-path allocations, suppressions, lint checks, and skill validation.
+- PR CI on `d85d9c73`: CSharpier, Benchmarks, analyzer-report, lint, unity
+  package, and Lua comparison on Linux/Windows passed. macOS Lua 5.2 exposed a
+  platform-dependent 5.2 `%d` out-of-range cast in the new format fixture; the
+  fixture now normalizes that pre-5.3 CPU-defined case while the C# assertion
+  and 5.3+ exact cases remain intact. The fix was revalidated by the targeted
+  TUnit class (28/28) and targeted Lua fixture comparison (4/4, 5/5, 6/6, 6/6,
+  6/6) before pushing the follow-up.

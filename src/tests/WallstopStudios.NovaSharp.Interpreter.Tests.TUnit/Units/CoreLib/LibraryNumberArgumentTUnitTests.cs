@@ -35,12 +35,18 @@ local function classify(message)
 end
 local function describe(value)
   local ok, formatted = pcall(string.format, '%d', value)
-  if not ok then return classify(tostring(formatted)) end
+  local outOfRange = value == '9223372036854775807' or value == '0xffffffffffffffff'
+  if not ok then
+    local outcome = classify(tostring(formatted))
+    if _VERSION == 'Lua 5.2' and outOfRange and outcome == 'range' then
+      return 'out-of-range'
+    end
+    return outcome
+  end
   if value == 'nan' then return 'accepted' end
   -- Casts of out-of-range doubles are CPU-defined before Lua 5.3.
-  if _VERSION == 'Lua 5.1' and (value == '9223372036854775807' or value == '0xffffffffffffffff') then
-    return 'accepted'
-  end
+  if _VERSION == 'Lua 5.1' and outOfRange then return 'accepted' end
+  if _VERSION == 'Lua 5.2' and outOfRange then return 'out-of-range' end
   return formatted
 end
 local summary = table.concat({
@@ -68,7 +74,7 @@ return summary
                         LuaCompatibilityVersion.Lua51 =>
                             "16|16|100|accepted|accepted|accepted|1|not-number|16|not-number",
                         LuaCompatibilityVersion.Lua52 =>
-                            "16|16|100|range|range|not-number|1|not-number|16|not-number",
+                            "16|16|100|out-of-range|out-of-range|not-number|1|not-number|16|not-number",
                         _ =>
                             "16|16|100|9223372036854775807|-1|not-number|no-int|not-number|16|not-number",
                     }
