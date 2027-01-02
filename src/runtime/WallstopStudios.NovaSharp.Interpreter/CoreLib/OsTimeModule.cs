@@ -267,6 +267,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
                     throw DateTableFieldNotInteger(key);
                 }
 
+                bool outOfBounds =
+                    resolvedVersion == LuaCompatibilityVersion.Lua53
+                        ? integer <= int.MinValue || integer >= int.MaxValue
+                        : integer < int.MinValue || integer > int.MaxValue;
+                if (outOfBounds)
+                {
+                    throw DateTableFieldOutOfBound(key);
+                }
+
                 return (int)integer;
             }
 
@@ -297,6 +306,15 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
             sb.Append("field '");
             sb.Append(key);
             sb.Append("' is not an integer");
+            return new ScriptRuntimeException(sb.ToString());
+        }
+
+        private static ScriptRuntimeException DateTableFieldOutOfBound(string key)
+        {
+            using Utf16ValueStringBuilder sb = ZStringBuilder.Create();
+            sb.Append("field '");
+            sb.Append(key);
+            sb.Append("' is out-of-bound");
             return new ScriptRuntimeException(sb.ToString());
         }
 

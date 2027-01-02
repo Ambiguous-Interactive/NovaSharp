@@ -35,8 +35,10 @@ the same gap.
     reference `lua_isinteger` distinction between actual integers and numeric
     strings;
   - `math.tointeger` parses numerals with the script's version;
-  - `os.time` table fields parse numeric strings by version, and `os.difftime`
-    returns a float on Lua 5.3+ with the legacy time_t truncation on 5.1/5.2;
+  - `os.time` table fields parse numeric strings by version, reject
+    out-of-bound integers before narrowing to `int` on Lua 5.3+, and
+    `os.difftime` returns a float on Lua 5.3+ with the legacy time_t truncation
+    on 5.1/5.2;
   - `select` handles full-width integer indices, and string arithmetic
     metamethods use the version-aware parser;
   - `debug.traceback` validates its numeric level as a number and, from Lua 5.3,
@@ -87,3 +89,9 @@ the same gap.
   and 5.3+ exact cases remain intact. The fix was revalidated by the targeted
   TUnit class (28/28) and targeted Lua fixture comparison (4/4, 5/5, 6/6, 6/6,
   6/6) before pushing the follow-up.
+- Review feedback: `os.time` now rejects out-of-bound date fields before the
+  `int` narrowing (reference `field '<key>' is out-of-bound`), and regression
+  coverage was added to `SharedNumberCoercionReachesOtherLibraryFunctions`.
+  The `string.rep` empty-input guard already returns before computing
+  `maxCount`, so `string.rep('', 1)` does not divide by zero. The new test class
+  and `OsTimeModuleTUnitTests` (153) were re-run after the fix.

@@ -220,6 +220,12 @@ local stringTime = os.time({year='0x7d0', month='0x1', day='0x1', hour='0x0', mi
 local negativeZeroTime = os.time({year=2000, month=1, day=1, hour=-0.0, min=0, sec=0})
 local negativeZeroStringTime = os.time({year=2000, month=1, day=1, hour='-0.0', min=0, sec=0})
 local toInteger = math.tointeger and math.tointeger('9223372036854775807') or 'n/a'
+local function outOfRangeOutcome()
+  if _VERSION == 'Lua 5.1' or _VERSION == 'Lua 5.2' then return 'legacy' end
+  local ok, err = pcall(os.time, {year='4294969296', month=1, day=1})
+  if ok then return 'accepted' end
+  return tostring(err):find('out-of-bound', 1, true) and 'out-of-bound' or 'error'
+end
 local summary = table.concat({
   tostring(string.byte('abc', '0x2')),
   string.sub('abcdef', '0x2', '0x4'),
@@ -231,6 +237,7 @@ local summary = table.concat({
   tostring(os.date('%Y', '0x10') == os.date('%Y', 16)),
   tostring(negativeZeroTime == numericTime),
   tostring(negativeZeroStringTime == numericTime),
+  outOfRangeOutcome(),
 }, '|')
 print(summary)
 return summary
@@ -243,8 +250,8 @@ return summary
                     version switch
                     {
                         LuaCompatibilityVersion.Lua51 or LuaCompatibilityVersion.Lua52 =>
-                            "98|bcd|A|b|n/a|n/a|true|true|true|true",
-                        _ => "98|bcd|A|b|16|9223372036854775807|true|true|true|true",
+                            "98|bcd|A|b|n/a|n/a|true|true|true|true|legacy",
+                        _ => "98|bcd|A|b|16|9223372036854775807|true|true|true|true|out-of-bound",
                     }
                 )
                 .ConfigureAwait(false);
