@@ -1251,7 +1251,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
             }
         }
 
-        private static void AppendValue(
+        private static bool AppendValue(
             in ScriptExecutionContext executionContext,
             MatchState ms,
             ref Utf16ValueStringBuilder builder,
@@ -1267,18 +1267,19 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                     replacement,
                     ms.context.results.AsSpan(0, n)
                 );
-                AppendReplacementResult(ref builder, ms.context.version, result, s, e);
-                return;
+                return AppendReplacementResult(ref builder, ms.context.version, result, s, e);
             }
 
             if (replacement.Type == DataType.Table)
             {
-                AppendTableValue(in executionContext, ms, ref builder, s, e, replacement);
+                return AppendTableValue(in executionContext, ms, ref builder, s, e, replacement);
             }
+
+            return false;
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static void AppendTableValue(
+        private static bool AppendTableValue(
             in ScriptExecutionContext executionContext,
             MatchState ms,
             ref Utf16ValueStringBuilder builder,
@@ -1296,11 +1297,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                     key
                 )
                 : replacement.Table.GetValue(key);
-            AppendReplacementResult(ref builder, ms.context.version, value, s, e);
+            return AppendReplacementResult(ref builder, ms.context.version, value, s, e);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static void AppendReplacementResult(
+        private static bool AppendReplacementResult(
             ref Utf16ValueStringBuilder builder,
             LuaCompatibilityVersion version,
             LuaValue result,
@@ -1317,7 +1318,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
             if (!value.CastToBool())
             { /* nil or false? */
                 AppendSlice(ref builder, s, e - s); /* keep original text */
-                return;
+                return false;
             }
 
             if (value.Type != DataType.String && value.Type != DataType.Number)
@@ -1336,6 +1337,8 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
             {
                 builder.Append(value.String);
             }
+
+            return true;
         }
 
         private readonly struct GSubArguments
@@ -1343,6 +1346,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
             public readonly LuaCompatibilityVersion version;
             public readonly LuaValue replacement;
             public readonly int maxS;
+            public readonly string subject;
             public readonly CharPtr src;
             public readonly CharPtr pattern;
             public readonly int anchor;
@@ -1353,6 +1357,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                 LuaCompatibilityVersion version,
                 LuaValue replacement,
                 int maxS,
+                string subject,
                 CharPtr src,
                 CharPtr pattern,
                 int anchor,
@@ -1363,6 +1368,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                 this.version = version;
                 this.replacement = replacement;
                 this.maxS = maxS;
+                this.subject = subject;
                 this.src = src;
                 this.pattern = pattern;
                 this.anchor = anchor;
@@ -1440,6 +1446,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                 version,
                 replacement,
                 maxS,
+                subject,
                 src,
                 p,
                 anchor,
@@ -1457,6 +1464,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
             CharPtr src = operations.src;
 
             int n = 0;
+            bool changed = false;
             MatchState ms = RentMatchState();
             Utf16ValueStringBuilder builder = ZStringBuilder.Create();
             try
@@ -1484,10 +1492,11 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                         if (operations.replacementText != null)
                         {
                             AppendS(ms, ref builder, operations.replacementText, src, e);
+                            changed = true;
                         }
                         else
                         {
-                            AppendValue(
+                            changed |= AppendValue(
                                 executionContext,
                                 ms,
                                 ref builder,
@@ -1519,6 +1528,14 @@ namespace WallstopStudios.NovaSharp.Interpreter.LuaPort
                         break;
                     }
                 }
+                if (!changed)
+                {
+                    return LuaValue.NewTuple(
+                        LuaValue.NewString(operations.subject),
+                        LuaValue.NewNumber(n) /* number of substitutions */
+                    );
+                }
+
                 AppendSlice(ref builder, src, ms.srcEnd - src);
                 return LuaValue.NewTuple(
                     LuaValue.NewString(builder.ToString()),

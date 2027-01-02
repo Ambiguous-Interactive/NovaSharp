@@ -1,14 +1,14 @@
 {
   "generated_by": "tools/LuaCorpusExtractor/lua_corpus_extractor_v2.py",
-  "total_snippets": 2112,
+  "total_snippets": 2114,
   "novasharp_only": 442,
-  "comparable": 1670,
+  "comparable": 1672,
   "by_version": {
-    "5.1": 1071,
-    "5.2": 814,
-    "5.3": 1070,
-    "5.4": 1190,
-    "5.5": 1240
+    "5.1": 1072,
+    "5.2": 815,
+    "5.3": 1071,
+    "5.4": 1191,
+    "5.5": 1241
   },
   "snippets": [
     {
@@ -23918,6 +23918,29 @@
         "5.3",
         "5.4",
         "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "StringFormatConversionTUnitTests/FormatPointerConversionMatchesLua54.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/StringFormatConversionTUnitTests.cs:269",
+      "test": "StringFormatConversionTUnitTests.FormatPointerConversionMatchesLua54",
+      "lua_versions": [
+        "5.4",
+        "5.5"
+      ],
+      "novasharp_only": false,
+      "expects_error": false
+    },
+    {
+      "path": "StringFormatConversionTUnitTests/FormatPointerConversionStaysInvalidBeforeLua54.lua",
+      "source": "src/tests/WallstopStudios.NovaSharp.Interpreter.Tests.TUnit/Units/CoreLib/StringFormatConversionTUnitTests.cs:352",
+      "test": "StringFormatConversionTUnitTests.FormatPointerConversionStaysInvalidBeforeLua54",
+      "lua_versions": [
+        "5.1",
+        "5.2",
+        "5.3"
       ],
       "novasharp_only": false,
       "expects_error": false

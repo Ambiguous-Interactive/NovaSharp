@@ -6,6 +6,7 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
     using System;
     using System.IO;
     using System.Runtime.CompilerServices;
+    using System.Text;
     using global::NovaSharp;
     using Cysharp.Text;
     using WallstopStudios.NovaSharp.Interpreter;
@@ -592,7 +593,9 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         )
         {
             LuaValue argS = args.AsType(executionContext, 0, "lower", DataType.String, false);
-            return LuaValue.NewString(InvariantString.ToLowerInvariantIfNeeded(argS.String));
+            string source = argS.String;
+            string result = InvariantString.ToLowerInvariantIfNeeded(source);
+            return LuaValue.NewString(EnsureFreshLongString(source, result));
         }
 
         /// <summary>
@@ -606,7 +609,24 @@ namespace WallstopStudios.NovaSharp.Interpreter.CoreLib
         )
         {
             LuaValue argS = args.AsType(executionContext, 0, "upper", DataType.String, false);
-            return LuaValue.NewString(InvariantString.ToUpperInvariantIfNeeded(argS.String));
+            string source = argS.String;
+            string result = InvariantString.ToUpperInvariantIfNeeded(source);
+            return LuaValue.NewString(EnsureFreshLongString(source, result));
+        }
+
+        private static string EnsureFreshLongString(string source, string result)
+        {
+            if (
+                ReferenceEquals(source, result)
+                && Encoding.UTF8.GetByteCount(result) > LuaStringFormat.ShortStringLimit
+            )
+            {
+                // Reference Lua creates a new long string value even when case conversion is a
+                // no-op; long-string %p identity must not alias the input.
+                return new string(result.AsSpan());
+            }
+
+            return result;
         }
 
         /// <summary>
